@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import platform
+import argparse
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,13 @@ sys.path.insert(0, str(ROOT))
 from core.config import example_text, load_settings  # noqa: E402
 
 def main():
+    parser = argparse.ArgumentParser(description="Build a native web app package")
+    parser.add_argument("--example", choices=["inventory"], help="Build an independent demonstration from the starter")
+    args = parser.parse_args()
+    if args.example:
+        from build_example import main as build_example
+        build_example()
+        return
     settings = load_settings(root=ROOT, data_dir=(ROOT / "build" / "_config-validation"))
     app_id = settings.defaults["app"]["id"]
     command = [

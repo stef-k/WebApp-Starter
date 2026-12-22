@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
 
-**Status: V0 bootstrap and optional authentication/SQLite utilities.** Unit 1 passed Windows and Linux CI; the new optional-services unit must pass the same gates. The complete inventory and Excel export remain upcoming. This is a new project, not a change to Phone Catalog.
+**Status: V0 bootstrap and optional authentication/SQLite utilities passed paired Windows/Linux CI.** The independent inventory demonstration and Excel addon are implemented and pending the same native package qualification. This is a new project, not a change to Phone Catalog.
 
 ### Unit 1 quick start
 
@@ -109,6 +109,43 @@ with get_database().write() as conn:
 The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
 
 Run the binary or launcher with --backup to make a uniquely named, integrity-checked snapshot in the data directory's backups/ folder using SQLite's online backup API (includes committed WAL changes). No existing file is overwritten. To restore, keep the working installation and verify a copy of the snapshot in a separate test data directory first. Stop every writer and preserve the original database and sidecars before an administrator performs an intentional restore. Restoring an older snapshot discards changes made afterward.
+
+## An independent example: equipment inventory
+
+The base template remains a static/dynamic demonstration with optional auth and database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and Excel exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
+
+Build the example without changing the base app:
+
+```sh
+sh build.sh --example inventory
+```
+
+```powershell
+.\build.ps1 --example inventory
+```
+
+The build stages a clean, independent app in a temporary directory, invokes the same native build pipeline and produces a separate inventory-example archive in release/. No database or credentials are bundled. Run it in an interactive terminal on first launch, set the administrator password, then use the browser. The repository's native CI runs both the base and inventory archives through real HTTP requests and checks the exported workbook. Run `python tests/smoke_inventory.py` after building the example.
+
+### Develop your own application
+
+1. Copy the starter into a separate project. Replace app/ with your own package (or start from examples/inventory/app/).
+2. Set a new stable app.id and sensible defaults in app/defaults.toml. App-specific configuration belongs under app.settings. Never mutate the core to add a business rule.
+3. Implement register(app) to register your Flask Blueprint(s) and validate the app settings. Add ordinary routes, templates, CSS/JS and app-owned SQL migrations as needed; use the documented utility functions.
+4. Choose required features in application defaults and fail clearly if an administrator disables a capability your business app requires.
+5. Add application tests and adapt the example smoke checks to the new app. Run the same run and build scripts on each target platform. Keep private deployment settings/records outside the source tree and archives.
+
+### Excel utility
+
+```python
+from flask import send_file
+from core.excel import to_xlsx
+
+data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
+return send_file(data, as_attachment=True, download_name="inventory.xlsx",
+                 mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+```
+
+The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
 
 ## Design principles
 

@@ -26,6 +26,13 @@ jobs:
         run: .\build.ps1
       - run: python tests/smoke_package.py
       - run: python tests/smoke_services.py
+      - name: Native Linux inventory build
+        if: runner.os == 'Linux'
+        run: sh ./build.sh --example inventory
+      - name: Native Windows inventory build
+        if: runner.os == 'Windows'
+        run: .\build.ps1 --example inventory
+      - run: python tests/smoke_inventory.py
       - uses: actions/upload-artifact@v4
         with:
           name: webapp-${{ runner.os }}

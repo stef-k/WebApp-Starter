@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "Synthetic-Password-For-Test-Only"
 
 def main():
-    archives = list((ROOT / "release").glob("*.zip" if sys.platform == "win32" else "*.tar.gz"))
+    archives = list((ROOT / "release").glob("webapp-starter-*.zip" if sys.platform == "win32" else "webapp-starter-*.tar.gz"))
     assert len(archives) == 1, archives
     with tempfile.TemporaryDirectory(prefix="starter-services-") as work:
         root = Path(work)

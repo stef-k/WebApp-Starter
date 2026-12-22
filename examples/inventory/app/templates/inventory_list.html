@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Equipment</h1>
+<form class="filter" method="get" action="/">
+<label>Search <input name="q" value="{{ q }}" maxlength="200" placeholder="Tag, name or location"></label>
+<label>Sort <select name="sort">{% for value,label in [('tag','Tag'),('name','Name'),('location','Location'),('status','Status')] %}<option value="{{ value }}" {% if sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Order <select name="direction"><option value="asc" {% if direction!='desc' %}selected{% endif %}>Ascending</option><option value="desc" {% if direction=='desc' %}selected{% endif %}>Descending</option></select></label>
+<button>Apply</button><a href="/">Clear</a></form>
+<p>{{ total }} record{% if total != 1 %}s{% endif %}</p>
+{% if is_authenticated() %}<p class="actions"><a class="button" href="{{ url_for('inventory.add') }}">Add equipment</a> <a class="button" href="{{ url_for('inventory.export', q=q, sort=sort, direction=direction) }}">Export matching records</a></p>{% endif %}
+<div class="table-wrap"><table><thead><tr><th>Tag</th><th>Name</th><th>Location</th><th>Status</th>{% if is_authenticated() %}<th>Actions</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ row.tag }}</td><td>{{ row.name }}</td><td>{{ row.location }}</td><td>{{ statuses[row.status] }}</td>{% if is_authenticated() %}<td><a href="{{ url_for('inventory.edit', item_id=row.id) }}">Edit</a> · <a href="{{ url_for('inventory.delete', item_id=row.id) }}">Delete</a></td>{% endif %}</tr>{% else %}<tr><td colspan="{% if is_authenticated() %}5{% else %}4{% endif %}">No matching equipment.</td></tr>{% endfor %}</tbody></table></div>
+<nav aria-label="Pagination">{% if page>1 %}<a href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %} <span>Page {{ page }} of {{ pages }}</span> {% if page<pages %}<a href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav>
+{% endblock %}
+
