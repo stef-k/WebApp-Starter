@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+build/
+dist/
+release/
+*.spec
+settings.toml
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+password*
+session-secret*
+data/
+

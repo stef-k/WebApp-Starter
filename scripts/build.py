@@ -1,0 +1,56 @@
+"""Native package builder; only known program resources go into the archive."""
+from __future__ import annotations
+
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core.config import example_text, load_settings  # noqa: E402
+
+def main():
+    settings = load_settings(root=ROOT, data_dir=(ROOT / "build" / "_config-validation"))
+    app_id = settings.defaults["app"]["id"]
+    command = [
+        sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+        "--onedir", "--name", "webapp", "--paths", str(ROOT),
+        "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "freeze"),
+        "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
+    ]
+    for relative in ("core/defaults.toml", "core/templates", "app/defaults.toml", "app/templates", "app/static"):
+        source = ROOT / relative
+        if source.exists():
+            destination = str(Path(relative).parent if source.is_file() else Path(relative)).replace("\\", "/")
+            command += ["--add-data", f"{source}:{destination}"]
+    subprocess.run(command, cwd=ROOT, check=True)
+    package = ROOT / "dist" / "webapp"
+    release = ROOT / "release"
+    release.mkdir(exist_ok=True)
+    for name in ("README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
+        shutil.copy2(ROOT / name, package / name)
+    if sys.platform != "win32":
+        (package / "run.sh").chmod(0o755)
+    (package / "settings.example.toml").write_text(example_text(settings.defaults), encoding="utf-8", newline="\n")
+    system = "windows" if sys.platform == "win32" else "linux"
+    arch = platform.machine().lower().replace("amd64", "x86_64")
+    if system == "windows":
+        archive = release / f"{app_id}-{system}-{arch}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+            for file in sorted(package.rglob("*")):
+                if file.is_file():
+                    out.write(file, file.relative_to(package).as_posix())
+    else:
+        archive = release / f"{app_id}-{system}-{arch}.tar.gz"
+        with tarfile.open(archive, "w:gz") as out:
+            for file in sorted(package.iterdir()):
+                out.add(file, arcname=file.name)
+    print(f"Built {archive}")
+
+if __name__ == "__main__":
+    main()
+

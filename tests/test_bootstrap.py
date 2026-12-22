@@ -1,0 +1,123 @@
+from __future__ import annotations
+import shutil
+from pathlib import Path
+import tomllib
+
+import pytest
+from flask import abort
+
+from core.config import ConfigError, example_text, initialize, load_settings
+from core.bootstrap import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "Greek πρόγραμμα"
+    root.mkdir()
+    for name in ("core", "app"):
+        shutil.copytree(ROOT / name, root / name)
+    return root
+
+def settings(project, tmp_path):
+    return load_settings(root=project, data_dir=tmp_path / "persistent data")
+
+def test_static_and_dynamic(project, tmp_path):
+    config = settings(project, tmp_path)
+    assert not config.data_dir.exists()
+    with create_app(config).test_client() as client:
+        assert b"static homepage" in client.get("/").data
+        assert client.get("/style.css").status_code == 200
+        assert client.get("/static/style.css").status_code == 200
+        assert b"Dynamic example" in client.get("/").data
+        assert b"application-owned" in client.get("/about").data
+        assert client.get("/missing").status_code == 404
+        assert client.post("/style.css").status_code == 404
+
+def test_app_index_wins_and_no_duplicate(project, tmp_path):
+    config = settings(project, tmp_path)
+    def register(app):
+        app.add_url_rule("/", "app_index", lambda: "Business index")
+    app = create_app(config, register=register)
+    assert app.test_client().get("/").text == "Business index"
+    assert len([r for r in app.url_map.iter_rules() if r.rule == "/" and "GET" in r.methods]) == 1
+
+def test_default_welcome_without_static(project, tmp_path):
+    (project / "app" / "static" / "index.html").unlink()
+    app = create_app(settings(project, tmp_path), register=lambda _: None)
+    assert b"Application is running" in app.test_client().get("/").data
+
+def test_static_fallback_never_masks_app_404(project, tmp_path):
+    def register(app):
+        app.add_url_rule("/style.css", "private", lambda: abort(404))
+    app = create_app(settings(project, tmp_path), register=register)
+    assert app.test_client().get("/style.css").status_code == 404
+
+def test_app_route_method_restriction_not_bypassed(project, tmp_path):
+    def register(app):
+        app.add_url_rule("/style.css", "post", lambda: "private", methods=["POST"])
+    app = create_app(settings(project, tmp_path), register=register)
+    assert app.test_client().get("/style.css").status_code == 405
+
+def test_duplicate_routes_fail(project, tmp_path):
+    def register(app):
+        app.add_url_rule("/a", "one", lambda: "1")
+        app.add_url_rule("/a", "two", lambda: "2")
+    with pytest.raises(ConfigError, match="Conflicting route"):
+        create_app(settings(project, tmp_path), register=register)
+
+def test_example_regenerated_without_overwrite(project, tmp_path):
+    config = settings(project, tmp_path)
+    initialize(config)
+    assert tomllib.loads(config.example_path.read_text(encoding="utf-8")) == config.defaults
+    active = config.data_dir / "settings.toml"
+    active.write_text('[app]\nname="My App"\n[server]\nport=45001\n[features]\nauthentication=false\n[app.settings]\nabout_text="Config-driven example"\n', encoding="utf-8")
+    config.example_path.unlink()
+    config = settings(project, tmp_path)
+    initialize(config)
+    assert config.values["server"]["port"] == 45001
+    assert config.values["features"]["authentication"] is False
+    assert b"Config-driven example" in create_app(config).test_client().get("/about").data
+    assert config.example_path.exists()
+    assert "My App" in active.read_text(encoding="utf-8")
+
+def test_missing_active_fails_with_no_changes(project, tmp_path):
+    config = settings(project, tmp_path)
+    initialize(config)
+    active = config.data_dir / "settings.toml"
+    active.unlink()
+    config.example_path.unlink()
+    with pytest.raises(ConfigError, match="Missing settings.toml"):
+        settings(project, tmp_path)
+    assert not active.exists()
+    assert not config.example_path.exists()
+
+@pytest.mark.parametrize("body", ['[server]\nport=true', '[server]\nport=0', '[features]\ndatabase=true', '[app]\nid="oops"', '[paths]\nstatic="../core"', '[unknown]\nx=1'])
+def test_invalid_config_fails(project, tmp_path, body):
+    config = settings(project, tmp_path)
+    initialize(config)
+    (config.data_dir / "settings.toml").write_text(body, encoding="utf-8")
+    with pytest.raises(ConfigError):
+        settings(project, tmp_path)
+
+def test_static_and_data_separate(project):
+    with pytest.raises(ConfigError, match="must not overlap"):
+        load_settings(root=project, data_dir=project / "app" / "static" / "data")
+
+def test_static_symlink_to_private_file_is_not_served(project, tmp_path):
+    config = settings(project, tmp_path)
+    initialize(config)
+    try:
+        (config.static_dir / "leak.txt").symlink_to(config.data_dir / "settings.toml")
+    except OSError:
+        pytest.skip("symlink permission not available")
+    assert create_app(config).test_client().get("/leak.txt").status_code == 404
+
+def test_app_defaults_override_core(project, tmp_path):
+    (project / "app" / "defaults.toml").write_text('[app]\nid="sample"\nname="Inventory"\n[server]\nport=4444\n[app.settings]\nabout_text="Hello from app defaults"\n', encoding="utf-8")
+    config = settings(project, tmp_path)
+    assert config.values["app"]["name"] == "Inventory"
+    assert config.values["server"]["port"] == 4444
+    assert not config.values["features"]["authentication"]
+    assert b"Hello from app defaults" in create_app(config).test_client().get("/about").data
+

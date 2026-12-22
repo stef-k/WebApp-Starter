@@ -1,0 +1,79 @@
+"""Flask composition root. Business routes are registered before fallback routes."""
+from pathlib import Path
+from typing import Callable
+
+from flask import Flask, render_template, request, send_file
+from jinja2 import ChoiceLoader, FileSystemLoader
+from werkzeug.exceptions import MethodNotAllowed, NotFound
+from werkzeug.routing import RequestRedirect
+
+from .config import ConfigError, Settings
+
+def _public_file(settings: Settings, relative: str):
+    try:
+        candidate = (settings.static_dir / relative).resolve(strict=True)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if not candidate.is_relative_to(settings.static_dir) or not candidate.is_file():
+        return None
+    # Symlink targets may not point to private storage, even if a path changes after startup.
+    if candidate.is_relative_to(settings.data_dir):
+        return None
+    return send_file(candidate, conditional=True)
+
+def _check_routes(app: Flask) -> None:
+    seen: set[tuple[str, str, str | None]] = set()
+    for rule in app.url_map.iter_rules():
+        for method in rule.methods or ():
+            if method == "OPTIONS":
+                continue
+            key = (rule.rule, method, rule.subdomain)
+            if key in seen:
+                raise ConfigError(f"Conflicting route: {method} {rule.rule}")
+            seen.add(key)
+
+def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
+    app = Flask("webapp_starter", static_folder=None, template_folder=None)
+    app.config["STARTER_SETTINGS"] = settings.values
+    app.jinja_loader = ChoiceLoader([
+        FileSystemLoader(str(settings.template_dir)),
+        FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
+    ])
+    app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
+    # Explicit import only at the composition boundary; no arbitrary import from TOML.
+    if register is None:
+        from app import register
+    register(app)
+    _check_routes(app)
+
+    try:
+        app.url_map.bind("localhost").match("/", method="GET")
+        has_index = True
+    except (NotFound, MethodNotAllowed):
+        has_index = False
+    except RequestRedirect:
+        has_index = True
+
+    if not has_index:
+        @app.get("/")
+        def starter_index():
+            result = _public_file(settings, "index.html")
+            return result if result is not None else render_template("welcome.html")
+
+    @app.before_request
+    def public_static_fallback():
+        # Only unmatched GET/HEAD. An app route's own 404 (or method restriction)
+        # cannot accidentally turn into a static-file response.
+        if request.method not in {"GET", "HEAD"} or not isinstance(request.routing_exception, NotFound):
+            return None
+        name = request.path.lstrip("/")
+        if not name or Path(name).anchor or ".." in Path(name).parts:
+            return None
+        # Both /style.css and conventional /static/style.css work.
+        if name.startswith("static/"):
+            name = name[len("static/"):]
+        return _public_file(settings, name)
+
+    _check_routes(app)
+    return app
+

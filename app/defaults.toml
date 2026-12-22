@@ -1,0 +1,8 @@
+# Application developers override core defaults here.
+[app]
+id = "webapp-starter"
+name = "Web App Starter"
+
+[app.settings]
+about_text = "This page comes from an application-owned Flask route and Jinja template."
+

@@ -2,7 +2,55 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
 
-**Status: V0 design agreed; implementation and release qualification are pending.** This is a new project, not a change to Phone Catalog.
+**Status: V0 unit 1 implementation; native build qualification pending CI.** This is a new project, not a change to Phone Catalog.
+
+### Unit 1 quick start
+
+The bootstrap, default/static routes, application registration, editable TOML and native launch/build wrappers are implemented. Authentication, SQLite and Excel remain planned; trying to enable either unimplemented service fails clearly rather than pretending it is active.
+
+**Developer prerequisites:** Python 3.12. Run from this checkout:
+
+Linux:
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-build.txt
+sh run.sh
+# separate terminal
+sh build.sh
+```
+
+Windows (PowerShell):
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\run.cmd
+# separate terminal
+.\build.ps1
+```
+
+On first run, open the HTTP URL printed by the server (default http://127.0.0.1:5003/). The static homepage links to a dynamic Flask example at /about. Press Ctrl+C to stop the server. An app developer can register their own GET / in app/routes.py, replace the static index, or omit it and use the core welcome page.
+
+The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. CI builds each platform on its own OS. Linux builds are native x86-64 on the CI's Ubuntu 22.04 baseline; broader Linux distro/CPU compatibility is not claimed. A development-machine build inherits its native OS/architecture compatibility.
+
+**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are %LOCALAPPDATA%/webapp-starter on Windows and $XDG_DATA_HOME/webapp-starter (or ~/.local/share/webapp-starter) on Linux. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's reference file is safe to copy, but only settings.toml in the data directory is active. The app creates settings.toml and regenerates settings.example.toml in that writable directory; it never writes to the program directory or automatically rewrites active settings.
+
+For example, edit settings.toml and restart, without recompiling:
+
+```toml
+[server]
+port = 5004
+open_browser = true
+
+[app]
+name = "My Office App"
+
+[app.settings]
+about_text = "This text is controlled by configuration."
+```
+
+Visit /about to see the new behavior. app.id is chosen by developers in app/defaults.toml and determines the default data directory; it is not an administrator override. To validate configuration without starting the server or writing files, run the launcher or binary with --check-config. If settings.toml is accidentally deleted from an existing data directory, restore it from backup; the app stops safely rather than applying a new configuration.
+
+Run source checks with `python -m pytest -q` in the activated environment. After building, `python tests/smoke_package.py` extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart.
 
 ## Design principles
 
@@ -76,3 +124,4 @@ For GET /, prefer an explicit business route. If absent, serve the public static
 ## Documentation to complete with implementation
 
 Provide tested quick starts for both developers (create a new app from the template, use the registration API, override defaults, write routes and tests, package) and administrators (extract, run, first-run setup, configuration, LAN/HTTPS, paths, backups, upgrades and recovery). Include complete static and inventory examples. Document actual tested commands and supported OS versions rather than promising untested support. No production-ready claim until acceptance passes.
+
