@@ -92,7 +92,7 @@ def test_missing_active_fails_with_no_changes(project, tmp_path):
     assert not active.exists()
     assert not config.example_path.exists()
 
-@pytest.mark.parametrize("body", ['[server]\nport=true', '[server]\nport=0', '[features]\ndatabase=true', '[app]\nid="oops"', '[paths]\nstatic="../core"', '[unknown]\nx=1'])
+@pytest.mark.parametrize("body", ['[server]\nport=true', '[server]\nport=0', '[features]\ndatabase="true"', '[app]\nid="oops"', '[paths]\nstatic="../core"', '[unknown]\nx=1', '[database]\nfilename="../outside.db"', '[authentication]\nsession_minutes=0'])
 def test_invalid_config_fails(project, tmp_path, body):
     config = settings(project, tmp_path)
     initialize(config)

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from pathlib import Path
 
 from core.bootstrap import create_app
 from core.config import ConfigError, load_settings
 from core.server import run
+from core.security import prompt_password
+from core.database import Database
 
 def main(argv: list[str] | None = None) -> int:
     # Redirected Windows output may use a legacy code page, unlike a modern
@@ -17,16 +20,26 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description="WebApp-Starter")
     parser.add_argument("--data-dir", type=Path, help="Absolute path for settings and persistent data")
-    parser.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
+    commands = parser.add_mutually_exclusive_group()
+    commands.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
+    commands.add_argument("--set-password", action="store_true", help="Set or rotate the password locally while the server is stopped")
+    commands.add_argument("--backup", action="store_true", help="Create a verified SQLite snapshot without starting server")
     args = parser.parse_args(argv)
     try:
         settings = load_settings(data_dir=args.data_dir)
-        if args.check_config:
+        if args.set_password:
+            prompt_password(settings)
+            print("Password set. Restart the server to apply it and invalidate prior sessions.")
+        elif args.backup:
+            if not settings.values["features"]["database"]:
+                raise ConfigError("Database feature is disabled")
+            print(f"Verified backup: {Database(settings).backup()}")
+        elif args.check_config:
             create_app(settings)
             print("Configuration and routes are valid.")
         else:
             run(settings)
-    except (ConfigError, OSError) as exc:
+    except (ConfigError, OSError, sqlite3.Error) as exc:
         print(f"Startup failed: {exc}", file=sys.stderr)
         return 2
     return 0

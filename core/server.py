@@ -3,10 +3,14 @@ from waitress import create_server
 
 from .bootstrap import create_app
 from .config import Settings, initialize
+from .security import first_run_auth
 
 def run(settings: Settings) -> None:
+    first_run_auth(settings)
     app = create_app(settings)
     initialize(settings)
+    if settings.values["features"]["database"]:
+        app.extensions["starter_database"].prepare()
     server = settings.values["server"]
     instance = create_server(app, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
     host = server["host"]

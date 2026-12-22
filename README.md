@@ -2,11 +2,11 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
 
-**Status: V0 unit 1 implementation; native build qualification pending CI.** This is a new project, not a change to Phone Catalog.
+**Status: V0 bootstrap and optional authentication/SQLite utilities.** Unit 1 passed Windows and Linux CI; the new optional-services unit must pass the same gates. The complete inventory and Excel export remain upcoming. This is a new project, not a change to Phone Catalog.
 
 ### Unit 1 quick start
 
-The bootstrap, default/static routes, application registration, editable TOML and native launch/build wrappers are implemented. Authentication, SQLite and Excel remain planned; trying to enable either unimplemented service fails clearly rather than pretending it is active.
+The bootstrap, default/static routes, application registration, editable TOML and native launch/build wrappers are implemented. Authentication and SQLite are optional; leave both disabled for a static site.
 
 **Developer prerequisites:** Python 3.12. Run from this checkout:
 
@@ -50,7 +50,65 @@ about_text = "This text is controlled by configuration."
 
 Visit /about to see the new behavior. app.id is chosen by developers in app/defaults.toml and determines the default data directory; it is not an administrator override. To validate configuration without starting the server or writing files, run the launcher or binary with --check-config. If settings.toml is accidentally deleted from an existing data directory, restore it from backup; the app stops safely rather than applying a new configuration.
 
-Run source checks with `python -m pytest -q` in the activated environment. After building, `python tests/smoke_package.py` extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart.
+Run source checks with `python -m pytest -q` in the activated environment. After building, `python tests/smoke_package.py` extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart. Run `python tests/smoke_services.py` for the optional services.
+
+## Optional authentication
+
+Edit the local settings.toml, stop any running instance, then restart:
+
+```toml
+[features]
+authentication = true
+
+[authentication]
+require_login = true
+session_minutes = 30
+secure_cookie = false
+```
+
+In an interactive terminal, first activation prompts for a hidden, repeated password (minimum 12 characters). There are no defaults. If launched unattended with no credential it exits with instructions. Run `webapp --set-password` (Windows: `webapp.exe --set-password`; source or packaged launchers also accept the flag) to initialize or rotate the password locally. Stop the old process before rotating; on restart the freshly generated session signing key invalidates old signed sessions. Missing/corrupt credentials never silently reset. The private auth.json file contains the salted scrypt hash and random session signing key, not the password. Keep the data directory readable only by the server administrator/service account.
+
+With require_login=true all application pages and public files require authentication, except the login page. For an intentionally public read-only site set require_login=false and use the core route decorator on every view that must be private or may modify records:
+
+```python
+from core.security import login_required
+
+@routes.get("/private")
+@login_required
+def private():
+    return "Private data"
+```
+
+The /admin demo uses this decorator. A decorated route fails closed if auth is disabled. Authentication-enabled applications require CSRF tokens on all state-changing requests, including login and logout. Include `<input type="hidden" name="_csrf" value="{{ csrf_token() }}">` in POST forms or send that token as X-CSRF-Token. GET must not alter records. Login has bounded per-peer throttling, fixed-duration HttpOnly SameSite=Lax session cookies, and logout clears the browser session. Signed cookies captured during HTTP may still be replayable before expiration: HTTP is only for a trusted isolated LAN, not sensitive traffic. Deploy with a trusted HTTPS reverse proxy and set secure_cookie=true for sensitive use; there is no custom wire hashing. Never trust arbitrary forwarded client identities.
+
+## Optional SQLite and backup
+
+Add these values to settings.toml (merge into any existing feature table):
+
+```toml
+[features]
+database = true
+
+[database]
+filename = "app.sqlite"
+```
+
+First use creates a database from app/migrations/0001_name.sql, etc. in order, within a transaction. The starter example creates an empty items table. No records are seeded. Existing databases have an application identity and schema version; append new SQL migration files in sequence, never edit applied migrations. Do not put BEGIN, COMMIT, PRAGMA or ATTACH in migration scripts. Invalid upgrades roll back; missing established databases, filename changes and incompatible versions are errors rather than new empty databases. Keep the database on local disk. Explicitly back up data before upgrades.
+
+App-specific queries live in app code. Use parameterized SQL and let the context managers own transactions:
+
+```python
+from core.database import get_database
+
+with get_database().read() as conn:
+    rows = conn.execute("SELECT id, name FROM items ORDER BY name").fetchall()
+with get_database().write() as conn:
+    conn.execute("INSERT INTO items(name) VALUES (?)", ("Example",))
+```
+
+The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
+
+Run the binary or launcher with --backup to make a uniquely named, integrity-checked snapshot in the data directory's backups/ folder using SQLite's online backup API (includes committed WAL changes). No existing file is overwritten. To restore, keep the working installation and verify a copy of the snapshot in a separate test data directory first. Stop every writer and preserve the original database and sidecars before an administrator performs an intentional restore. Restoring an older snapshot discards changes made afterward.
 
 ## Design principles
 
