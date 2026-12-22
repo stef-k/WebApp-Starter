@@ -71,10 +71,30 @@ def set_password(settings: Settings, password: str, *, replace: bool = True) -> 
     finally:
         temp.unlink(missing_ok=True)
 
+def interactive_console() -> bool:
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    if sys.platform == "win32":
+        # Windows reports NUL as a character device (isatty can be true),
+        # but getpass uses the actual console and would hang unattended.
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        try:
+            handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+            mode = wintypes.DWORD()
+            check = ctypes.windll.kernel32.GetConsoleMode
+            check.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            check.restype = wintypes.BOOL
+            return bool(check(handle, ctypes.byref(mode)))
+        except (OSError, ValueError):
+            return False
+    return True
+
 def prompt_password(settings: Settings, *, replace: bool = True) -> None:
     if not settings.values["features"]["authentication"]:
         raise ConfigError("Enable features.authentication before setting a password")
-    if not sys.stdin.isatty():
+    if not interactive_console():
         raise ConfigError("Password setup needs a local interactive terminal. Run --set-password.")
     try:
         with warnings.catch_warnings():
@@ -87,12 +107,14 @@ def prompt_password(settings: Settings, *, replace: bool = True) -> None:
         raise ConfigError("Passwords do not match")
     set_password(settings, first, replace=replace)
 
-def first_run_auth(settings: Settings) -> None:
+def first_run_auth(settings: Settings, *, allow_prompt: bool = True) -> None:
     if not settings.values["features"]["authentication"]:
         return
     if not _auth_path(settings).exists() and not (settings.data_dir / ".auth-initialized").exists():
         # First use only. Missing credentials for an established installation
         # must never be treated as a fresh setup.
+        if not allow_prompt:
+            raise ConfigError("Authentication needs local setup. Run --set-password before unattended startup.")
         prompt_password(settings, replace=False)
     load_state(settings)
 

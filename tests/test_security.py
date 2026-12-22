@@ -119,7 +119,7 @@ def test_secure_cookie_for_proxy(tmp_path):
 def test_local_password_command_requires_matching_hidden_input(tmp_path):
     settings = configured(tmp_path)
     original = (settings.data_dir / "auth.json").read_bytes()
-    with patch("core.security.sys.stdin.isatty", return_value=True), patch("core.security.getpass.getpass", side_effect=["different-password", "not-the-same"]):
+    with patch("core.security.interactive_console", return_value=True), patch("core.security.getpass.getpass", side_effect=["different-password", "not-the-same"]):
         with pytest.raises(ConfigError, match="do not match"):
             prompt_password(settings)
     assert (settings.data_dir / "auth.json").read_bytes() == original
@@ -127,4 +127,9 @@ def test_local_password_command_requires_matching_hidden_input(tmp_path):
         with pytest.raises(ConfigError, match="interactive"):
             prompt_password(settings)
     assert (settings.data_dir / "auth.json").read_bytes() == original
+
+def test_redirected_stderr_not_interactive_even_if_stdin_is_character_device():
+    from core.security import interactive_console
+    with patch("core.security.sys.stdin.isatty", return_value=True), patch("core.security.sys.stderr.isatty", return_value=False):
+        assert not interactive_console()
 

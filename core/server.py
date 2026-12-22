@@ -5,8 +5,8 @@ from .bootstrap import create_app
 from .config import Settings, initialize
 from .security import first_run_auth
 
-def run(settings: Settings) -> None:
-    first_run_auth(settings)
+def run(settings: Settings, *, allow_prompt: bool = True) -> None:
+    first_run_auth(settings, allow_prompt=allow_prompt)
     app = create_app(settings)
     initialize(settings)
     if settings.values["features"]["database"]:

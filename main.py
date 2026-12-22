@@ -20,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description="WebApp-Starter")
     parser.add_argument("--data-dir", type=Path, help="Absolute path for settings and persistent data")
+    parser.add_argument("--non-interactive", action="store_true", help="Never prompt on server startup (scheduled/service mode)")
     commands = parser.add_mutually_exclusive_group()
     commands.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
     commands.add_argument("--set-password", action="store_true", help="Set or rotate the password locally while the server is stopped")
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = load_settings(data_dir=args.data_dir)
         if args.set_password:
+            if args.non_interactive:
+                raise ConfigError("--set-password requires interactive input")
             prompt_password(settings)
             print("Password set. Restart the server to apply it and invalidate prior sessions.")
         elif args.backup:
@@ -38,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
             create_app(settings)
             print("Configuration and routes are valid.")
         else:
-            run(settings)
+            run(settings, allow_prompt=not args.non_interactive)
     except (ConfigError, OSError, sqlite3.Error) as exc:
         print(f"Startup failed: {exc}", file=sys.stderr)
         return 2

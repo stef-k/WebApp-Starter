@@ -44,6 +44,8 @@ def main():
         # No default credential, no attempt to fetch hidden input in unattended CI.
         refused = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
         assert refused.returncode == 2, refused.stderr
+        scheduled = subprocess.run(args + ["--non-interactive"], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+        assert scheduled.returncode == 2 and b"local setup" in scheduled.stderr
         assert not (data / "auth.json").exists()
         assert not (data / "app.sqlite").exists()
         # Synthetic local-only fixture (the actual CLI set-password implementation is unit-tested).
