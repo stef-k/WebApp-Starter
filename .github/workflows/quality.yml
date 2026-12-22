@@ -1,7 +1,15 @@
 name: Cross-platform quality
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional: publish a new private repository release from verified main (e.g. v0.1.0); blank runs checks only'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -33,8 +41,40 @@ jobs:
         if: runner.os == 'Windows'
         run: .\build.ps1 --example inventory
       - run: python tests/smoke_inventory.py
+      - run: python tests/upgrade_acceptance.py
       - uses: actions/upload-artifact@v4
         with:
           name: webapp-${{ runner.os }}
           path: release/*
+  release:
+    name: Publish explicitly requested verified release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
+    needs: quality
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: webapp-*
+          merge-multiple: true
+          path: verified-release
+      - name: Validate release input and prepare assets
+        run: |
+          python scripts/prepare_release.py "$RELEASE_TAG" verified-release
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$GITHUB_SHA"
+      - name: Create immutable tag and private-repository release
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"
+          flags=()
+          if [[ "$RELEASE_TAG" == v0.* || "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" verified-release/*.zip verified-release/*.tar.gz verified-release/SHA256SUMS --verify-tag --title "WebApp-Starter $RELEASE_TAG" --notes "Verified Windows and Linux native starter and inventory demo packages. Extract and follow the bundled README. SHA256SUMS is provided. Built and qualified at $GITHUB_SHA." "${flags[@]}"
 

@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
 
-**Status: V0 bootstrap and optional authentication/SQLite utilities passed paired Windows/Linux CI.** The independent inventory demonstration and Excel addon are implemented and pending the same native package qualification. This is a new project, not a change to Phone Catalog.
+**Status: V0 bootstrap, optional authentication/SQLite and the independent inventory/Excel demonstration passed paired Windows/Linux CI.** Final two-version native upgrade qualification is part of the release gate. This is a new project, not a change to Phone Catalog.
 
 ### Unit 1 quick start
 
@@ -146,6 +146,46 @@ return send_file(data, as_attachment=True, download_name="inventory.xlsx",
 ```
 
 The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
+
+## Deployment, upgrading and releases
+
+The application does not need to be installed system-wide. Extract the appropriate native archive in a program directory, run the launcher or executable and use the URL it prints. Keep an explicit stable local data location for deployments. Windows and Linux remain equal targets: CI compiles each independently and tests the actual extracted executable. The supported native preview packages are Windows x86-64 and Linux x86-64 (Ubuntu 22.04 build baseline); an ARM or other distro build is not implicitly qualified.
+
+For unattended start, use the same local account and absolute --data-dir every time. Initialize authentication in an interactive terminal first. The --non-interactive flag ensures a scheduled process never waits for a password prompt. Disable server.open_browser for service operation.
+
+Example administrative commands (change paths to your own installation):
+
+Windows:
+```powershell
+& 'C:\Office\WebApp\webapp.exe' --data-dir 'C:\OfficeData\WebApp' --non-interactive
+```
+
+In Task Scheduler use the absolute executable as the program and the two flags as arguments, under the intended server account. Use a protected data directory and allow only an intended LAN binding in the firewall.
+
+Linux:
+```sh
+/opt/webapp/webapp --data-dir /var/lib/webapp --non-interactive
+```
+
+For a systemd service use that command as ExecStart, run under a dedicated non-root service account with permission only to the chosen local data directory, and use Restart=on-failure. For a personal user service choose a data path within that user's local home instead. Do not copy SQLite over an SMB/NFS network share. Configure a trusted HTTPS reverse proxy for sensitive authenticated remote access.
+
+### Upgrade without moving data
+
+1. Use --backup for a verified SQLite snapshot. Also preserve the small private settings/credential files and the original program package. Without SQLite, no database backup is needed.
+2. Stop the old application and every database writer. Verify that it has shut down. Never run old and new application versions side by side against live data during cutover.
+3. Extract the new package into a separate program directory. Keep the **same** absolute --data-dir and application id; do not copy old configuration into the public static directory.
+4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.
+5. Verify the records and ordinary user workflows. If needed, a deleted settings.example.toml is regenerated from the new defaults on startup; an existing reference stays as-is until deliberately removed. Never delete active settings.toml.
+
+If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
+
+To verify a restore, create a **separate** data directory: copy your saved private settings and credential state, then copy the verified snapshot to the configured database filename. Run the appropriate native version against this test directory (use a different port or stop the live server). Verify records independently before planning a production restore. A restore from an earlier snapshot is not a lossless rollback after additional records have been written.
+
+The CI upgrade exercise builds a second, disposable native inventory variant with a synthetic additive migration. It proves settings and credentials survive, revisions are not reconstructed, new code refuses a failing migration without partial schema work, an old executable refuses the newer schema, and a snapshot restores independently without modifying the live database. These fixtures never enter the distributed archives.
+
+### Release process
+
+The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on main with the optional release_tag input empty only qualifies; it does not publish. A maintainer can explicitly run it with a new version such as v0.1.0 to publish only after both native jobs pass. The release step validates main and the four qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. V0 assets are preview/prerelease releases. The workflow never changes repository visibility.
 
 ## Design principles
 
