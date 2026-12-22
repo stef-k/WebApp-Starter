@@ -52,8 +52,13 @@ def main():
         other = root / "unrelated cwd"
         other.mkdir()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
-        launch = [str(package / "run.sh")] if sys.platform != "win32" else ["cmd.exe", "/c", str(package / "run.cmd")]
-        subprocess.run(launch + ["--data-dir", str(data), "--check-config"], cwd=other, check=True)
+        if sys.platform == "win32":
+            # cmd.exe /s strips the outer quotes. Preserve quotes around each
+            # path so a launcher and data directory with spaces work.
+            command = f'cmd.exe /d /s /c ""{package / "run.cmd"}" --data-dir "{data}" --check-config"'
+            subprocess.run(command, cwd=other, check=True)
+        else:
+            subprocess.run([str(package / "run.sh"), "--data-dir", str(data), "--check-config"], cwd=other, check=True)
         assert not data.exists()
         # A completely fresh compiled app creates its editable settings itself.
         args = [str(binary), "--data-dir", str(data)]

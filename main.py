@@ -10,6 +10,11 @@ from core.config import ConfigError, load_settings
 from core.server import run
 
 def main(argv: list[str] | None = None) -> int:
+    # Redirected Windows output may use a legacy code page, unlike a modern
+    # console. Report paths safely without a UnicodeEncodeError.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description="WebApp-Starter")
     parser.add_argument("--data-dir", type=Path, help="Absolute path for settings and persistent data")
     parser.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
