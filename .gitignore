@@ -13,5 +13,10 @@ settings.toml
 *.db-*
 password*
 session-secret*
+auth.json
+.auth-initialized
+.database-initialized
+.initialized
+backups/
 data/
 

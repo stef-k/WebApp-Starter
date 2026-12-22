@@ -1,0 +1,142 @@
+from pathlib import Path
+import shutil
+import sqlite3
+
+import pytest
+
+from core.bootstrap import create_app
+from core.config import ConfigError, initialize, load_settings
+from core.database import Database, get_database
+
+ROOT = Path(__file__).resolve().parents[1]
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "program"
+    root.mkdir()
+    for name in ("app", "core"):
+        shutil.copytree(ROOT / name, root / name)
+    data = tmp_path / "local data"
+    data.mkdir()
+    (data / "settings.toml").write_text("[features]\ndatabase=true\n", encoding="utf-8")
+    return root, data
+
+def database(project):
+    root, data = project
+    settings = load_settings(root=root, data_dir=data)
+    return Database(settings)
+
+def test_fresh_migration_and_transactions(project):
+    db = database(project)
+    assert not db.path.exists()
+    db.prepare()
+    assert db.marker.exists()
+    with db.write() as conn:
+        conn.execute("INSERT INTO items(name) VALUES (?)", ("Office chair",))
+    with pytest.raises(RuntimeError):
+        with db.write() as conn:
+            conn.execute("INSERT INTO items(name) VALUES (?)", ("Fail",))
+            raise RuntimeError("application error")
+    with db.read() as conn:
+        assert [row["name"] for row in conn.execute("SELECT name FROM items")] == ["Office chair"]
+        with pytest.raises(sqlite3.OperationalError):
+            conn.execute("DELETE FROM items")
+    db.prepare()  # idempotent on a populated database
+
+def test_factory_does_not_create_db(project):
+    root, data = project
+    settings = load_settings(root=root, data_dir=data)
+    app = create_app(settings)
+    assert not (data / "app.sqlite").exists()
+    with app.app_context():
+        assert get_database().path == data / "app.sqlite"
+
+def test_migration_rollback_and_stale_writer_rejection(project):
+    db = database(project)
+    db.prepare()
+    with db.write() as conn:
+        conn.execute("INSERT INTO items(name) VALUES ('preserved')")
+    root, _ = project
+    migration = root / "app" / "migrations" / "0002_upgrade.sql"
+    migration.write_text("ALTER TABLE items ADD COLUMN notes TEXT;\nTHIS IS NOT SQL;", encoding="utf-8")
+    with pytest.raises(sqlite3.Error):
+        database(project).prepare()
+    with db.read() as conn:
+        assert [r["name"] for r in conn.execute("SELECT name FROM items")] == ["preserved"]
+        assert [r["name"] for r in conn.execute("PRAGMA table_info(items)")] == ["id", "name"]
+    migration.write_text("ALTER TABLE items ADD COLUMN notes TEXT;", encoding="utf-8")
+    updated = database(project)
+    updated.prepare()
+    with updated.read() as conn:
+        assert [r["name"] for r in conn.execute("SELECT name FROM items")] == ["preserved"]
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    with pytest.raises(ConfigError):
+        with db.write():
+            pass
+
+def test_transaction_control_in_migration_rejected(project):
+    db = database(project)
+    db.prepare()
+    root, _ = project
+    (root / "app" / "migrations" / "0002_bad.sql").write_text("ALTER TABLE items ADD COLUMN notes TEXT; COMMIT;", encoding="utf-8")
+    with pytest.raises(sqlite3.Error):
+        database(project).prepare()
+    with db.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+
+def test_missing_database_and_filename_change_fail(project):
+    db = database(project)
+    db.prepare()
+    db.path.unlink()
+    with pytest.raises(ConfigError, match="missing"):
+        db.prepare()
+    assert not db.path.exists()
+    root, data = project
+    (data / "settings.toml").write_text('[features]\ndatabase=true\n[database]\nfilename="other.sqlite"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="filename differs"):
+        database(project).prepare()
+    assert not (data / "other.sqlite").exists()
+
+def test_unrelated_database_not_overwritten(project):
+    db = database(project)
+    conn = sqlite3.connect(db.path)
+    try:
+        conn.execute("CREATE TABLE unrelated(a)")
+        conn.commit()
+    finally:
+        conn.close()
+    with pytest.raises(ConfigError, match="does not belong"):
+        db.prepare()
+    assert not db.marker.exists()
+
+def test_backup_including_wal_and_independent_restore(project, tmp_path):
+    db = database(project)
+    db.prepare()
+    writer = sqlite3.connect(db.path)
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("INSERT INTO items(name) VALUES ('in WAL')")
+        writer.commit()
+        snapshot = db.backup()
+        writer.execute("INSERT INTO items(name) VALUES ('after backup')")
+        writer.commit()
+        restored = tmp_path / "restored.sqlite"
+        shutil.copyfile(snapshot, restored)
+        conn = sqlite3.connect(restored)
+        try:
+            assert conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            assert conn.execute("SELECT name FROM items").fetchall() == [("in WAL",)]
+        finally:
+            conn.close()
+    finally:
+        writer.close()
+
+def test_failing_initial_migration_leaves_no_database(project):
+    root, _ = project
+    (root / "app" / "migrations" / "0001_initial.sql").write_text("CREATE TABLE test(x); ERROR;", encoding="utf-8")
+    db = database(project)
+    with pytest.raises(sqlite3.Error):
+        db.prepare()
+    assert not db.path.exists()
+    assert not db.marker.exists()
+

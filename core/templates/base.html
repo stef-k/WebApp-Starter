@@ -1,4 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}{{ starter_name }}{% endblock %}</title></head>
-<body><main>{% block content %}{% endblock %}</main></body></html>
+<body><main>{% block content %}{% endblock %}
+{% if is_authenticated is defined and is_authenticated() %}
+<form method="post" action="{{ url_for('starter_auth.logout') }}">
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button type="submit">Log out</button>
+</form>
+{% endif %}
+</main></body></html>
 

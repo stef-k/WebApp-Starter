@@ -1,4 +1,5 @@
 from flask import Blueprint, current_app, render_template
+from core.security import login_required
 
 routes = Blueprint("application", __name__)
 
@@ -6,6 +7,11 @@ routes = Blueprint("application", __name__)
 def about():
     app_settings = current_app.config["STARTER_SETTINGS"]["app"]
     return render_template("about.html", name=app_settings["name"], about_text=app_settings["settings"]["about_text"])
+
+@routes.get("/admin")
+@login_required
+def admin():
+    return render_template("admin.html")
 
 # Uncomment or add an explicit GET / route to replace the core index.
 

@@ -40,6 +40,12 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
     ])
     app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
+    if settings.values["features"]["authentication"]:
+        from .security import init_auth
+        init_auth(app, settings)
+    if settings.values["features"]["database"]:
+        from .database import Database
+        app.extensions["starter_database"] = Database(settings)
     # Explicit import only at the composition boundary; no arbitrary import from TOML.
     if register is None:
         from app import register

@@ -64,8 +64,10 @@ def _validate(config: dict) -> None:
         raise ConfigError("server.port must be between 1 and 65535")
     if not 1 <= server["threads"] <= 64:
         raise ConfigError("server.threads must be between 1 and 64")
-    if any(features.values()):
-        raise ConfigError("Database and authentication are not implemented in unit 1; keep both disabled")
+    if not 1 <= config["authentication"]["session_minutes"] <= 1440:
+        raise ConfigError("authentication.session_minutes must be between 1 and 1440")
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}\.(sqlite|db)", config["database"]["filename"]):
+        raise ConfigError("database.filename must be a simple local .sqlite or .db filename")
 
 def default_data_dir(app_id: str) -> Path:
     if sys.platform == "win32":
@@ -139,7 +141,8 @@ def example_text(defaults: dict) -> str:
         "# Copy changed values to settings.toml; omitted settings inherit defaults.\n"
         "# app.id identifies the app; do not override it in local settings.\n"
         "# Set server.host only if you intend to expose the server on the network.\n"
-        "# Both optional services are disabled until implemented.\n\n"
+        "# Optional services default to disabled. Enable explicitly when needed.\n"
+        "# Authentication is local-admin only; HTTPS is needed for wire protection.\n\n"
         + tomli_w.dumps(defaults)
     )
 

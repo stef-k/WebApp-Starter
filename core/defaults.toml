@@ -13,6 +13,14 @@ open_browser = false
 database = false
 authentication = false
 
+[authentication]
+require_login = true
+session_minutes = 30
+secure_cookie = false
+
+[database]
+filename = "app.sqlite"
+
 [paths]
 static = "static"
 templates = "templates"
