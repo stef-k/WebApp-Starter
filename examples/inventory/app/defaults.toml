@@ -1,0 +1,18 @@
+# This app deliberately requires the database and authentication services.
+[app]
+id = "inventory-example"
+name = "Equipment Inventory"
+
+[features]
+database = true
+authentication = true
+
+[authentication]
+require_login = true
+
+[database]
+filename = "inventory.sqlite"
+
+[app.settings]
+page_size = 25
+

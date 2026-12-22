@@ -36,7 +36,7 @@ def exercise_server(args, cwd, port, expected):
             process.communicate()
 
 def main():
-    archives = list((ROOT / "release").glob("*.zip" if sys.platform == "win32" else "*.tar.gz"))
+    archives = list((ROOT / "release").glob("webapp-starter-*.zip" if sys.platform == "win32" else "webapp-starter-*.tar.gz"))
     assert len(archives) == 1, archives
     with tempfile.TemporaryDirectory(prefix="starter-") as work:
         root = Path(work)
