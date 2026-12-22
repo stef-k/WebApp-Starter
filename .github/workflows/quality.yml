@@ -1,0 +1,32 @@
+name: Cross-platform quality
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  quality:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -m pytest -q
+      - name: Native Linux build
+        if: runner.os == 'Linux'
+        run: sh ./build.sh
+      - name: Native Windows build
+        if: runner.os == 'Windows'
+        run: .\build.ps1
+      - run: python tests/smoke_package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webapp-${{ runner.os }}
+          path: release/*
+

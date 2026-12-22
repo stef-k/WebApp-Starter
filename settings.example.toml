@@ -1,0 +1,26 @@
+# Generated reference: core defaults + application defaults.
+# Copy changed values to settings.toml; omitted settings inherit defaults.
+# app.id identifies the app; do not override it in local settings.
+# Set server.host only if you intend to expose the server on the network.
+# Both optional services are disabled until implemented.
+
+[app]
+id = "webapp-starter"
+name = "Web App Starter"
+
+[app.settings]
+about_text = "This page comes from an application-owned Flask route and Jinja template."
+
+[server]
+host = "127.0.0.1"
+port = 5003
+threads = 4
+open_browser = false
+
+[features]
+database = false
+authentication = false
+
+[paths]
+static = "static"
+templates = "templates"
