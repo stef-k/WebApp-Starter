@@ -1,0 +1,3 @@
+# Preserve the pinned upstream distribution bytes across platforms.
+core/ui/bootstrap.* -text
+core/ui/LICENSE -text

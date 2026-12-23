@@ -76,6 +76,10 @@ def main():
             else:
                 raise AssertionError("Inventory server did not start")
             assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled
+            for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js"):
+                path = f"/_starter/{name}"
+                assert path in login
+                assert get(path) == (ROOT / "core/ui" / name).read_bytes().decode()
             home = post("/login", {"password":PASSWORD,"_csrf":token(login)})
             assert "No matching equipment" in home
             t = token(home)
