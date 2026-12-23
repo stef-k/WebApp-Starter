@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend build tools, container runtime or installer.
 
-**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). Both Windows and Linux x86-64 preview packages are built and tested in CI. The starter provides configuration, web serving, optional authentication, SQLite, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
+**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). CI builds and tests preview packages for Windows x86-64, Linux x86-64 and Linux ARM64. The starter provides configuration, web serving, optional authentication, SQLite, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
 
 **Guide:** [Run a package](#quick-start-for-users-and-administrators) · [Build from source](#develop-and-build-from-source) · [Authentication](#optional-authentication) · [Database and backups](#optional-sqlite-and-backup) · [Deployment and upgrades](#deployment-upgrading-and-releases) · [Architecture](#architecture-and-extension-points)
 
@@ -55,7 +55,9 @@ python -m venv .venv
 
 On first run, open the HTTP URL printed by the server (default http://127.0.0.1:5003/). The static homepage links to a dynamic Flask example at /about. Press Ctrl+C to stop the server. An app developer can register their own GET / in app/routes.py, replace the static index, or omit it and use the core welcome page.
 
-The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. CI builds each platform on its own OS. Linux builds are native x86-64 on the CI's Ubuntu 22.04 baseline; broader Linux distro/CPU compatibility is not claimed. A development-machine build inherits its native OS/architecture compatibility.
+The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. Local builds target the development machine's OS and CPU architecture.
+
+Both Linux architectures use native GitHub-hosted Ubuntu 22.04 runners with glibc 2.35. Choose `linux-aarch64` for ARM64 or `linux-x86_64` for x86-64. CI exercises the extracted packages over HTTP on the runner's loopback interface. A physical LAN, Raspberry Pi hardware and Raspberry Pi OS remain unverified. Check the package on your target system before deployment.
 
 **Runtime settings:** the startup banner shows the persistent settings directory. Defaults are %LOCALAPPDATA%/webapp-starter on Windows and $XDG_DATA_HOME/webapp-starter (or ~/.local/share/webapp-starter) on Linux. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. The app creates `settings.toml` and regenerates `settings.example.toml` in that writable directory; it never writes to the program directory or automatically rewrites active settings.
 
@@ -402,7 +404,7 @@ text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 ## Deployment, upgrading and releases
 
-The application does not need to be installed system-wide. Extract the appropriate native archive in a program directory, run the launcher or executable and use the URL it prints. Keep an explicit stable local data location for deployments. Windows and Linux remain equal targets: CI compiles each independently and tests the actual extracted executable. The supported native preview packages are Windows x86-64 and Linux x86-64 (Ubuntu 22.04 build baseline); an ARM or other distro build is not implicitly qualified.
+The application does not need to be installed system-wide. Extract the appropriate native archive in a program directory, run the launcher or executable and use the URL it prints. Keep an explicit stable local data location for deployments. Choose the archive matching the host OS and architecture. The starter and inventory example each have separate Windows x86-64, Linux x86-64 and Linux ARM64 packages.
 
 All persistent state lives on the **host**, not on the users' browser PCs. A deployment has the following files as applicable:
 
@@ -466,7 +468,7 @@ The release gate includes native upgrade and independent restore exercises. The 
 
 ### Maintainer release process
 
-The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after both native jobs pass. The release step validates main and the four qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.
+The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after all three native jobs pass. The release step validates main and the six qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.
 
 ## Architecture and extension points
 
