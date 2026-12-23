@@ -73,12 +73,33 @@ The native executable and run launcher are in dist/webapp; portable archives are
 
 ## Verify your build
 
-Run source checks with `.venv/bin/python -m pytest -q` on Linux or `.\.venv\Scripts\python.exe -m pytest -q` on Windows (or activate the environment and run `python -m pytest -q`). After building, use the same virtual environment to run `python tests/smoke_package.py`. It extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart. Run `python tests/smoke_services.py` for the optional services.
+After changing the ID, defaults or setting descriptions, build the starter
+and compare `dist/webapp/settings.example.toml` with the project's
+`settings.example.toml`. Copy the generated reference into the source root
+and commit it with the defaults. The source tests check that they agree.
+Leave the operator's active `settings.toml` alone.
 
-The smoke commands above target the unmodified starter. When you change
-the ID, adapt the archive patterns in `tests/smoke_package.py` and
-`tests/smoke_services.py` and the checks for demo behavior. Before publishing
-your own release, review the [workflow](../.github/workflows/quality.yml),
+If you changed the ID, update both the ZIP and tar.gz patterns in
+`tests/smoke_package.py` and `tests/smoke_services.py`. For example, replace
+`webapp-starter-*` with `acme-office-orders-*`. Keep only one matching archive
+for the current platform in `release/`. Adapt checks for the demo routes
+when you replace them.
+
+From the project directory, use the Python interpreter in the build
+environment. On Windows substitute `.\.venv\Scripts\python.exe` for
+`.venv/bin/python`.
+
+```sh
+.venv/bin/python -m pytest -q
+.venv/bin/python tests/smoke_package.py
+.venv/bin/python tests/smoke_services.py
+```
+
+The smoke checks extract the program, run it from another directory,
+change settings across restarts and exercise authentication and backups.
+
+Before publishing your own release, review the
+[workflow](../.github/workflows/quality.yml),
 [archive list](../scripts/prepare_release.py) and
 [release tests](../tests/test_prepare_release.py). They expect both original
 app IDs and all three platforms. A local build needs no release workflow.
