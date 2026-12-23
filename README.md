@@ -1,6 +1,6 @@
 # WebApp-Starter
 
-A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
+A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend build tools, container runtime or installer.
 
 **Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). Both Windows and Linux x86-64 preview packages are built and tested in CI. The starter provides configuration, web serving, optional authentication, SQLite, safe Excel export and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
 
@@ -28,6 +28,8 @@ The default URL is `http://127.0.0.1:5003/` on the host. For other computers, de
 | Named accounts | `true` | `"accounts"` | `true` | Admin creates users; each user logs in as Admin, Editor or Viewer. |
 
 A shared-password site can also set `require_login = true` to make the entire site private. Named-account mode can intentionally allow anonymous access to otherwise open views with `require_login = false`. App-specific route checks always apply; the setting alone does not determine who may write or export. [Authentication and route examples](#optional-authentication) cover each mode.
+
+On small screens open the navigation menu to find **Theme** and account actions. Auto follows your operating system. Light and Dark override it in this browser for this app. If browser storage is disabled, the selection lasts for the current page. All visual assets ship locally.
 
 ## Develop and build from source
 
@@ -371,6 +373,8 @@ The Cross-platform quality workflow runs all source tests, native builds, the ba
 
 ## Architecture and extension points
 
+See the [presentation guide](docs/presentation.md) for extending navigation, forms and tables, replacing the layout, and updating the pinned Bootstrap assets.
+
 The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
 
 ```text
@@ -387,6 +391,8 @@ core/
   database.py             App-owned SQLite migrations, queries and backups
   excel.py                Safe XLSX export
   templates/              Default layout and account views
+  presentation.py         Exact UI asset routes and default HTML errors
+  ui/                     Local Bootstrap distribution, theme script and styles
 app/
   __init__.py             register(app) integration entry
   defaults.toml           App identity, defaults and settings
@@ -405,6 +411,6 @@ scripts/                  Build and release helpers
 
 Effective configuration is merged in order: **core defaults → app defaults → administrator settings.toml**. Missing individual settings inherit defaults. Put app-specific settings under `[app.settings]`; do not change app identity after deployment. The runtime regenerates a missing reference file with comments, not active settings. Existing reference files are preserved until deliberately deleted, so older deployments can delete just the reference to get the new descriptions. Missing established data or credentials is an explicit error, never a new blank installation.
 
-For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. Ordinary Flask routes, templates and CSS/JS work without a frontend framework. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
+For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. The shared layout uses locally bundled Bootstrap 5. You can replace it with ordinary Flask templates and your own CSS and JS. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
 
 The preview targets internal applications and developer experimentation. Use the test suite, verify your own deployment and authorization policies, and retain backups before putting real records into service.

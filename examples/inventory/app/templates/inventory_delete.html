@@ -1,5 +1,10 @@
-{% extends "base.html" %}
-{% block content %}<h1>Delete equipment?</h1><p>Delete <strong>{{ item.tag }} — {{ item.name }}</strong> from the register? This cannot be undone.</p>
-<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ item.revision }}">
-<button class="danger" type="submit">Delete record</button> <a href="/">Cancel</a></form>{% endblock %}
-
+{% extends "starter_form.html" %}
+{% set submit = 'Delete record' %}
+{% set destructive = true %}
+{% block title %}Delete equipment?{% endblock %}
+{% block introduction %}
+  <p>Delete <strong>{{ item.tag }} — {{ item.name }}</strong> from the register? This cannot be undone.</p>
+{% endblock %}
+{% block fields %}
+  <input type="hidden" name="revision" value="{{ item.revision }}">
+{% endblock %}

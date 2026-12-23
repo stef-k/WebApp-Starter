@@ -8,6 +8,7 @@ from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.routing import RequestRedirect
 
 from .config import ConfigError, Settings
+from .presentation import StarterApp, register_assets
 
 def _public_file(settings: Settings, relative: str):
     try:
@@ -33,7 +34,7 @@ def _check_routes(app: Flask) -> None:
             seen.add(key)
 
 def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
-    app = Flask("webapp_starter", static_folder=None, template_folder=None)
+    app = StarterApp("webapp_starter", static_folder=None, template_folder=None)
     app.config["STARTER_SETTINGS"] = settings.values
     app.jinja_loader = ChoiceLoader([
         FileSystemLoader(str(settings.template_dir)),
@@ -52,6 +53,7 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
     if register is None:
         from app import register
     register(app)
+    register_assets(app, settings.resource_dir / "core" / "ui")
     _check_routes(app)
 
     try:

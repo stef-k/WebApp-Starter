@@ -1,4 +1,58 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WebApp-Starter</title><link rel="stylesheet" href="/style.css"></head>
-<body><main><h1>WebApp-Starter</h1><p>A static homepage served without database or authentication.</p><a href="/about">Dynamic example</a></main></body></html>
-
+<html lang="en" data-app="webapp-starter">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebApp-Starter</title>
+  <script src="/_starter/theme.js"></script>
+  <link rel="stylesheet" href="/_starter/bootstrap.min.css">
+  <link rel="stylesheet" href="/_starter/starter.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/_starter/bootstrap.bundle.min.js"></script>
+</head>
+<body class="bg-body-tertiary">
+<a href="#main" class="visually-hidden-focusable">Skip to content</a>
+<nav class="navbar navbar-expand-lg bg-body border-bottom py-3" aria-label="Main">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 me-3" href="/">
+      <span class="brand-mark"></span>WebApp-Starter
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+            aria-controls="menu" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="menu">
+      <div class="navbar-nav me-auto">
+        <a class="nav-link active" aria-current="page" href="/">Home</a>
+        <a class="nav-link" href="/about">About</a>
+      </div>
+      <label class="d-flex align-items-center gap-2 small">Theme
+        <select class="form-select form-select-sm w-auto" id="theme">
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</nav>
+<main id="main" class="container py-4 py-md-5">
+  <section class="hero border rounded-4">
+    <div>
+      <p class="eyebrow">Static HTML</p>
+      <h1 class="display-4 fw-bold">WebApp-Starter</h1>
+      <p class="lead mb-4">A static homepage served without database or authentication by default.</p>
+      <a class="btn btn-primary px-4 py-2" href="/about">Dynamic example <span aria-hidden="true">→</span></a>
+    </div>
+    <svg viewBox="0 0 240 200" class="d-none d-md-block" aria-hidden="true">
+      <g fill="currentColor">
+        <path opacity=".2" d="M120 85 228 140 120 195 12 140Z"/>
+        <path opacity=".5" d="M120 45 228 100 120 155 12 100Z"/>
+        <path d="M120 5 228 60 120 115 12 60Z"/>
+      </g>
+      <path d="m93 47-24 13 24 13m54-26 24 13-24 13m-14-35-26 44" stroke="var(--bs-body-bg)" stroke-width="6" fill="none"/>
+    </svg>
+  </section>
+</main>
+</body>
+</html>

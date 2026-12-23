@@ -319,7 +319,7 @@ def init_auth(app, settings: Settings) -> None:
             supplied = request.headers.get("X-CSRF-Token") or request.form.get("_csrf", "")
             if not isinstance(expected, str) or not isinstance(supplied, str) or not hmac.compare_digest(expected.encode(), supplied.encode()):
                 abort(400, description="Missing or invalid CSRF token.")
-        if options["require_login"] and request.endpoint != "starter_auth.login" and not is_authenticated():
+        if options["require_login"] and request.endpoint not in {"starter_auth.login", "starter_ui"} and not is_authenticated():
             # Gate before public-static fallback; even static documents may be private.
             if request.method in {"GET", "HEAD"}:
                 return redirect(url_for("starter_auth.login"))

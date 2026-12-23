@@ -48,6 +48,8 @@ def test_auth_required_protects_static_and_dynamic(tmp_path):
     assert client.get("/").status_code == 302
     assert client.get("/about").status_code == 302
     assert client.get("/style.css").status_code == 302
+    assert client.get("/_starter/theme.js").status_code == 200
+    assert client.get("/_starter/LICENSE").status_code == 302
     assert client.post("/login", data={"password": PASSWORD}).status_code == 400
     assert client.post("/login", data={"password": "wrong", "_csrf": token(client)}).status_code == 401
     result = login(client)

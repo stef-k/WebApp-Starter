@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · {{ name }}{% endblock %}
+{% block content %}
+<section class="surface">
+  <p class="eyebrow">Error {{ code }}</p>
+  <h1>{{ name }}</h1>
+  <p role="alert">{{ message }}</p>
+  <a class="btn btn-primary" href="/">Return home</a>
+</section>
+{% endblock %}

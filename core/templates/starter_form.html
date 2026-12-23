@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="surface">
+  <h1>{% block heading %}{{ self.title() }}{% endblock %}</h1>
+  {% block introduction %}{% endblock %}
+  {% if error %}<p role="alert" id="form-error" class="alert alert-danger">{{ error }}</p>{% endif %}
+  <form method="post" class="vstack gap-3" {% if error %}aria-describedby="form-error"{% endif %}>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% block fields %}{% endblock %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <button class="btn {{ 'btn-danger' if destructive else 'btn-primary' }}" type="submit">{{ submit|default('Save') }}</button>
+      <a class="btn btn-outline-secondary" href="{{ cancel|default('/') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

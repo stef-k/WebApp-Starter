@@ -1,10 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Manage accounts{% endblock %}
 {% block content %}
-<h1>Manage accounts</h1>
-<p><a href="/">Home</a> · <a href="{{ url_for('starter_auth.new_user') }}">Create account</a></p>
-<p>Admin manages accounts. The current app decides which roles may use each business feature.</p>
-<table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-{% for user in users %}<tr><td>{{ user.username }}</td><td>{{ user.role }}</td><td>{{ 'Enabled' if user.enabled else 'Disabled' }}</td><td><a href="{{ url_for('starter_auth.edit_user', user_id=user.id) }}">Edit</a> · <a href="{{ url_for('starter_auth.reset_user', user_id=user.id) }}">Reset password</a> · <a href="{{ url_for('starter_auth.delete_user', user_id=user.id) }}">Delete</a></td></tr>{% endfor %}
-</tbody></table>
+<header class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <h1 class="me-auto mb-0">Manage accounts</h1>
+  <a class="btn btn-primary" href="{{ url_for('starter_auth.new_user') }}">Create account</a>
+</header>
+<p class="text-body-secondary">The current app decides which roles may use each business feature.</p>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Accounts">
+  <table class="table table-hover align-middle">
+    <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for user in users %}
+      <tr>
+        <th scope="row">{{ user.username }}</th>
+        <td>{{ user.role }}</td>
+        <td><span class="badge text-bg-{{ 'success' if user.enabled else 'secondary' }}">{{ 'Enabled' if user.enabled else 'Disabled' }}</span></td>
+        <td>
+          <div class="d-flex flex-wrap gap-3">
+            <a href="{{ url_for('starter_auth.edit_user', user_id=user.id) }}">Edit</a>
+            <a href="{{ url_for('starter_auth.reset_user', user_id=user.id) }}">Reset password</a>
+            <a class="text-danger-emphasis" href="{{ url_for('starter_auth.delete_user', user_id=user.id) }}">Delete</a>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

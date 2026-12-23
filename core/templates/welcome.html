@@ -1,3 +1,8 @@
 {% extends "base.html" %}
-{% block content %}<h1>{{ starter_name }}</h1><p>Application is running. Add an application route or a public index.html.</p>{% endblock %}
-
+{% block content %}
+<section class="hero rounded-4 border">
+  <p class="eyebrow">Application is running</p>
+  <h1>{{ starter_name }}</h1>
+  <p class="lead mb-0">Add an application route or a public <code>index.html</code>.</p>
+</section>
+{% endblock %}

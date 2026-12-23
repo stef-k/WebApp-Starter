@@ -171,3 +171,33 @@ def test_custom_reference_comments_do_not_change_complex_values(project, tmp_pat
     assert '# Developer description for a quoted key' in reference
     assert '# Choose first, second or both.' in reference
     assert 'Application-defined setting' in reference
+
+def test_ui_routes_and_overrides(project, tmp_path):
+    config = settings(project, tmp_path)
+    def collision(app):
+        app.add_url_rule("/_starter/theme.js", "duplicate", lambda: "")
+    with pytest.raises(ConfigError, match="Conflicting route"):
+        create_app(config, register=collision)
+
+    page = config.template_dir / "about.html"
+    page.write_text('{% extends "base.html" %}{% block navigation %}Custom nav{% endblock %}'
+                    '{% block content %}My content{% endblock %}', encoding="utf-8")
+    response = create_app(config).test_client().get("/about")
+    assert b"Custom nav" in response.data and b"bootstrap.min.css" in response.data
+    (config.template_dir / "base.html").write_text("Own {% block content %}{% endblock %}", encoding="utf-8")
+    assert create_app(config).test_client().get("/about").text == "Own My content"
+
+
+def test_html_errors_keep_http_semantics_and_app_handlers(project, tmp_path):
+    def register(app):
+        app.add_url_rule("/only-post", "post", lambda: "ok", methods=["POST"])
+        app.add_url_rule("/custom", "custom", lambda: abort(403))
+        app.register_error_handler(403, lambda e: ({"message": "custom"}, 403))
+        app.add_url_rule("/broken", "broken", lambda: abort(500, description="internal details"))
+    client = create_app(settings(project, tmp_path), register=register).test_client()
+    method = client.get("/only-post")
+    assert method.status_code == 405 and "POST" in method.headers["Allow"]
+    assert b"bootstrap.min.css" in method.data
+    assert client.get("/custom").json == {"message": "custom"}
+    broken = client.get("/broken")
+    assert broken.status_code == 500 and b"internal details" not in broken.data
