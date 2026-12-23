@@ -1,0 +1,26 @@
+[Unit]
+Description=WebApp office server
+# Order startup after the network target without waiting for Internet access.
+After=network.target
+# Limit rapid failures to three starts in five minutes, including manual starts.
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+# Launch the executable directly under the dedicated unprivileged account.
+Type=exec
+User=webapp
+Group=webapp
+# Keep the writable data directory separate from the read-only program tree.
+# Never wait for an interactive password prompt during boot.
+WorkingDirectory=/opt/webapp
+ExecStart=/opt/webapp/webapp --data-dir /var/lib/webapp --non-interactive
+# Restrict newly created files to their owner.
+UMask=0077
+# Wait between retries. An explicit systemctl stop leaves the server stopped.
+Restart=on-failure
+RestartSec=15
+
+[Install]
+# Enable system startup without a desktop session.
+WantedBy=multi-user.target
