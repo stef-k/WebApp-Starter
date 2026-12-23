@@ -18,16 +18,59 @@ For an existing deployment, inspect the current service or task settings,
 identity, executable and data path first. Reuse that entry and data directory.
 Avoid registering a duplicate or initializing credentials again.
 
-1. Create a non-administrator account. Extract the complete archive as an
+### Inspect an existing deployment
+
+These read-only commands show the configured launch details. Substitute
+the current service or task name if it differs.
+
+```sh
+# Inspect the effective identity, paths and command, including unit overrides.
+systemctl show webapp.service -p LoadState -p User -p Group -p WorkingDirectory -p ExecStart
+```
+
+```powershell
+# In elevated PowerShell, inspect the root task without running or changing it.
+$task = Get-ScheduledTask -TaskPath '\' -TaskName WebApp -ErrorAction Stop
+$task.Principal | Select-Object UserId, LogonType, RunLevel
+$task.Actions | Select-Object Execute, Arguments, WorkingDirectory
+# Compare the boot trigger and recovery policy with the settings below.
+$task.Triggers
+$task.Settings | Select-Object MultipleInstances, RestartCount, RestartInterval, ExecutionTimeLimit
+```
+
+### Create the service identity and directories
+
+Run only the commands for your platform, once on a **fresh** installation.
+Check the names and paths are unused first. For Ubuntu or Debian use a shell.
+
+```sh
+# Create the webapp system account and matching group without a login shell.
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin webapp
+# Administrators install the program. Only the service account needs to write data.
+sudo install -d -m 0755 -o root -g root /opt/webapp
+sudo install -d -m 0700 -o webapp -g webapp /var/lib/webapp
+```
+
+On Windows, open elevated 64-bit Windows PowerShell.
+
+```powershell
+# Choose a password for the Windows account, separate from the web login.
+New-LocalUser -Name WebAppSvc -Password (Read-Host 'Service account password' -AsSecureString)
+# Create the two local directories. Set their permissions before adding data.
+New-Item -ItemType Directory -Path 'C:\Office\WebApp', 'C:\OfficeData\WebApp'
+```
+
+### Install and initialize
+
+1. Extract the complete archive into the program directory as an
    administrator. Give the service identity read and execute access to the
    program tree. Only administrators should be able to replace program files.
-2. Give the identity write access to its own data directory. On Linux, create a
-   fresh directory with `sudo install -d -m 0700 -o webapp -g webapp /var/lib/webapp`.
-   On Windows, use the directory's Security tab to grant **Modify** to
+2. On Windows, use the data directory's Security tab to grant **Modify** to
    WebAppSvc and retain access for Administrators and SYSTEM. Remove inherited
    access for other users. Keep settings, databases and backups private.
 3. For a fresh install, copy the package's `settings.example.toml` to
    `settings.toml` in the data directory. Preserve any existing settings.
+   On Linux ensure the copy belongs to `webapp:webapp` with mode `0600`.
    Set `host = "127.0.0.1"`, `port = 5003` and `open_browser = false` under
    `[server]`. Select the [authentication mode](../README.md#optional-authentication).
    Keep the package's required features enabled.
@@ -39,6 +82,7 @@ Avoid registering a duplicate or initializing credentials again.
 On Linux, use the service identity from an administrator shell.
 
 ```sh
+# Initialize the web password as the service user before enabling systemd.
 sudo -u webapp /opt/webapp/webapp --data-dir /var/lib/webapp --set-password
 ```
 
@@ -46,6 +90,7 @@ On Windows, run PowerShell as WebAppSvc for interactive setup if permitted,
 or as an administrator with access to the private directory.
 
 ```powershell
+# Set the initial web password interactively before scheduling the executable.
 & 'C:\Office\WebApp\webapp.exe' --data-dir 'C:\OfficeData\WebApp' --set-password
 ```
 
@@ -62,8 +107,10 @@ and adapt a copy if needed. For spaces use
 Install the system unit on a host without a conflicting service.
 
 ```sh
+# Install the reviewed unit and refresh the system manager's unit definitions.
 sudo install -m 0644 docs/deployment/webapp.service /etc/systemd/system/webapp.service
 sudo systemctl daemon-reload
+# Start now and at boot, then check the service and its current-boot messages.
 sudo systemctl enable --now webapp.service
 sudo systemctl status webapp.service
 sudo journalctl -u webapp.service -b -n 40 --no-pager
@@ -79,6 +126,7 @@ and then `sudo systemctl start webapp.service`.
 For the duplicate-start check, compare the two nonzero PIDs below.
 
 ```sh
+# Starting an active service again should leave its original process running.
 systemctl show -p MainPID --value webapp.service
 sudo systemctl start webapp.service
 systemctl show -p MainPID --value webapp.service
@@ -102,16 +150,18 @@ Use these settings for the root task named **WebApp**.
 For a path containing spaces, browse to the executable, keep **Start in**
 unquoted and quote the data path in **Add arguments**. The account needs
 [Log on as a batch job](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/log-on-as-a-batch-job).
-Update the stored credentials
-when the account password changes.
+Update the stored credentials when the account password changes.
 
 Use elevated PowerShell. Once the first start responds, repeat the start
 and confirm that only the original process remains.
 
 ```powershell
+# Start once, verify the HTTP response below, then repeat this block.
 Start-ScheduledTask -TaskName WebApp
+# Check for Running and inspect the most recent start time and result.
 Get-ScheduledTask -TaskName WebApp
 Get-ScheduledTaskInfo -TaskName WebApp
+# Expect one matching path with the same process ID on both runs.
 Get-CimInstance Win32_Process -Filter "Name='webapp.exe'" |
     Where-Object ExecutablePath -eq 'C:\Office\WebApp\webapp.exe' |
     Select-Object ProcessId, ExecutablePath
@@ -137,8 +187,10 @@ Use the same identity where permitted. Stop the diagnostic process with
 Ctrl+C before re-enabling the task.
 
 ```powershell
+# With the task stopped, reproduce its working directory and exact arguments.
 Set-Location 'C:\Office\WebApp'
 & 'C:\Office\WebApp\webapp.exe' --data-dir 'C:\OfficeData\WebApp' --non-interactive
+# Read the process exit code immediately after it exits.
 $LASTEXITCODE
 ```
 
@@ -148,10 +200,12 @@ Run on the host. Use `curl.exe` in Windows PowerShell. This GET discards the
 body and deliberately does not follow redirects.
 
 ```sh
+# Print the first response headers and discard the body.
 curl --max-time 5 -sS -D - -o /dev/null http://127.0.0.1:5003/
 ```
 
 ```powershell
+# Call curl.exe explicitly and discard the body using the Windows null device.
 curl.exe --max-time 5 -sS -D - -o NUL http://127.0.0.1:5003/
 ```
 
