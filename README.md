@@ -137,6 +137,16 @@ This works even if the application has no business database. The core owns `.sta
 
 Log in at `/login` with the username and password. Visit `/admin/users` to create, edit, disable, reset and delete individual accounts. Usernames are ASCII letters/numbers/dots/underscores/hyphens, 1–64 characters, case-insensitive. Roles are `admin`, `editor` and `viewer`. The last enabled administrator cannot be disabled, demoted or deleted. Account mutations are checked in a SQLite write transaction, use revision checks and POST/CSRF. Administrators may manage other administrators as well. Each user may change their own password at `/account/password`; admin-set passwords should be shared securely and changed by the recipient. The app does not send emails. To recover an existing forgotten credential, stop the server and run `webapp --set-password --username existingname` locally; that resets only the named account without changing its role or enabled status. For a lost/corrupt account database restore a backup, never recreate the users automatically.
 
+Administrators can set an optional **Display name** of up to 100 Unicode characters after trimming whitespace. Names can be shared. The signed-in header shows the display name and the account list keeps the unique username alongside it. Leave the field blank or clear it to follow the current username, including after a rename. Continue signing in with the username.
+
+For developers, pass `display_name="Άννα"` to `Accounts.create` or `Accounts.update`. Omit it to create a blank value or keep the current one. The admin editor gets the stored value from `get_user`. The shared and inventory layouts use the effective name, available in Jinja as follows.
+
+```jinja
+{% if accounts_mode() and is_authenticated() %}
+  <span>{{ current_account().display_name }}</span>
+{% endif %}
+```
+
 Administrators can add optional **Notes** when creating or editing an account. Use up to 2,000 plain-text characters across multiple lines. Clear the field and save to remove the note. Saving an edit revokes that account’s sessions, even when only the note changes. Notes are private to administrators in the web interface. They are stored as plain text in the account database and its backups, so keep secrets out of them.
 
 For developers, `Accounts.create(..., notes="Office coordinator")` and `Accounts.update(..., notes="")` accept an optional keyword. Omission creates a blank note or preserves the existing one on edit, including older forms. Line endings are normalized to LF. Only the administrator-authorized `get_user(actor, user_id)` returns notes. Account lists and `current_account()` omit them.
@@ -412,7 +422,7 @@ For a systemd service use that command as ExecStart, run under a dedicated non-r
 4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.
 5. Verify the records and ordinary user workflows. If needed, a deleted settings.example.toml is regenerated from the new defaults on startup; an existing reference stays as-is until deliberately removed. Never delete active settings.toml.
 
-In named-account mode, normal server startup upgrades v1 and v2 account stores, including restored snapshots. Existing accounts keep their notes (blank on v1) and start without explicit scope assignments. Before starting, `--check-config` reports a pending upgrade and `--backup` can still snapshot the old store. Neither command migrates it. The account and business databases have independent transactions.
+In named-account mode, normal server startup upgrades v1, v2 and v3 account stores, including restored snapshots. Existing accounts keep their notes (blank on v1) and assignments to still-declared scopes (available since v3). Display names start blank, preserving the username in the header. Before starting, `--check-config` reports a pending upgrade and `--backup` can still snapshot the old store. Neither command migrates it. The account and business databases have independent transactions.
 
 If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
 
