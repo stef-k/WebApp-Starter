@@ -1,14 +1,27 @@
-{% extends "base.html" %}
+{% extends "starter_form.html" %}
+{% set cancel = url_for('starter_auth.users') %}
 {% block title %}{{ action }}{% endblock %}
-{% block content %}
-<h1>{{ action }}</h1>
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<form method="post">
-<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-{% if not new %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
-<p><label>Username <input name="username" value="{{ item.username }}" maxlength="64" required autocomplete="off"></label></p>
-<p><label>Role <select name="role">{% for role in roles %}<option value="{{ role }}" {% if item.role == role %}selected{% endif %}>{{ role }}</option>{% endfor %}</select></label></p>
-{% if new %}{% include 'starter_password_fields.html' %}{% else %}<p><label>Status <select name="enabled"><option value="true" {% if item.enabled %}selected{% endif %}>Enabled</option><option value="false" {% if not item.enabled %}selected{% endif %}>Disabled</option></select></label></p><p>Changes revoke the user's existing sessions.</p>{% endif %}
-<button type="submit">Save</button> <a href="{{ url_for('starter_auth.users') }}">Cancel</a>
-</form>
+{% block fields %}
+  <label>Username
+    <input class="form-control" name="username" value="{{ item.username }}" maxlength="64" required autocomplete="off">
+  </label>
+  <label>Role
+    <select class="form-select" name="role">
+      {% for role in roles %}
+        <option value="{{ role }}" {% if item.role == role %}selected{% endif %}>{{ role }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if new %}
+    {% include 'starter_password_fields.html' %}
+  {% else %}
+    <input type="hidden" name="revision" value="{{ item.revision }}">
+    <label>Status
+      <select class="form-select" name="enabled">
+        <option value="true" {% if item.enabled %}selected{% endif %}>Enabled</option>
+        <option value="false" {% if not item.enabled %}selected{% endif %}>Disabled</option>
+      </select>
+    </label>
+    <p class="form-text mb-0">Changes revoke the user's existing sessions.</p>
+  {% endif %}
 {% endblock %}

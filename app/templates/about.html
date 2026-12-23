@@ -1,4 +1,14 @@
 {% extends "base.html" %}
 {% block title %}About {{ name }}{% endblock %}
-{% block content %}<h1>{{ name }}</h1><p>{{ about_text }}</p><a href="/">Home</a>{% endblock %}
-
+{% block navigation %}
+  {{ super() }}
+  <a class="nav-link active" href="/about" aria-current="page">About</a>
+{% endblock %}
+{% block content %}
+<section class="hero rounded-4 border">
+  <p class="eyebrow">Dynamic example</p>
+  <h1>{{ name }}</h1>
+  <p class="lead">{{ about_text }}</p>
+  <a class="btn btn-primary" href="/">Return home</a>
+</section>
+{% endblock %}

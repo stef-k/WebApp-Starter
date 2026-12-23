@@ -1,1 +1,2 @@
-body { font-family: system-ui, sans-serif; margin: 0; color: #172436; background: #f5f7fa; } main { max-width: 42rem; padding: 3rem 1.5rem; margin: auto; } a { color: #184a8c; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+.hero svg { width: 25%; flex: none; color: var(--accent); }
