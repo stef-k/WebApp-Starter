@@ -30,7 +30,7 @@ def main():
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "freeze"),
         "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
     ]
-    for relative in ("core/defaults.toml", "core/templates", "app/defaults.toml", "app/settings-help.toml", "app/templates", "app/static", "app/migrations"):
+    for relative in ("core/defaults.toml", "core/templates", "core/ui", "app/defaults.toml", "app/settings-help.toml", "app/templates", "app/static", "app/migrations"):
         source = ROOT / relative
         if source.exists():
             destination = str(Path(relative).parent if source.is_file() else Path(relative)).replace("\\", "/")

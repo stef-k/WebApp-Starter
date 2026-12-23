@@ -1,0 +1,17 @@
+{% if is_authenticated() %}
+  {% if accounts_mode() %}
+    <span class="navbar-text fw-semibold">{{ current_account().username }}</span>
+    <a class="nav-link" href="{{ url_for('starter_auth.change_password') }}"
+       {% if request.endpoint == 'starter_auth.change_password' %}aria-current="page"{% endif %}>Change password</a>
+    {% if has_role('admin') %}
+      <a class="nav-link" href="{{ url_for('starter_auth.users') }}"
+         {% if request.endpoint == 'starter_auth.users' %}aria-current="page"{% endif %}>Manage accounts</a>
+    {% endif %}
+  {% endif %}
+  <form method="post" action="{{ url_for('starter_auth.logout') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-secondary btn-sm" type="submit">Log out</button>
+  </form>
+{% elif config.STARTER_AUTH_ENABLED and request.endpoint != "starter_auth.login" %}
+  <a class="btn btn-primary btn-sm" href="{{ url_for('starter_auth.login') }}">Log in</a>
+{% endif %}

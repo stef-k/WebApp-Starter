@@ -1,0 +1,32 @@
+"""Presentation resources and default HTML errors for the starter."""
+from pathlib import Path
+
+from flask import Flask, render_template, request, send_file
+from werkzeug.exceptions import HTTPException, InternalServerError
+
+from .config import ConfigError
+
+
+class StarterApp(Flask):
+    def make_response(self, rv):
+        """Style Flask's remaining default errors after application handlers run."""
+        if not isinstance(rv, HTTPException) or rv.response is not None or not rv.code or rv.code < 400:
+            return super().make_response(rv)
+        response = rv.get_response(request.environ)
+        if response.mimetype == "text/html":
+            message = InternalServerError.description if rv.code == 500 else rv.description
+            response.set_data(render_template("starter_error.html", code=rv.code, name=rv.name,
+                                              message=message, server_error=rv.code == 500))
+        return response
+
+
+def register_assets(app: Flask, root: Path) -> None:
+    """Reserve literal file routes, never the containing directory."""
+    if "starter_ui" in app.view_functions:
+        raise ConfigError("Conflicting route endpoint: starter_ui")
+
+    def serve_asset(filename):
+        return send_file(root / filename, conditional=True)
+
+    for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js"):
+        app.add_url_rule(f"/_starter/{name}", "starter_ui", serve_asset, defaults={"filename": name})
