@@ -5,6 +5,10 @@
   <label>Username
     <input class="form-control" name="username" value="{{ item.username }}" maxlength="64" required autocomplete="off">
   </label>
+  <label>Display name
+    <input class="form-control" name="display_name" value="{{ item.display_name|default('') }}" aria-describedby="display-help">
+  </label>
+  <span id="display-help" class="form-text">Optional. Up to 100 characters. Leave blank to use the username.</span>
   <label>Role
     <select class="form-select" name="role">
       {% for role in roles %}

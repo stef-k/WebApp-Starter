@@ -19,6 +19,7 @@ def _password(form):
 def _form_item(item):
     """Keep submitted values and the original revision on validation failures."""
     item.update(username=request.form.get("username", ""), role=request.form.get("role", ""),
+                display_name=request.form.get("display_name", item.get("display_name", "")),
                 notes=request.form.get("notes", item.get("notes", "")))
     if "revision" in item:
         item.update(revision=request.form.get("revision", ""), enabled=request.form.get("enabled") == "true")
@@ -48,7 +49,7 @@ def register_account_views(auth):
             grants = _form_item(item)
             try:
                 _store().create(current_account(), item["username"], _password(request.form), item["role"],
-                                notes=item["notes"], **grants)
+                                notes=item["notes"], display_name=item["display_name"], **grants)
                 flash("Account created.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
@@ -78,7 +79,8 @@ def register_account_views(auth):
                 if request.form.get("enabled") not in ("true", "false"):
                     raise AccountError("Invalid enabled status.")
                 _store().update(current_account(), user_id, item["revision"], item["username"],
-                                item["role"], item["enabled"], notes=request.form.get("notes"), **grants)
+                                item["role"], item["enabled"], notes=request.form.get("notes"),
+                                display_name=item["display_name"], **grants)
                 flash("Account updated. Changed account sessions must log in again.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
