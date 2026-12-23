@@ -18,7 +18,8 @@ exec 3>"$3/current.log"
 # systemd stops the whole service group, including the pipe reader.
 set +e
 "$1" --data-dir "$2" --non-interactive 3>&- 2>&1 | {
-    head -c 65536 >&3
+    # Single-byte reads publish short startup lines immediately, even while the server runs.
+    dd bs=1 count=65536 status=none >&3
     saved=$?
     cat >/dev/null
     exit "$saved"
