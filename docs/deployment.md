@@ -14,6 +14,10 @@ and a restricted firewall before allowing clients to connect.
 | Executable in that directory | `webapp` | `webapp.exe` |
 | Persistent local directory | `/var/lib/webapp` | `C:\OfficeData\WebApp` |
 
+For an existing deployment, inspect the current service or task settings,
+identity, executable and data path first. Reuse that entry and data directory.
+Avoid registering a duplicate or initializing credentials again.
+
 1. Create a non-administrator account. Extract the complete archive as an
    administrator. Give the service identity read and execute access to the
    program tree. Only administrators should be able to replace program files.
@@ -96,8 +100,9 @@ Use these settings for the root task named **WebApp**.
 | Settings | Allow on-demand start. Restart after failure every minute, twice. Clear the execution time limit. If already running, do not start a new instance. |
 
 For a path containing spaces, browse to the executable, keep **Start in**
-unquoted and quote the data path in **Add arguments**. Confirm local policy
-allows the account to log on as a batch job. Update the stored credentials
+unquoted and quote the data path in **Add arguments**. The account needs
+[Log on as a batch job](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/log-on-as-a-batch-job).
+Update the stored credentials
 when the account password changes.
 
 Use elevated PowerShell. Once the first start responds, repeat the start
@@ -118,7 +123,15 @@ The [instance policy](https://learn.microsoft.com/en-us/powershell/module/schedu
 applies to the same task. Neither scheduler prevents someone from manually
 launching a second copy. Task Scheduler shows running state and the last
 result. Check task History if enabled for launch failures such as a bad
-program path. For a completed action with an error, inspect the exit code
+program path.
+
+If **Last Run Time** stays blank after a start attempt or the scheduler
+reports `2147943785` (`0x80070569`), ask the policy administrator to check
+the account's effective batch logon rights, including any denial. That
+[logon error](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1300-1699-)
+occurs before the executable starts. Application exit code 2 means the
+executable ran and reported a problem such as missing credentials or
+invalid settings. For a completed action with an error, inspect the exit code
 and reproduce the launch in a terminal after disabling and stopping the task.
 Use the same identity where permitted. Stop the diagnostic process with
 Ctrl+C before re-enabling the task.
