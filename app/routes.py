@@ -1,5 +1,5 @@
 from flask import Blueprint, current_app, render_template
-from core.security import login_required
+from core.security import roles_required
 
 routes = Blueprint("application", __name__)
 
@@ -9,7 +9,7 @@ def about():
     return render_template("about.html", name=app_settings["name"], about_text=app_settings["settings"]["about_text"])
 
 @routes.get("/admin")
-@login_required
+@roles_required("admin")
 def admin():
     return render_template("admin.html")
 

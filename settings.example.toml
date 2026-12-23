@@ -3,7 +3,7 @@
 # app.id identifies the app; do not override it in local settings.
 # Set server.host only if you intend to expose the server on the network.
 # Optional services default to disabled. Enable explicitly when needed.
-# Authentication is local-admin only; HTTPS is needed for wire protection.
+# Authentication modes: password or accounts; HTTPS is needed for wire protection.
 
 [app]
 id = "webapp-starter"
@@ -23,6 +23,7 @@ database = false
 authentication = false
 
 [authentication]
+mode = "password"
 require_login = true
 session_minutes = 30
 secure_cookie = false

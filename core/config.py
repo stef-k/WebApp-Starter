@@ -64,6 +64,8 @@ def _validate(config: dict) -> None:
         raise ConfigError("server.port must be between 1 and 65535")
     if not 1 <= server["threads"] <= 64:
         raise ConfigError("server.threads must be between 1 and 64")
+    if config["authentication"]["mode"] not in ("password", "accounts"):
+        raise ConfigError("authentication.mode must be password or accounts")
     if not 1 <= config["authentication"]["session_minutes"] <= 1440:
         raise ConfigError("authentication.session_minutes must be between 1 and 1440")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}\.(sqlite|db)", config["database"]["filename"]):
@@ -142,7 +144,7 @@ def example_text(defaults: dict) -> str:
         "# app.id identifies the app; do not override it in local settings.\n"
         "# Set server.host only if you intend to expose the server on the network.\n"
         "# Optional services default to disabled. Enable explicitly when needed.\n"
-        "# Authentication is local-admin only; HTTPS is needed for wire protection.\n\n"
+        "# Authentication modes: password or accounts; HTTPS is needed for wire protection.\n\n"
         + tomli_w.dumps(defaults)
     )
 

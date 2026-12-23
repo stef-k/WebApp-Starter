@@ -3,7 +3,7 @@
 {% if request.endpoint == "starter_auth.login" %}
 <style>body{font:16px system-ui,sans-serif;background:#f5f7fa;color:#172436}main{max-width:28rem;margin:3rem auto;padding:1.5rem}header{display:flex;justify-content:space-between}input,button{font:inherit;padding:.55rem;margin:.5rem 0}button{background:#184a8c;color:white;border:0;border-radius:.25rem}a{color:#184a8c}</style>
 {% else %}<link rel="stylesheet" href="/inventory.css">{% endif %}</head>
-<body><main><header><a class="brand" href="/">{{ starter_name }}</a>{% if is_authenticated() %}<form method="post" action="{{ url_for('starter_auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button type="submit">Log out</button></form>{% else %}<a href="{{ url_for('starter_auth.login') }}">Log in</a>{% endif %}</header>
+<body><main><header><a class="brand" href="/">{{ starter_name }}</a>{% if is_authenticated() %}{% if accounts_mode() %}<span>{{ current_account().username }} · <a href="{{ url_for('starter_auth.change_password') }}">Change password</a>{% if has_role('admin') %} · <a href="{{ url_for('starter_auth.users') }}">Manage accounts</a>{% endif %}</span>{% endif %}<form method="post" action="{{ url_for('starter_auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button type="submit">Log out</button></form>{% else %}<a href="{{ url_for('starter_auth.login') }}">Log in</a>{% endif %}</header>
 {% for message in get_flashed_messages() %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
 </main></body></html>

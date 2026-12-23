@@ -1,0 +1,270 @@
+"""Core-owned named accounts, separate from optional business SQLite storage."""
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import sqlite3
+import tempfile
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .config import ConfigError, Settings, _write_once, initialize
+
+ROLES = ("admin", "editor", "viewer")
+
+
+class AccountError(ValueError):
+    """Rejected account operation or invalid input."""
+
+
+def username_key(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value):
+        raise AccountError("Username must use 1–64 ASCII letters, numbers, dots, underscores or hyphens.")
+    return value.lower()
+
+
+def password_hash(password: str) -> str:
+    if not isinstance(password, str) or not 12 <= len(password) <= 1024:
+        raise AccountError("Password must contain 12–1024 characters.")
+    return generate_password_hash(password, method="scrypt")
+
+
+def _revision() -> str:
+    return secrets.token_hex(16)
+
+
+class Accounts:
+    # Hidden, fixed path cannot collide with the configurable business filename.
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.path = settings.data_dir / ".starter-accounts.sqlite"
+        self.marker = settings.data_dir / ".accounts-initialized"
+        self.app_id = settings.values["app"]["id"]
+
+    def _check_path(self):
+        if self.path.is_symlink() or self.marker.is_symlink():
+            raise ConfigError("Account storage cannot be a symbolic link")
+        if self.marker.exists() and self.marker.read_text(encoding="utf-8").strip() != self.app_id:
+            raise ConfigError("Account storage belongs to another application")
+        if self.path.exists() and not self.path.is_file():
+            raise ConfigError("Account storage is not a file")
+        if not self.path.exists() and (self.marker.exists() or any(Path(str(self.path) + s).exists() for s in ("-wal", "-shm", "-journal"))):
+            raise ConfigError("Account database missing. Restore it; no accounts will be recreated.")
+
+    def is_fresh(self):
+        self._check_path()
+        return not self.path.exists()
+
+    def _validate(self, conn):
+        if conn.execute("PRAGMA user_version").fetchone()[0] != 1:
+            raise ConfigError("Unsupported account database schema")
+        row = conn.execute("SELECT value FROM metadata WHERE name='app_id'").fetchone()
+        if row is None or row[0] != self.app_id:
+            raise ConfigError("Account database belongs to another application")
+
+    @contextmanager
+    def _connection(self, write=False):
+        self._check_path()
+        if not self.path.exists():
+            raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
+        mode = "rw" if write else "ro"
+        conn = sqlite3.connect(self.path.resolve().as_uri() + f"?mode={mode}", uri=True, timeout=5, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            self._validate(conn)
+            yield conn
+            if write:
+                conn.commit()
+            else:
+                conn.rollback()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def validate(self):
+        with self._connection() as conn:
+            if not conn.execute("SELECT 1 FROM accounts WHERE enabled=1 AND role='admin'").fetchone():
+                raise ConfigError("Account database has no enabled administrator; restore a valid backup")
+
+    def setup(self, username, password):
+        key = username_key(username)
+        hashed = password_hash(password)
+        if not self.is_fresh():
+            raise ConfigError("Account database already exists; use local password reset")
+        initialize(self.settings)
+        fd, name = tempfile.mkstemp(prefix=".accounts-", dir=self.path.parent)
+        os.close(fd)
+        temp = Path(name)
+        try:
+            conn = sqlite3.connect(temp)
+            try:
+                conn.executescript("""CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                    CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')),
+                    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision TEXT NOT NULL);
+                    PRAGMA user_version=1;""")
+                conn.execute("INSERT INTO metadata VALUES ('app_id', ?)", (self.app_id,))
+                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,'admin',1,?)", (username,key,hashed,_revision()))
+                conn.commit()
+            finally:
+                conn.close()
+            try:
+                os.link(temp, self.path)
+            except FileExistsError as exc:
+                raise ConfigError("Another process initialized accounts; restart") from exc
+            _write_once(self.marker, self.app_id + "\n")
+        finally:
+            temp.unlink(missing_ok=True)
+
+    def _public(self, row):
+        return {k: row[k] for k in ("id", "username", "role", "enabled", "revision")} if row else None
+
+    def authenticate(self, username, password):
+        try:
+            key = username_key(username)
+        except AccountError:
+            return None
+        if not isinstance(password, str) or len(password) > 1024:
+            return None
+        with self._connection() as conn:
+            row = conn.execute("SELECT * FROM accounts WHERE username_key=?", (key,)).fetchone()
+            # Always check a scrypt hash for valid-shaped attempts (including unknown users).
+            fallback = conn.execute("SELECT password_hash FROM accounts LIMIT 1").fetchone()[0]
+            hashed = row["password_hash"] if row else fallback
+        valid = check_password_hash(hashed, password)
+        return self._public(row) if valid and row and row["enabled"] else None
+
+    def session_user(self, user_id, revision):
+        if type(user_id) is not int or not isinstance(revision, str):
+            return None
+        with self._connection() as conn:
+            row = conn.execute("SELECT * FROM accounts WHERE id=? AND revision=? AND enabled=1", (user_id,revision)).fetchone()
+            return self._public(row)
+
+    def _admin(self, conn, actor):
+        if actor is None or not conn.execute("SELECT 1 FROM accounts WHERE id=? AND revision=? AND enabled=1 AND role='admin'", (actor["id"],actor["revision"])).fetchone():
+            raise AccountError("Administrator access changed; log in again.")
+
+    def list_users(self, actor):
+        with self._connection() as conn:
+            self._admin(conn, actor)
+            return [self._public(row) for row in conn.execute("SELECT * FROM accounts ORDER BY username_key")]
+
+    def get_user(self, actor, user_id):
+        with self._connection() as conn:
+            self._admin(conn, actor)
+            return self._public(conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone())
+
+    def _role(self, role):
+        if role not in ROLES:
+            raise AccountError("Unknown role.")
+
+    def create(self, actor, username, password, role):
+        key = username_key(username)
+        self._role(role)
+        hashed = password_hash(password)
+        with self._connection(write=True) as conn:
+            self._admin(conn, actor)
+            try:
+                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,?,1,?)", (username,key,hashed,role,_revision()))
+            except sqlite3.IntegrityError as exc:
+                raise AccountError("Username already exists.") from exc
+
+    def _target(self, conn, user_id, expected):
+        row = conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone()
+        if row is None or row["revision"] != expected:
+            raise AccountError("Account changed or was removed; refresh and try again.")
+        return row
+
+    def _keep_admin(self, conn, user_id):
+        if not conn.execute("SELECT 1 FROM accounts WHERE id<>? AND role='admin' AND enabled=1", (user_id,)).fetchone():
+            raise AccountError("The last enabled administrator cannot be removed, disabled or demoted.")
+
+    def update(self, actor, user_id, expected, username, role, enabled):
+        key = username_key(username)
+        self._role(role)
+        if type(enabled) is not bool:
+            raise AccountError("Invalid enabled status.")
+        with self._connection(write=True) as conn:
+            self._admin(conn, actor)
+            row = self._target(conn, user_id, expected)
+            if row["role"] == "admin" and row["enabled"] and (role != "admin" or not enabled):
+                self._keep_admin(conn,user_id)
+            try:
+                conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=? WHERE id=?", (username,key,role,int(enabled),_revision(),user_id))
+            except sqlite3.IntegrityError as exc:
+                raise AccountError("Username already exists.") from exc
+
+    def delete(self, actor, user_id, expected):
+        with self._connection(write=True) as conn:
+            self._admin(conn, actor)
+            row = self._target(conn,user_id,expected)
+            if row["role"] == "admin" and row["enabled"]:
+                self._keep_admin(conn,user_id)
+            conn.execute("DELETE FROM accounts WHERE id=?", (user_id,))
+
+    def reset(self, actor, user_id, expected, password):
+        hashed = password_hash(password)
+        with self._connection(write=True) as conn:
+            self._admin(conn, actor)
+            self._target(conn,user_id,expected)
+            conn.execute("UPDATE accounts SET password_hash=?,revision=? WHERE id=?", (hashed,_revision(),user_id))
+
+    def reset_local(self, username, password):
+        key = username_key(username)
+        hashed = password_hash(password)
+        with self._connection(write=True) as conn:
+            if conn.execute("UPDATE accounts SET password_hash=?,revision=? WHERE username_key=?", (hashed,_revision(),key)).rowcount != 1:
+                raise AccountError("No such account; local reset does not create or promote users.")
+
+    def change_password(self, actor, old_password, new_password):
+        if not isinstance(old_password,str) or len(old_password)>1024:
+            raise AccountError("Current password is incorrect.")
+        hashed = password_hash(new_password)
+        with self._connection(write=True) as conn:
+            row = self._target(conn,actor["id"],actor["revision"])
+            if not row["enabled"] or not check_password_hash(row["password_hash"], old_password):
+                raise AccountError("Current password is incorrect.")
+            conn.execute("UPDATE accounts SET password_hash=?,revision=? WHERE id=?", (hashed,_revision(),actor["id"]))
+
+    def backup(self):
+        # Do not back up a running database by copying its file.
+        self.validate()
+        directory = self.settings.data_dir / "backups"
+        if directory.is_symlink():
+            raise ConfigError("Backup directory cannot be a symbolic link")
+        directory.mkdir(exist_ok=True)
+        directory = directory / "accounts"
+        if directory.is_symlink():
+            raise ConfigError("Account backup directory cannot be a symbolic link")
+        directory.mkdir(exist_ok=True)
+        fd,name = tempfile.mkstemp(prefix=".accounts-backup-",dir=directory)
+        os.close(fd)
+        temp = Path(name)
+        try:
+            source = sqlite3.connect(self.path.resolve().as_uri()+"?mode=ro",uri=True)
+            try:
+                dest = sqlite3.connect(temp)
+                try:
+                    source.backup(dest)
+                    if dest.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                        raise ConfigError("Account backup integrity verification failed")
+                finally:
+                    dest.close()
+            finally:
+                source.close()
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            target = directory / f"accounts-{stamp}-{uuid.uuid4().hex[:8]}.sqlite"
+            os.link(temp,target)
+            return target
+        finally:
+            temp.unlink(missing_ok=True)
