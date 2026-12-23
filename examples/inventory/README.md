@@ -74,7 +74,12 @@ values as literal text.
 
 ## Accounts and recovery
 
-Named-account administrators can create, edit, disable, reset or delete accounts. The last enabled Admin cannot be removed, disabled or demoted. Share any administrator-set password securely and have the recipient change it. Sessions in named mode expire on restart and after password, account-status or role changes.
+Named-account administrators can create, edit, disable, reset or delete accounts. The last enabled Admin cannot be removed, disabled or demoted. Share any administrator-set password securely and have the recipient change it. Sessions in named mode expire on restart and after password changes or edits to that account.
+
+- **Display name** is optional (100 characters). The header falls back to the username, which remains the sign-in name.
+- **Notes** are visible to administrators in the editor. They allow 2,000 plain-text characters. Keep secrets out of notes and protect database backups.
+- **Last successful sign-in** is optional. Add `track_last_login = true` to the existing `[authentication]` section of `settings.toml` and restart. Administrators see a UTC time or “No recorded login” in the list and editor. Setting it to `false` hides the field and stops collection after restart. Previously recorded values remain stored. A failed timestamp write allows login and logs a warning.
+- Inventory uses roles alone. A derived app can declare access scopes and enforce them in its own handlers.
 
 To reset a shared password, stop the server and run the executable with `--data-dir` (if used) and `--set-password`. For a named account, also add `--username existingname`; that resets only that account's password without changing its role or status. Restart the server. Missing or corrupt established credential stores require restoration, not recreation. Starting explicitly in account mode does not modify existing shared-password credentials or equipment. Review the access policy and back up data before changing modes; the original single-password mode remains compatible.
 
@@ -84,18 +89,18 @@ Persistent data is on the server. By default it is in `%LOCALAPPDATA%/inventory-
 
 - `inventory.sqlite` (or the configured filename): equipment records.
 - `auth.json`: shared administrator password hash and session signing key.
-- `.starter-accounts.sqlite`: optional individual accounts, roles and password hashes.
+- `.starter-accounts.sqlite`: named accounts, password hashes, roles, profile fields and any saved sign-in times.
 - `settings.toml`: local configuration. The commented reference file `settings.example.toml` lists every available setting for this example and regenerates if deleted. Active settings are never rewritten; delete only the reference to refresh its descriptions.
 
-Always use the same path for launch, password setup and backups. For an upgrade, stop all writers, preserve settings/credentials and verified database snapshots, extract the new package into another program directory, and start it with the same data path. The app applies supported business migrations transactionally; a missing established store or incompatible schema stops startup. Never delete an established database to force a fresh one.
+Always use the same path for launch, password setup and backups. For an upgrade, stop all writers, preserve settings/credentials and verified database snapshots, extract the new package into another program directory, and start it with the same data path. Normal startup upgrades older account stores to schema v5 even if sign-in tracking is off. Keep the old snapshots if you may need to run an older executable. The app applies supported business migrations transactionally; a missing established store or incompatible schema stops startup. Never delete an established database to force a fresh one.
 
 Run the executable with `--backup` plus the same data directory option. It creates separate checked snapshots of the equipment database in `backups/` and the named account store in `backups/accounts/` when accounts are enabled. Preserve private `settings.toml` and retained `auth.json` separately. For recovery rehearsals, restore copies under the actual filenames above in a separate data directory with matching settings; run at a different port or stop the live server. If restoring to the live installation, stop all writers first, preserve the current files and sidecars, and verify recovery copies before replacement. Old snapshots lose changes made since the backup; never overwrite a running database. Keep all credential snapshots private.
 
-For the full framework reference and developer guide, see the [WebApp-Starter README](https://github.com/stef-k/WebApp-Starter/blob/main/README.md).
+See the [guide index](https://github.com/stef-k/WebApp-Starter/blob/main/docs/index.md) for deployment, scheduled backups, HTTPS and troubleshooting.
 
 ## Developer
 
-The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; additional record or department permissions belong in application-owned assignment tables and server-side handlers. It calls the existing services through core.security.roles_required and has_role, core.database.get_database, core.excel.to_xlsx and core.csv_export.to_csv. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
+The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; see [access scopes and record checks](https://github.com/stef-k/WebApp-Starter/blob/main/docs/access.md) for finer control. It calls the existing services through core.security.roles_required and has_role, core.database.get_database, core.excel.to_xlsx and core.csv_export.to_csv. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
 
 Build a demonstration archive from the original starter checkout using:
 

@@ -4,7 +4,7 @@ A small, reusable cross-platform Python web application starter built around Fla
 
 **Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). CI builds and tests preview packages for Windows x86-64, Linux x86-64 and Linux ARM64. The starter provides configuration, web serving, optional authentication, SQLite, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
 
-**Guide:** [Run a package](#quick-start-for-users-and-administrators) · [Build from source](#develop-and-build-from-source) · [Authentication](#optional-authentication) · [Database and backups](#optional-sqlite-and-backup) · [Deployment and upgrades](#deployment-upgrading-and-releases) · [Architecture](#architecture-and-extension-points)
+**Guide:** [Run a package](#quick-start-for-users-and-administrators) · [Build from source](#develop-and-build-from-source) · [Authentication](#optional-authentication) · [Database and backups](#optional-sqlite-and-backup) · [Deployment and upgrades](#deployment-upgrading-and-releases) · [All guides](docs/index.md)
 
 ## Quick start for users and administrators
 
@@ -33,33 +33,17 @@ On small screens open the navigation menu to find **Theme** and account actions.
 
 ## Develop and build from source
 
-**Developer prerequisites:** Python 3.12. Clone the repository or extract a source-code archive from a release tag, then work from that source directory. Use the compiled packages to run the examples; use source code to create or change an application and rebuild its executable. Runtime configuration overrides only the settings the application supports.
+Follow [Build your own application](docs/development.md) to start in a
+named folder, choose an ID, build on Windows or Linux and adapt the tests.
+The [documentation index](docs/index.md) links to the developer guides and
+deployment examples in the source repository. This README doubles as the
+offline operating guide for the starter archive.
 
-Linux:
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-build.txt
-sh run.sh
-# separate terminal
-sh build.sh
-```
-
-Windows (PowerShell):
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\run.cmd
-# separate terminal
-.\build.ps1
-```
-
-On first run, open the HTTP URL printed by the server (default http://127.0.0.1:5003/). The static homepage links to a dynamic Flask example at /about. Press Ctrl+C to stop the server. An app developer can register their own GET / in app/routes.py, replace the static index, or omit it and use the core welcome page.
-
-The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. Local builds target the development machine's OS and CPU architecture.
+## Package selection and settings
 
 Both Linux architectures use native GitHub-hosted Ubuntu 22.04 runners with glibc 2.35. Choose `linux-aarch64` for ARM64 or `linux-x86_64` for x86-64. CI exercises the extracted packages over HTTP on the runner's loopback interface. A physical LAN, Raspberry Pi hardware and Raspberry Pi OS remain unverified. Check the package on your target system before deployment.
 
-**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are %LOCALAPPDATA%/webapp-starter on Windows and $XDG_DATA_HOME/webapp-starter (or ~/.local/share/webapp-starter) on Linux. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. The app creates `settings.toml` and regenerates `settings.example.toml` in that writable directory; it never writes to the program directory or automatically rewrites active settings.
+**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are %LOCALAPPDATA%/webapp-starter on Windows and $XDG_DATA_HOME/webapp-starter (or ~/.local/share/webapp-starter) on Linux. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. At startup the app creates missing reference files in that writable directory. To refresh older descriptions, remove only `settings.example.toml` there and restart. Existing active settings are never rewritten.
 
 For example, edit settings.toml and restart, without recompiling:
 
@@ -76,8 +60,6 @@ about_text = "This text is controlled by configuration."
 ```
 
 Visit `/about` to see the new behavior. app.id is chosen by developers in app/defaults.toml and determines the default data directory; it is not an administrator override. To validate configuration and route registration without starting the server or writing files, run the launcher or binary with `--check-config`. Authentication must already be initialized when it is enabled; this command does not create credentials or migrate databases. If settings.toml is accidentally deleted from an existing data directory, restore it from backup; the app stops safely rather than applying a new configuration.
-
-Run source checks with `.venv/bin/python -m pytest -q` on Linux or `.\.venv\Scripts\python.exe -m pytest -q` on Windows (or activate the environment and run `python -m pytest -q`). After building, use the same virtual environment to run `python tests/smoke_package.py` extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart. Run `python tests/smoke_services.py` for the optional services.
 
 ## Optional authentication
 
@@ -146,34 +128,9 @@ Log in at `/login` with the username and password. Visit `/admin/users` to creat
 
 Administrators can set an optional **Display name** of up to 100 Unicode characters after trimming whitespace. Names can be shared. The signed-in header shows the display name and the account list keeps the unique username alongside it. Leave the field blank or clear it to follow the current username, including after a rename. Continue signing in with the username.
 
-For developers, pass `display_name="Άννα"` to `Accounts.create` or `Accounts.update`. Omit it to create a blank value or keep the current one. The admin editor gets the stored value from `get_user`. The shared and inventory layouts use the effective name, available in Jinja as follows.
-
-```jinja
-{% if accounts_mode() and is_authenticated() %}
-  <span>{{ current_account().display_name }}</span>
-{% endif %}
-```
-
 Administrators can add optional **Notes** when creating or editing an account. Use up to 2,000 plain-text characters across multiple lines. Clear the field and save to remove the note. Saving an edit revokes that account’s sessions, even when only the note changes. Notes are private to administrators in the web interface. They are stored as plain text in the account database and its backups, so keep secrets out of them.
 
-For developers, `Accounts.create(..., notes="Office coordinator")` and `Accounts.update(..., notes="")` accept an optional keyword. Omission creates a blank note or preserves the existing one on edit, including older forms. Line endings are normalized to LF. Only the administrator-authorized `get_user(actor, user_id)` returns notes. Account lists and `current_account()` omit them.
-
 The account name and role are looked up server-side from an enabled account and its current session revision on each request. Password reset/change, user edit/disable/delete and role changes revoke old sessions for that account; already-authorized in-flight operations may finish. Named sessions also expire on server restart. Cookie protections, CSRF and the HTTPS caveat are the same as password mode; named mode also independently throttles normalized usernames so a successful viewer login cannot reset failed attempts against the administrator. The shared-password `auth.json` remains untouched when choosing accounts explicitly; no automatic migration or credential fallback. Plan a deliberate access-policy change while the server is stopped and back up configuration and all credential stores. Switching back to password mode intentionally requires reviewing/resetting the shared password before starting. Never use a weaker mode for a private app.
-
-### App-owned role policy
-
-Use `login_required` for any signed-in role, or explicitly declare allowed roles on each protected route. A shared-password session counts as `admin`, so the same app routes work in both authentication modes. Disabled authentication fails closed on decorated routes. The core does not automatically infer permissions from HTTP verbs or generate CRUD. Example:
-
-```python
-from core.security import roles_required
-
-@routes.post("/items/create")
-@roles_required("admin", "editor")
-def create_item():
-    ...
-```
-
-Templates use `has_role('admin', 'editor')` to show controls, but both GET and POST handlers must independently enforce their own permission. `current_account()` exposes the authenticated username/role (named accounts also expose ID, status and revision; no password hash); `is_authenticated()` is the common login check. Account management routes are always admin-only. If `require_login=false`, unprotected pages may intentionally be public; inventory still gates its writes and export. The inventory example uses admin for account management and record deletion, admin/editor for create, update and export, and all signed-in roles for read/search. Viewers cannot use edit/delete/export even by typing their URLs directly. Business-level row restrictions and any different role policy belong to the app.
 
 ### Optional access scopes
 
@@ -201,64 +158,9 @@ declared scopes. Promotion clears explicit grants. On demotion, select the
 desired grants, leaving all boxes unchecked for no access to scoped routes.
 Unscoped routes retain their existing policy.
 
-Use `has_scope("north")` in Python or Jinja to check exact membership. In Python,
-import it from `core.security`. `@scopes_required("north", "south")` requires
-**any** matching key. Unknown keys never grant access. Anonymous requests and
-disabled authentication follow `roles_required` behavior. Empty decorator
-arguments raise `ValueError`. No permissions are inferred from URLs.
-
-`current_app.config["STARTER_SETTINGS"]["app"].get("scopes", {})` gives the
-effective key-to-label mapping. For signed-in users, `current_account()["scopes"]`
-is a sorted tuple of effective keys. Both `Accounts.create` and `Accounts.update`
-accept `scopes=["north"]` as a keyword. Lists, tuples, sets and frozensets are
-deduplicated. Bare strings, other types and unknown keys raise `AccountError`.
-An empty collection clears grants. Omission preserves grants on an ordinary edit
-and creates no explicit grants for a new account. Assignment changes revoke the
-edited account's sessions.
-
-The application owns the data rules. This example assumes an app table
-`items(id, location, name)` with a location key per record. Apply the same
-filter to exports and read or edit forms. Check the actual stored source and
-the requested destination within the write transaction.
-
-```python
-from flask import abort, request
-from core.database import get_database
-from core.security import current_account, has_scope, roles_required, scopes_required
-
-@routes.get("/items")
-@roles_required("admin", "editor", "viewer")
-@scopes_required("north", "south")
-def items():
-    keys = current_account()["scopes"]
-    placeholders = ",".join("?" for _ in keys)
-    with get_database().read() as conn:
-        rows = conn.execute(
-            f"SELECT id, name FROM items WHERE location IN ({placeholders})", keys
-        ).fetchall()
-    return [dict(row) for row in rows]
-
-@routes.post("/items/<int:item_id>/move")
-@roles_required("admin", "editor")
-@scopes_required("north", "south")
-def move(item_id):
-    destination = request.form.get("location", "")
-    with get_database().write() as conn:
-        item = conn.execute("SELECT location FROM items WHERE id = ?", (item_id,)).fetchone()
-        if item is None:
-            abort(404)
-        if not has_scope(item["location"]) or not has_scope(destination):
-            abort(403)
-        conn.execute("UPDATE items SET location = ? WHERE id = ?", (destination, item_id))
-    return "", 204
-```
-
-Use the existing CSRF token for POST forms and check record revisions when
-applicable. If the app also declares unrelated scopes, restrict the allowed
-location keys to the app's location set. For more complex policies, such as
-different roles per project, keep app-owned assignment tables keyed by the
-stable named account ID. Clean up deleted account references and coordinate
-restores of both stores. Shared-password sessions have no named account ID.
+Developers must enforce permissions in their routes and queries. See
+[Account fields and permissions](docs/access.md) for role guards, scope
+checks and an example that verifies both ends of a record move.
 
 ### Authentication backups
 
@@ -278,19 +180,6 @@ filename = "app.sqlite"
 
 First use creates a database from app/migrations/0001_name.sql, etc. in order, within a transaction. The starter example creates an empty items table. No records are seeded. Existing databases have an application identity and schema version; append new SQL migration files in sequence, never edit applied migrations. Do not put BEGIN, COMMIT, PRAGMA or ATTACH in migration scripts. Invalid upgrades roll back; missing established databases, filename changes and incompatible versions are errors rather than new empty databases. Keep the database on local disk. Explicitly back up data before upgrades.
 
-App-specific queries live in app code. Use parameterized SQL and let the context managers own transactions:
-
-```python
-from core.database import get_database
-
-with get_database().read() as conn:
-    rows = conn.execute("SELECT id, name FROM items ORDER BY name").fetchall()
-with get_database().write() as conn:
-    conn.execute("INSERT INTO items(name) VALUES (?)", ("Example",))
-```
-
-The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
-
 Run the binary or launcher with --backup to make a uniquely named, integrity-checked snapshot in the data directory's backups/ folder using SQLite's online backup API (includes committed WAL changes). No existing file is overwritten. To restore, keep the working installation and verify a copy of the snapshot in a separate test data directory first. Stop every writer and preserve the original database and sidecars before an administrator performs an intentional restore. Restoring an older snapshot discards changes made afterward.
 
 ## An independent example: equipment inventory
@@ -298,114 +187,6 @@ Run the binary or launcher with --backup to make a uniquely named, integrity-che
 The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
 
 For optional change history, follow the [transactional audit example](docs/audit-history.md) in a copy of the inventory source.
-
-Build the example without changing the base app:
-
-```sh
-sh build.sh --example inventory
-```
-
-```powershell
-.\build.ps1 --example inventory
-```
-
-The build stages a clean, independent app in a temporary directory, invokes the same native build pipeline and produces a separate inventory-example archive in release/. No database or credentials are bundled. Run it in an interactive terminal on first launch, set the administrator password, then use the browser. The repository's native CI runs both the base and inventory archives through real HTTP requests and checks the exported workbook. Run `python tests/smoke_inventory.py` and `python tests/smoke_accounts.py` after building the example.
-
-### Create your own application
-
-1. Copy the starter into a separate project. Replace app/ with your own package (or start from examples/inventory/app/).
-2. Set a new stable `app.id` and sensible defaults in `app/defaults.toml`. App-specific configuration belongs under `[app.settings]`. Document any app-specific values in optional `app/settings-help.toml` using the same key structure; the builder and runtime include these descriptions as comments in the generated reference. Never mutate the core to add a business rule.
-3. Implement `register(app)` in `app/__init__.py` to register your Flask Blueprint(s) and validate the app settings. Add ordinary routes, templates, CSS/JS and app-owned SQL migrations as needed; use the documented utility functions.
-4. Choose required features in application defaults and fail clearly if an administrator disables a capability your business app requires.
-5. Add application tests and adapt the example smoke checks to the new app. Run the same run and build scripts on each target platform. Keep private deployment settings/records outside the source tree and archives.
-
-For a minimal dynamic app, you can start with these two files:
-
-`app/__init__.py`:
-
-```python
-from .routes import routes
-
-
-def register(app):
-    app.register_blueprint(routes)
-```
-
-`app/routes.py`:
-
-```python
-from flask import Blueprint
-
-routes = Blueprint("my_app", __name__)
-
-
-@routes.get("/")
-def index():
-    return "Hello from my app"
-```
-
-Give it a new ID and name in `app/defaults.toml` (for example `my-app` and `My App` in the `[app]` table), keeping both optional services disabled for this minimal route. Run locally, then build for the target operating system. The app-owned GET `/` route takes precedence over the default static index or welcome page. See [the base app](app/) and [the inventory app](examples/inventory/app/) for full examples, including register-time validation of required features.
-
-### Document app-specific settings
-
-For example, choose a business default in `app/defaults.toml`:
-
-```toml
-[app.settings]
-page_size = 25
-```
-
-And add its description in `app/settings-help.toml`:
-
-```toml
-[app.settings]
-page_size = "Records per page, integer 1–100."
-```
-
-The help file contains descriptions, not runtime settings or validation rules. Validate those constraints in `register(app)` or app code. The built-in generator comments every core field and merges the application's descriptions into both the bundled and regenerated `settings.example.toml`. Undocumented custom fields are labeled as app-defined; do not leave their allowed values for administrators to guess. See the [inventory defaults](examples/inventory/app/defaults.toml) and [inventory help](examples/inventory/app/settings-help.toml).
-
-### Excel utility
-
-```python
-from flask import send_file
-from core.excel import to_xlsx
-
-data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
-return send_file(data, as_attachment=True, download_name="inventory.xlsx",
-                 mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-```
-
-The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
-
-### CSV utility
-
-Use `core.csv_export.to_csv(headers, rows)` for data interchange. The caller
-must authorize access and select the columns and records. For example, inside
-an authorized Flask handler, you can return a download like this.
-
-```python
-from flask import abort, send_file
-from core.csv_export import CsvExportError, to_csv
-
-try:
-    data = to_csv(["Tag", "Name"], [("00123", "Γραφείο")])
-except CsvExportError as exc:
-    abort(400, description=str(exc))
-return send_file(data, as_attachment=True, download_name="items.csv", mimetype="text/csv")
-```
-
-The helper returns a rewound `BytesIO` with UTF-8, no BOM, comma separators,
-standard CSV quoting and CRLF record endings. Supply 1–64 nonblank text headers
-and up to 10,000 rows of the same width. Text retains leading zeros, quotes
-and line breaks. `None` becomes an empty field, booleans use `true` or `false`,
-finite integers and floats use locale-independent formatting, and dates and
-naive datetimes use ISO format. Convert timezone-aware datetimes explicitly.
-
-Invalid input raises `CsvExportError` before sending any bytes. Text starting
-with `=`, `+`, `-` or `@` after leading whitespace is rejected in headers and
-cells, including phone numbers such as `+30…`. Numeric negative values are
-allowed. CSV carries no type information. Spreadsheet software can reinterpret
-text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 ## Deployment, upgrading and releases
 
@@ -437,6 +218,8 @@ Bind only on an intended interface and restrict the host firewall to intended LA
 
 For a service or scheduled task, follow the [unattended startup guide](docs/deployment.md) in the source tree. It includes a systemd unit, Windows Task Scheduler settings and verification steps.
 
+For related operating tasks, see [scheduled backups](docs/backups.md), [LAN HTTPS](docs/https.md) and [bounded startup logs](docs/diagnostics.md).
+
 For unattended start, use the same local account and absolute `--data-dir` every time. Initialize authentication in an interactive terminal first. The --non-interactive flag ensures a scheduled process never waits for a password prompt. Disable server.open_browser for service operation.
 
 Example administrative commands (change paths to your own installation):
@@ -463,59 +246,19 @@ For a systemd service use that command as ExecStart, run under a dedicated non-r
 4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.
 5. Verify the records and ordinary user workflows. If needed, a deleted settings.example.toml is regenerated from the new defaults on startup; an existing reference stays as-is until deliberately removed. Never delete active settings.toml.
 
-In named-account mode, normal server startup upgrades v1, v2 and v3 account stores, including restored snapshots. Existing accounts keep their notes (blank on v1) and assignments to still-declared scopes (available since v3). Display names start blank, preserving the username in the header. Before starting, `--check-config` reports a pending upgrade and `--backup` can still snapshot the old store. Neither command migrates it. The account and business databases have independent transactions.
+Normal startup in named-account mode upgrades account schemas v1–v4 to
+v5, even with sign-in tracking disabled. This also applies to restored copies.
+Existing notes, declared scope assignments and display names survive.
+New fields start empty. A blank display name falls back to the username.
+The first tracked sign-in supplies the timestamp.
+
+Before starting the new version, `--check-config` reports a pending account
+upgrade and `--backup` can still snapshot the old store. Neither command
+performs the migration. Account and business databases upgrade independently.
+Keep a pre-upgrade backup for use with the old executable.
 
 If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
 
 To verify a restore, create a **separate** data directory: copy your saved private settings and any shared-password credential state, then copy the verified business snapshot to the configured database filename and the named-account snapshot (if enabled) to `.starter-accounts.sqlite`. Run the appropriate native version against this test directory (use a different port or stop the live server). Verify records independently before planning a production restore. A restore from an earlier snapshot is not a lossless rollback after additional records have been written.
 
 The release gate includes native upgrade and independent restore exercises. The test data and synthetic migrations used by those exercises are not distributed.
-
-### Maintainer release process
-
-The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after all three native jobs pass. The release step validates main and the six qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.
-
-## Architecture and extension points
-
-See the [presentation guide](docs/presentation.md) for extending navigation, forms and tables, replacing the layout, and updating the pinned Bootstrap assets.
-
-The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
-
-```text
-main.py                   CLI and startup
-core/
-  bootstrap.py            Flask factory and default route/static serving
-  config.py               Configuration merging, validation and paths
-  defaults.toml           Core defaults
-  setting_help.py         Core settings descriptions
-  server.py               Waitress serving
-  security.py             Authentication, role and scope decorators, CSRF
-  accounts.py             Independent named-account storage
-  account_views.py        Account management UI
-  database.py             App-owned SQLite migrations, queries and backups
-  excel.py                Safe XLSX export
-  csv_export.py           UTF-8 CSV interchange
-  templates/              Default layout and account views
-  presentation.py         Exact UI asset routes and default HTML errors
-  ui/                     Local Bootstrap distribution, theme script and styles
-app/
-  __init__.py             register(app) integration entry
-  defaults.toml           App identity, defaults and settings
-  settings-help.toml      Optional app-specific setting descriptions
-  routes.py               App-owned routes
-  migrations/             Ordered app-owned SQL files (if needed)
-  templates/              App-owned templates override core defaults
-  static/                 App static assets
-examples/inventory/       Independent sample business application
-settings.example.toml     Generated reference
-run.cmd / run.sh          Platform launchers
-build.ps1 / build.sh      Native build wrappers
-tests/                    Source and native package checks
-scripts/                  Build and release helpers
-```
-
-Effective configuration is merged in order: **core defaults → app defaults → administrator settings.toml**. Missing individual settings inherit defaults. Put app-specific settings under `[app.settings]`; do not change app identity after deployment. The runtime regenerates a missing reference file with comments, not active settings. Existing reference files are preserved until deliberately deleted, so older deployments can delete just the reference to get the new descriptions. Missing established data or credentials is an explicit error, never a new blank installation.
-
-For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. The shared layout uses locally bundled Bootstrap 5. You can replace it with ordinary Flask templates and your own CSS and JS. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
-
-The preview targets internal applications and developer experimentation. Use the test suite, verify your own deployment and authorization policies, and retain backups before putting real records into service.

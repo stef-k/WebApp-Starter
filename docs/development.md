@@ -1,0 +1,267 @@
+# Build your own application
+
+## Start in a named folder
+
+For an independent project with fresh Git history, extract a **source**
+archive from [Releases](https://github.com/stef-k/WebApp-Starter/releases),
+rename the extracted folder to `office-orders`, then run `git init` in it.
+The native download contains the built program. You need the source to
+change routes, defaults and templates.
+
+To keep the starter history, Git accepts the destination as its last argument.
+Run this from the parent directory with access to the repository.
+
+```sh
+git clone https://github.com/stef-k/WebApp-Starter.git office-orders
+cd office-orders
+git remote rename origin upstream
+```
+
+The rename keeps the starter as `upstream`. Add your own repository as
+`origin` before pushing. Review the inherited release workflow first.
+
+## Choose the application ID once
+
+Before the first run, edit the existing `[app]` section of
+`app/defaults.toml`. Keep the remaining sections.
+
+```toml
+[app]
+id = "acme-office-orders"
+name = "Office Orders"
+```
+
+Choose a distinct ID for each app. Use 1–64 ASCII letters, digits, hyphens
+or underscores, starting with a letter or digit. A short organization
+prefix helps avoid collisions. Commit it with the source and keep it across
+versions, builds and machines. Renaming a folder has no effect on this value.
+
+- The ID determines the default data directory and archive prefix. Two
+  copies with the same ID under one OS user share the default directory.
+  Give independent installations separate absolute `--data-dir` paths.
+- The account and business databases check application identity. Changing
+  the ID after deployment can select a fresh directory or cause the original
+  stores to be rejected. Restore the original ID and path if this happens.
+- To rebrand, change `app.name`. A local `settings.toml` cannot change the ID.
+  When copying inventory, choose your own ID there too.
+
+## Develop and build from source
+
+Use Python 3.12 from the project directory. Run the build in a second terminal or stop the development server with Ctrl+C.
+
+Linux:
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-build.txt
+sh run.sh
+# separate terminal
+sh build.sh
+```
+
+Windows (PowerShell):
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\run.cmd
+# separate terminal
+.\build.ps1
+```
+
+On first run, open the HTTP URL printed by the server (default http://127.0.0.1:5003/). The static homepage links to a dynamic Flask example at /about. Press Ctrl+C to stop the server. An app developer can register their own GET / in app/routes.py, replace the static index, or omit it and use the core welcome page.
+
+The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. Local builds target the development machine's OS and CPU architecture.
+
+## Verify your build
+
+Run source checks with `.venv/bin/python -m pytest -q` on Linux or `.\.venv\Scripts\python.exe -m pytest -q` on Windows (or activate the environment and run `python -m pytest -q`). After building, use the same virtual environment to run `python tests/smoke_package.py`. It extracts and runs the native package from another working directory and verifies that changing TOML changes behavior after restart. Run `python tests/smoke_services.py` for the optional services.
+
+The smoke commands above target the unmodified starter. When you change
+the ID, adapt the archive patterns in `tests/smoke_package.py` and
+`tests/smoke_services.py` and the checks for demo behavior. Before publishing
+your own release, review the [workflow](../.github/workflows/quality.yml),
+[archive list](../scripts/prepare_release.py) and
+[release tests](../tests/test_prepare_release.py). They expect both original
+app IDs and all three platforms. A local build needs no release workflow.
+
+## An independent example: equipment inventory
+
+The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](../examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
+
+For optional change history, follow the [transactional audit example](audit-history.md) in a copy of the inventory source.
+
+Build the example without changing the base app:
+
+```sh
+sh build.sh --example inventory
+```
+
+```powershell
+.\build.ps1 --example inventory
+```
+
+The build stages a clean, independent app in a temporary directory, invokes the same native build pipeline and produces a separate inventory-example archive in release/. No database or credentials are bundled. Run it in an interactive terminal on first launch, set the administrator password, then use the browser. The repository's native CI runs both the base and inventory archives through real HTTP requests and checks the exported workbook. Run `python tests/smoke_inventory.py` and `python tests/smoke_accounts.py` after building the example.
+
+## Create your own application
+
+1. In your project, customize app/ with your own package (or start from examples/inventory/app/).
+2. Keep your chosen `app.id` and set sensible defaults in `app/defaults.toml`. App-specific configuration belongs under `[app.settings]`. Document any app-specific values in optional `app/settings-help.toml` using the same key structure; the builder and runtime include these descriptions as comments in the generated reference. Never mutate the core to add a business rule.
+3. Implement `register(app)` in `app/__init__.py` to register your Flask Blueprint(s) and validate the app settings. Add ordinary routes, templates, CSS/JS and app-owned SQL migrations as needed; use the documented utility functions.
+4. Choose required features in application defaults and fail clearly if an administrator disables a capability your business app requires.
+5. Add application tests and adapt the example smoke checks to the new app. Run the same run and build scripts on each target platform. Keep private deployment settings/records outside the source tree and archives.
+
+For a minimal dynamic app, you can start with these two files:
+
+`app/__init__.py`:
+
+```python
+from .routes import routes
+
+
+def register(app):
+    app.register_blueprint(routes)
+```
+
+`app/routes.py`:
+
+```python
+from flask import Blueprint
+
+routes = Blueprint("my_app", __name__)
+
+
+@routes.get("/")
+def index():
+    return "Hello from my app"
+```
+
+Keep both optional services disabled for this minimal route. Run locally, then build for the target operating system. The app-owned GET `/` route takes precedence over the default static index or welcome page. See [the base app](../app/) and [the inventory app](../examples/inventory/app/) for full examples, including register-time validation of required features.
+
+## Document app-specific settings
+
+For example, choose a business default in `app/defaults.toml`:
+
+```toml
+[app.settings]
+page_size = 25
+```
+
+And add its description in `app/settings-help.toml`:
+
+```toml
+[app.settings]
+page_size = "Records per page, integer 1–100."
+```
+
+The help file contains descriptions, not runtime settings or validation rules. Validate those constraints in `register(app)` or app code. The built-in generator comments every core field and merges the application's descriptions into both the bundled and regenerated `settings.example.toml`. Undocumented custom fields are labeled as app-defined; do not leave their allowed values for administrators to guess. See the [inventory defaults](../examples/inventory/app/defaults.toml) and [inventory help](../examples/inventory/app/settings-help.toml).
+
+## Database transactions
+
+Enable the [business database](../README.md#optional-sqlite-and-backup)
+and use the following inside an application context with the starter schema.
+
+App-specific queries live in app code. Use parameterized SQL and let the context managers own transactions:
+
+```python
+from core.database import get_database
+
+with get_database().read() as conn:
+    rows = conn.execute("SELECT id, name FROM items ORDER BY name").fetchall()
+with get_database().write() as conn:
+    conn.execute("INSERT INTO items(name) VALUES (?)", ("Example",))
+```
+
+The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
+
+## Excel utility
+
+Use this within an authorized Flask download handler.
+
+```python
+from flask import send_file
+from core.excel import to_xlsx
+
+data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
+return send_file(data, as_attachment=True, download_name="inventory.xlsx",
+                 mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+```
+
+The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
+
+## CSV utility
+
+Use `core.csv_export.to_csv(headers, rows)` for data interchange. The caller
+must authorize access and select the columns and records. For example, inside
+an authorized Flask handler, you can return a download like this.
+
+```python
+from flask import abort, send_file
+from core.csv_export import CsvExportError, to_csv
+
+try:
+    data = to_csv(["Tag", "Name"], [("00123", "Γραφείο")])
+except CsvExportError as exc:
+    abort(400, description=str(exc))
+return send_file(data, as_attachment=True, download_name="items.csv", mimetype="text/csv")
+```
+
+The helper returns a rewound `BytesIO` with UTF-8, no BOM, comma separators,
+standard CSV quoting and CRLF record endings. Supply 1–64 nonblank text headers
+and up to 10,000 rows of the same width. Text retains leading zeros, quotes
+and line breaks. `None` becomes an empty field, booleans use `true` or `false`,
+finite integers and floats use locale-independent formatting, and dates and
+naive datetimes use ISO format. Convert timezone-aware datetimes explicitly.
+
+Invalid input raises `CsvExportError` before sending any bytes. Text starting
+with `=`, `+`, `-` or `@` after leading whitespace is rejected in headers and
+cells, including phone numbers such as `+30…`. Numeric negative values are
+allowed. CSV carries no type information. Spreadsheet software can reinterpret
+text and remove leading zeros. Choose XLSX for typed cells and literal strings.
+
+## Architecture and extension points
+
+See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and updating the pinned Bootstrap assets.
+
+The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
+
+```text
+main.py                   CLI and startup
+core/
+  bootstrap.py            Flask factory and default route/static serving
+  config.py               Configuration merging, validation and paths
+  defaults.toml           Core defaults
+  setting_help.py         Core settings descriptions
+  server.py               Waitress serving
+  security.py             Authentication, role and scope decorators, CSRF
+  accounts.py             Independent named-account storage
+  account_views.py        Account management UI
+  database.py             App-owned SQLite migrations, queries and backups
+  excel.py                Safe XLSX export
+  csv_export.py           UTF-8 CSV interchange
+  templates/              Default layout and account views
+  presentation.py         Exact UI asset routes and default HTML errors
+  ui/                     Local Bootstrap distribution, theme script and styles
+app/
+  __init__.py             register(app) integration entry
+  defaults.toml           App identity, defaults and settings
+  settings-help.toml      Optional app-specific setting descriptions
+  routes.py               App-owned routes
+  migrations/             Ordered app-owned SQL files (if needed)
+  templates/              App-owned templates override core defaults
+  static/                 App static assets
+examples/inventory/       Independent sample business application
+settings.example.toml     Generated reference
+run.cmd / run.sh          Platform launchers
+build.ps1 / build.sh      Native build wrappers
+tests/                    Source and native package checks
+scripts/                  Build and release helpers
+```
+
+Effective configuration is merged in order: **core defaults → app defaults → administrator settings.toml**. Missing individual settings inherit defaults. Put app-specific settings under `[app.settings]`; do not change app identity after deployment. The runtime regenerates a missing reference file with comments, not active settings. Existing reference files are preserved until deliberately deleted, so older deployments can delete just the reference to get the new descriptions. Missing established data or credentials is an explicit error, never a new blank installation.
+
+For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. The shared layout uses locally bundled Bootstrap 5. You can replace it with ordinary Flask templates and your own CSS and JS. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
+
+The preview targets internal applications and developer experimentation. Use the test suite, verify your own deployment and authorization policies, and retain backups before putting real records into service.
+
+## Maintainer release process
+
+The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after all three native jobs pass. The release step validates main and the six qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.

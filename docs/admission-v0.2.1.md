@@ -2,6 +2,13 @@
 
 Reviewed [30abe91](https://github.com/stef-k/WebApp-Starter/tree/30abe912e783f32f95d30ae2a1808ea65eb01ca4) against the [admission policy](feature-admission.md). This records scope decisions. The linked issues hold the live contracts.
 
+> **Historical review.** Three holds below have since been resolved.
+> [#10](https://github.com/stef-k/WebApp-Starter/issues/10) was implemented with
+> opt-in collection, [#19](https://github.com/stef-k/WebApp-Starter/issues/19)
+> added hosted Ubuntu ARM64 qualification, and
+> [#16](https://github.com/stef-k/WebApp-Starter/issues/16) closed as unplanned.
+> See the [guide index](index.md) for the current feature set.
+
 ## Combined cost and order
 
 Of sixteen proposals, five justify runtime work. Five can be delivered through examples or deployment guides. Three need more evidence and three are closed as not planned.
