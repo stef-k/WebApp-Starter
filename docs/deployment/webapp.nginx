@@ -1,0 +1,28 @@
+# Debian site file for one private IPv4 listener. Adapt the address, DNS
+# name, certificate paths and permitted client network together.
+server {
+    listen 10.0.2.15:443 ssl default_server;
+    server_name inventory.office.test;
+    ssl_certificate /etc/nginx/webapp.crt;
+    ssl_certificate_key /etc/nginx/webapp.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Match the configured name only. Check the actual connecting peer.
+    if ($host != inventory.office.test) { return 421; }
+    allow 10.0.2.0/24;
+    deny all;
+
+    location / {
+        # Keep path, query and form body. Forward only the headers needed
+        # by inventory so no client forwarding metadata reaches Waitress.
+        proxy_pass http://127.0.0.1:5003;
+        proxy_pass_request_headers off;
+        proxy_set_header Host inventory.office.test;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header X-CSRF-Token $http_x_csrf_token;
+
+        # Preserve the app's host-relative redirects, including /login.
+        proxy_redirect off;
+    }
+}

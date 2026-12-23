@@ -1,8 +1,8 @@
 # Unattended office startup
 
 Use one scheduler entry per application. The native packages install nothing.
-These examples keep the server on loopback. For LAN use, plan trusted HTTPS
-and a restricted firewall before allowing clients to connect.
+These examples keep the server on loopback. For LAN use, follow the
+[private HTTPS guide](https.md) before allowing clients to connect.
 
 ## Shared setup
 
