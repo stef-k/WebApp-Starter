@@ -57,7 +57,20 @@ The server enforces each role on the relevant routes, including direct requests.
 - Stop the server before running `--set-password` and restart after password rotation. In Windows Task Scheduler or a Linux systemd service, run the absolute executable with the same `--data-dir` and `--non-interactive` under the intended service account. Initialize credentials locally first. Disable `server.open_browser` for unattended operation.
 - Keep the data directory private. Do not distribute or serve it over the web or place SQLite on an SMB/NFS network share. Use the actual database backup command, not Excel export, for recovery.
 
-The inventory tag is unique (Unicode case-insensitive); duplicate display names are allowed. Search is case-insensitive for tag, name, location and status, sort and pagination are provided. Edit/delete confirmations carry the original revision so concurrent changes are not silently overwritten. Excel export includes all matching records (not just one page) up to 10,000 rows as literal values.
+The inventory tag is unique (Unicode case-insensitive); duplicate display names are allowed. Search is case-insensitive for tag, name, location and status, sort and pagination are provided. Edit/delete confirmations carry the original revision so concurrent changes are not silently overwritten.
+
+### Export matching equipment
+
+Admins and Editors can choose **Export XLSX** or **Export CSV** after applying
+filters and ordering. Both include inventory tag, name, location and status
+for every matching page, up to 10,000 records. Narrow the search for larger
+result sets. Viewers and anonymous visitors cannot export.
+
+Use CSV for UTF-8 data interchange. A spreadsheet may reinterpret values such
+as leading-zero tags. CSV rejects text starting with `=`, `+`, `-` or `@` after
+whitespace, including international phone numbers beginning with `+`. The app
+shows an error without downloading a partial file. Choose XLSX to keep those
+values as literal text.
 
 ## Accounts and recovery
 
@@ -82,7 +95,7 @@ For the full framework reference and developer guide, see the [WebApp-Starter RE
 
 ## Developer
 
-The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; additional record or department permissions belong in application-owned assignment tables and server-side handlers. It calls the existing services through core.security.roles_required and has_role, core.database.get_database and core.excel.to_xlsx. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
+The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; additional record or department permissions belong in application-owned assignment tables and server-side handlers. It calls the existing services through core.security.roles_required and has_role, core.database.get_database, core.excel.to_xlsx and core.csv_export.to_csv. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
 
 Build a demonstration archive from the original starter checkout using:
 
