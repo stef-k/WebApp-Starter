@@ -2,28 +2,87 @@
 
 This standalone application demonstrates WebApp-Starter's core without modifying its existing bootstrap, auth, database or configuration utilities. It is an **example**, not a production replacement for a particular office's database.
 
-The compiled Windows or Linux program is configured at runtime, just like the starter. Run the native launcher or webapp executable. First start prompts for a local administrator password (at least 12 characters). The database initializes empty; no real records are included. The server prints the URL and persistent data path. Default is loopback-only.
+## Run the application
+
+Download the inventory example for your platform from [WebApp-Starter releases](https://github.com/stef-k/WebApp-Starter/releases). Extract it into a program directory. Run `run.cmd` on Windows or `./run.sh` on Linux. No Python installation is needed for the compiled package. The database initializes empty; no real records are included.
+
+For a new office installation, choose an absolute data directory. Create it, copy the packaged, fully commented `settings.example.toml` there as `settings.toml`, and edit that copy before first launch. You may instead create a minimal `settings.toml` with only the overrides you need. Do not copy over existing settings. For example, start from the extracted package directory:
+
+```powershell
+.\webapp.exe --data-dir "C:\OfficeData\Inventory"
+```
+
+```sh
+./webapp --data-dir /var/lib/inventory-example
+```
+
+Use a directory writable by the intended server process (create it with appropriate permissions first). Use this same data directory during setup, all local CLI operations and unattended startup.
+
+First start prompts for a local administrator password (at least 12 characters), hidden and repeated. The web server then starts, printing its URL and persistent data directory. Default is `http://127.0.0.1:5003/` on the host. Login is at `/login`; no credentials are initialized via the web. In named-account mode the initial username is `admin`; you can choose another before first run using the local `--set-password --username NAME` command.
+
+### Select the access mode
+
+The inventory example requires the business database and authentication. The truly no-login example is the base starter; disabling inventory authentication deliberately stops startup. For a single administrator with anonymous browsing:
+
+```toml
+[authentication]
+mode = "password"
+require_login = false
+```
+
+Set `require_login = true` to require the shared password for every page (the default inventory behavior). Guests cannot modify records or export. For individual accounts:
+
+```toml
+[authentication]
+mode = "accounts"
+require_login = true
+```
+
+Leave `[features]` with both `authentication = true` and `database = true`. The app uses the following named-account policy:
+
+| Role | Browse/search | Add/edit | Export | Delete | Manage accounts |
+| --- | --- | --- | --- | --- | --- |
+| Viewer | Yes | No | No | No | No |
+| Editor | Yes | Yes | Yes | No | No |
+| Admin | Yes | Yes | Yes | Yes | Yes |
+
+The server enforces each role on the relevant routes, including direct requests. Login redirects to the catalog. In named mode the Admin creates accounts using Manage accounts at `/admin/users`; each person then logs in with their own username/password. Users change their own passwords at `/account/password`. No signup or email service.
 
 ## Administrator
 
 - Use local settings.toml to change server.host, server.port, server.open_browser and app.name. The default data location is the per-user inventory-example directory, or pass an absolute --data-dir.
 - app.settings.page_size (1–100) controls the records shown per page. database.filename can be chosen before first database creation, not after.
-- Both database and authentication are required for this app. Default authentication.require_login=true protects everything. To intentionally allow public reading, set it to false; add, edit, delete and export still require authorization. Default `authentication.mode="password"` retains the single administrator mode. Set `mode="accounts"` under `[authentication]` to enable named Admin, Editor and Viewer accounts.
+- The default bind address is loopback. To allow other office computers to access it, deliberately set `server.host` to the intended LAN interface (or `0.0.0.0`) in settings and restrict the host firewall to intended LAN clients. Visitors open `http://<server-name-or-LAN-IP>:5003/` (or your chosen port). No installation on viewer PCs is needed.
 - HTTP is unencrypted; use a normal trusted HTTPS reverse proxy and authentication.secure_cookie=true for sensitive deployment. Protect the local data directory.
-- Stop the server before running --set-password and restart after password rotation. Scheduled services use --non-interactive. Use --backup to create a checked SQLite snapshot in backups/, not an Excel export as a database backup.
-- Never delete the established database. Read the starter README for migration/backup recovery guidance.
+- Stop the server before running `--set-password` and restart after password rotation. In Windows Task Scheduler or a Linux systemd service, run the absolute executable with the same `--data-dir` and `--non-interactive` under the intended service account. Initialize credentials locally first. Disable `server.open_browser` for unattended operation.
+- Keep the data directory private. Do not distribute or serve it over the web or place SQLite on an SMB/NFS network share. Use the actual database backup command, not Excel export, for recovery.
 
 The inventory tag is unique (Unicode case-insensitive); duplicate display names are allowed. Search is case-insensitive for tag, name, location and status, sort and pagination are provided. Edit/delete confirmations carry the original revision so concurrent changes are not silently overwritten. Excel export includes all matching records (not just one page) up to 10,000 rows as literal values.
 
-## Named accounts (optional)
+## Accounts and recovery
 
-Before first launch, set the account mode in local settings (from the bundled reference as needed), then start interactively and choose the initial `admin` password. Log in and select Manage accounts to create, edit, disable, reset or delete users. Viewers can search and read; editors can additionally add, edit and export; admins can also delete records and manage accounts. The last enabled admin cannot be removed or demoted. Each user can change their password. A local `--set-password --username existingname` resets that account only, with the server stopped. Starting in account mode does not modify existing shared-password credentials or equipment. Review the intended policy before changing modes; default remains compatible with existing inventory installations.
+Named-account administrators can create, edit, disable, reset or delete accounts. The last enabled Admin cannot be removed, disabled or demoted. Share any administrator-set password securely and have the recipient change it. Sessions in named mode expire on restart and after password, account-status or role changes.
 
-`--backup` creates separate checked snapshots of the equipment database and `.starter-accounts.sqlite` in named mode (account snapshots in `backups/accounts/`). To verify recovery, restore copies under those actual database filenames in a separate data directory with the matching settings; never overwrite a live database. Stop the app before coordinated backups/restores. Keep account snapshots private. Sessions in named mode expire on restart and after password, account-status or role changes. Use HTTPS for sensitive access.
+To reset a shared password, stop the server and run the executable with `--data-dir` (if used) and `--set-password`. For a named account, also add `--username existingname`; that resets only that account's password without changing its role or status. Restart the server. Missing or corrupt established credential stores require restoration, not recreation. Starting explicitly in account mode does not modify existing shared-password credentials or equipment. Review the access policy and back up data before changing modes; the original single-password mode remains compatible.
+
+## Storage, backup and upgrades
+
+Persistent data is on the server. By default it is in `%LOCALAPPDATA%/inventory-example` on Windows or `$XDG_DATA_HOME/inventory-example` (fallback `~/.local/share/inventory-example`) on Linux.
+
+- `inventory.sqlite` (or the configured filename): equipment records.
+- `auth.json`: shared administrator password hash and session signing key.
+- `.starter-accounts.sqlite`: optional individual accounts, roles and password hashes.
+- `settings.toml`: local configuration. The commented reference file `settings.example.toml` lists every available setting for this example and regenerates if deleted. Active settings are never rewritten; delete only the reference to refresh its descriptions.
+
+Always use the same path for launch, password setup and backups. For an upgrade, stop all writers, preserve settings/credentials and verified database snapshots, extract the new package into another program directory, and start it with the same data path. The app applies supported business migrations transactionally; a missing established store or incompatible schema stops startup. Never delete an established database to force a fresh one.
+
+Run the executable with `--backup` plus the same data directory option. It creates separate checked snapshots of the equipment database in `backups/` and the named account store in `backups/accounts/` when accounts are enabled. Preserve private `settings.toml` and retained `auth.json` separately. For recovery rehearsals, restore copies under the actual filenames above in a separate data directory with matching settings; run at a different port or stop the live server. If restoring to the live installation, stop all writers first, preserve the current files and sidecars, and verify recovery copies before replacement. Old snapshots lose changes made since the backup; never overwrite a running database. Keep all credential snapshots private.
+
+For the full framework reference and developer guide, see the [WebApp-Starter README](https://github.com/stef-k/WebApp-Starter/blob/main/README.md).
 
 ## Developer
 
-The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It calls the existing services through core.security.roles_required and has_role, core.database.get_database and core.excel.to_xlsx. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
+The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; additional record or department permissions belong in application-owned assignment tables and server-side handlers. It calls the existing services through core.security.roles_required and has_role, core.database.get_database and core.excel.to_xlsx. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
 
 Build a demonstration archive from the original starter checkout using:
 
@@ -34,4 +93,3 @@ Build a demonstration archive from the original starter checkout using:
     python scripts/build_example.py
 
 This builds the example in a fresh temporary source directory with the same core and native build pipeline. Windows produces a ZIP; Linux produces a tar.gz retaining executable permissions. No user data or credentials are bundled.
-

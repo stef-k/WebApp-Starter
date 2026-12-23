@@ -30,7 +30,7 @@ def main():
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "freeze"),
         "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
     ]
-    for relative in ("core/defaults.toml", "core/templates", "app/defaults.toml", "app/templates", "app/static", "app/migrations"):
+    for relative in ("core/defaults.toml", "core/templates", "app/defaults.toml", "app/settings-help.toml", "app/templates", "app/static", "app/migrations"):
         source = ROOT / relative
         if source.exists():
             destination = str(Path(relative).parent if source.is_file() else Path(relative)).replace("\\", "/")
@@ -43,7 +43,7 @@ def main():
         shutil.copy2(ROOT / name, package / name)
     if sys.platform != "win32":
         (package / "run.sh").chmod(0o755)
-    (package / "settings.example.toml").write_text(example_text(settings.defaults), encoding="utf-8", newline="\n")
+    (package / "settings.example.toml").write_text(example_text(settings.defaults, root=ROOT), encoding="utf-8", newline="\n")
     system = "windows" if sys.platform == "win32" else "linux"
     arch = platform.machine().lower().replace("amd64", "x86_64")
     if system == "windows":

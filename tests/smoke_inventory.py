@@ -35,6 +35,9 @@ def main():
         else:
             with tarfile.open(archives[0]) as z:
                 z.extractall(package, filter="data")
+        bundled = (package / "settings.example.toml").read_text(encoding="utf-8")
+        assert "Records per page on the inventory list, integer 1–100" in bundled
+        assert '# "password" uses one administrator password; "accounts"' in bundled
         data = root / "stable data"
         data.mkdir()
         with socket.socket() as sock:
@@ -72,6 +75,7 @@ def main():
                     time.sleep(.15)
             else:
                 raise AssertionError("Inventory server did not start")
+            assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled
             home = post("/login", {"password":PASSWORD,"_csrf":token(login)})
             assert "No matching equipment" in home
             t = token(home)

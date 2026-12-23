@@ -1,0 +1,19 @@
+"""Comments for the generated settings reference, never runtime values."""
+
+CORE_HELP = {
+    ("app", "id"): "Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.",
+    ("app", "name"): "Application display name. Non-empty string; administrators may override it.",
+    ("server", "host"): "Listening hostname/IP without whitespace. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.",
+    ("server", "port"): "HTTP listening port, integer 1–65535. Choose an unused port.",
+    ("server", "threads"): "Number of Waitress worker threads, integer 1–64.",
+    ("server", "open_browser"): "true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.",
+    ("features", "database"): "true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.",
+    ("features", "authentication"): "true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.",
+    ("authentication", "mode"): '"password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.',
+    ("authentication", "require_login"): "true requires login on all pages/assets except login; false allows anonymous access to otherwise open views. Route-specific role checks still apply.",
+    ("authentication", "session_minutes"): "Signed-in session lifetime, integer 1–1440 minutes. Named-account sessions also expire on server restart and account changes.",
+    ("authentication", "secure_cookie"): "true sends session cookies only over HTTPS (use with a trusted HTTPS reverse proxy); false permits HTTP. HTTP does not protect credentials or cookies in transit.",
+    ("database", "filename"): "Local business database filename ending .sqlite or .db; 1–81 stem characters (letters/digits/underscore/dot/hyphen, starting alphanumeric). Choose before first initialization; do not rename a live database.",
+    ("paths", "static"): "Relative directory within app/ containing publicly served assets. Must not overlap templates or private data; cannot be an absolute path or escape app/.",
+    ("paths", "templates"): "Relative directory within app/ containing application templates. Must not overlap static assets or private data; cannot escape app/.",
+}

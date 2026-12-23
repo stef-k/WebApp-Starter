@@ -137,16 +137,70 @@ def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> 
         raise ConfigError("Static and template directories must be separate")
     return Settings(values, defaults, root, directory, static_dir, template_dir, fresh)
 
-def example_text(defaults: dict) -> str:
-    return (
-        "# Generated reference: core defaults + application defaults.\n"
-        "# Copy changed values to settings.toml; omitted settings inherit defaults.\n"
-        "# app.id identifies the app; do not override it in local settings.\n"
-        "# Set server.host only if you intend to expose the server on the network.\n"
-        "# Optional services default to disabled. Enable explicitly when needed.\n"
-        "# Authentication modes: password or accounts; HTTPS is needed for wire protection.\n\n"
-        + tomli_w.dumps(defaults)
-    )
+def _help_entries(tree: dict, prefix=()):
+    for key, value in tree.items():
+        path = (*prefix, key)
+        if isinstance(value, dict):
+            yield from _help_entries(value, path)
+        elif isinstance(value, str) and value.strip():
+            yield path, value.strip()
+        else:
+            raise ConfigError("Settings help must contain non-empty descriptions")
+
+
+def _table_path(header: str) -> tuple:
+    # tomli_w produces valid TOML headers. Let tomllib resolve quoted/dotted keys.
+    tree = tomllib.loads(header)
+    path = []
+    while isinstance(tree, dict) and tree:
+        key, tree = next(iter(tree.items()))
+        path.append(key)
+        if isinstance(tree, list):
+            tree = tree[0]
+    return tuple(path)
+
+
+def example_text(defaults: dict, *, root: Path | None = None) -> str:
+    from .setting_help import CORE_HELP
+
+    help_text = dict(CORE_HELP)
+    developer_help = read_toml((root or resources()) / "app" / "settings-help.toml", optional=True)
+    for path, description in _help_entries(developer_help):
+        if path[:2] != ("app", "settings") or len(path) < 3:
+            raise ConfigError("App settings help belongs under [app.settings]")
+        help_text[path] = description
+
+    lines = [
+        "# Generated reference: core defaults + application defaults.",
+        "# This is not active configuration. Copy changed values to settings.toml.",
+        "# Omitted settings inherit defaults; active settings are never rewritten.",
+        "# Delete only this reference to regenerate it. Never delete active settings.",
+        "",
+    ]
+    table = ()
+    # Add only whole-line TOML comments to the serializer's output. The original
+    # values and TOML structure remain untouched, even for complex app settings.
+    assignment = re.compile(r'^([A-Za-z0-9_-]+|"(?:\\.|[^"\\])*") = ')
+    for line in tomli_w.dumps(defaults).rstrip("\n").split("\n"):
+        path = None
+        if line.startswith("["):
+            table = _table_path(line)
+            if table in help_text:
+                path = table
+        else:
+            match = assignment.match(line)
+            if match:
+                key = next(iter(tomllib.loads(match.group(1) + " = 0")))
+                path = (*table, key)
+        if path is not None:
+            description = help_text.get(path)
+            if description is None and path[:2] == ("app", "settings"):
+                description = "Application-defined setting; see the application's documentation for accepted values."
+            if description:
+                lines.extend("# " + re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", lambda match: f"\\u{ord(match.group()):04x}", part) for part in description.splitlines())
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
 
 def _write_once(path: Path, text: str) -> None:
     # Publish a complete file atomically without replacing an existing file.
@@ -172,5 +226,5 @@ def initialize(settings: Settings) -> None:
     elif not active.is_file():
         raise ConfigError(f"Missing settings.toml in existing data directory: {settings.data_dir}")
     _write_once(settings.data_dir / ".initialized", settings.defaults["app"]["id"] + "\n")
-    _write_once(settings.example_path, example_text(settings.defaults))
+    _write_once(settings.example_path, example_text(settings.defaults, root=settings.resource_dir))
 
