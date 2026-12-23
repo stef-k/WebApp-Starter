@@ -12,6 +12,11 @@
       {% endfor %}
     </select>
   </label>
+  <label>Notes
+    <textarea class="form-control" rows="3" name="notes" aria-describedby="notes-help">
+{{ item.notes|default('') }}</textarea>
+  </label>
+  <span id="notes-help" class="form-text">Optional. Administrators only. Up to 2,000 characters.</span>
   {% if new %}
     {% include 'starter_password_fields.html' %}
   {% else %}

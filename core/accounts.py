@@ -34,6 +34,16 @@ def password_hash(password: str) -> str:
     return generate_password_hash(password, method="scrypt")
 
 
+def _notes(value: str) -> str:
+    if not isinstance(value, str):
+        raise AccountError("Notes must be plain text.")
+    # Browsers submit textarea line breaks as CRLF. Count one character per line break.
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    if len(value) > 2000:
+        raise AccountError("Notes must contain at most 2,000 characters.")
+    return value
+
+
 def _revision() -> str:
     return secrets.token_hex(16)
 
@@ -60,15 +70,19 @@ class Accounts:
         self._check_path()
         return not self.path.exists()
 
-    def _validate(self, conn):
-        if conn.execute("PRAGMA user_version").fetchone()[0] != 1:
+    def _validate(self, conn, allow_previous):
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (1, 2):
             raise ConfigError("Unsupported account database schema")
         row = conn.execute("SELECT value FROM metadata WHERE name='app_id'").fetchone()
         if row is None or row[0] != self.app_id:
             raise ConfigError("Account database belongs to another application")
 
+        if version == 1 and not allow_previous:
+            raise ConfigError("Account database upgrade pending. Back up the data and start the server normally.")
+
     @contextmanager
-    def _connection(self, write=False):
+    def _connection(self, write=False, *, allow_previous=False):
         self._check_path()
         if not self.path.exists():
             raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
@@ -77,7 +91,7 @@ class Accounts:
         conn.row_factory = sqlite3.Row
         try:
             conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            self._validate(conn)
+            self._validate(conn, allow_previous)
             yield conn
             if write:
                 conn.commit()
@@ -89,10 +103,21 @@ class Accounts:
         finally:
             conn.close()
 
-    def validate(self):
-        with self._connection() as conn:
-            if not conn.execute("SELECT 1 FROM accounts WHERE enabled=1 AND role='admin'").fetchone():
-                raise ConfigError("Account database has no enabled administrator; restore a valid backup")
+    def _require_admin(self, conn):
+        if not conn.execute("SELECT 1 FROM accounts WHERE enabled=1 AND role='admin'").fetchone():
+            raise ConfigError("Account database has no enabled administrator; restore a valid backup")
+
+    def validate(self, *, allow_previous=False):
+        with self._connection(allow_previous=allow_previous) as conn:
+            self._require_admin(conn)
+
+    def prepare(self):
+        """Upgrade supported account stores atomically during server startup."""
+        with self._connection(write=True, allow_previous=True) as conn:
+            if conn.execute("PRAGMA user_version").fetchone()[0] == 1:
+                conn.execute("ALTER TABLE accounts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+                conn.execute("PRAGMA user_version=2")
+            self._require_admin(conn)
 
     def setup(self, username, password):
         key = username_key(username)
@@ -110,8 +135,9 @@ class Accounts:
                     CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')),
-                    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision TEXT NOT NULL);
-                    PRAGMA user_version=1;""")
+                    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '');
+                    PRAGMA user_version=2;""")
                 conn.execute("INSERT INTO metadata VALUES ('app_id', ?)", (self.app_id,))
                 conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,'admin',1,?)", (username,key,hashed,_revision()))
                 conn.commit()
@@ -162,20 +188,24 @@ class Accounts:
     def get_user(self, actor, user_id):
         with self._connection() as conn:
             self._admin(conn, actor)
-            return self._public(conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone())
+            row = conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone()
+            return dict(self._public(row), notes=row["notes"]) if row else None
 
     def _role(self, role):
         if role not in ROLES:
             raise AccountError("Unknown role.")
 
-    def create(self, actor, username, password, role):
+    def create(self, actor, username, password, role, *, notes=""):
+        """Create an account with optional administrator-only notes."""
+        notes = _notes(notes)
         key = username_key(username)
         self._role(role)
         hashed = password_hash(password)
         with self._connection(write=True) as conn:
             self._admin(conn, actor)
             try:
-                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,?,1,?)", (username,key,hashed,role,_revision()))
+                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision,notes) "
+                             "VALUES(?,?,?,?,1,?,?)", (username,key,hashed,role,_revision(),notes))
             except sqlite3.IntegrityError as exc:
                 raise AccountError("Username already exists.") from exc
 
@@ -189,7 +219,8 @@ class Accounts:
         if not conn.execute("SELECT 1 FROM accounts WHERE id<>? AND role='admin' AND enabled=1", (user_id,)).fetchone():
             raise AccountError("The last enabled administrator cannot be removed, disabled or demoted.")
 
-    def update(self, actor, user_id, expected, username, role, enabled):
+    def update(self, actor, user_id, expected, username, role, enabled, *, notes=None):
+        """Preserve notes when omitted. Pass an empty string to clear them."""
         key = username_key(username)
         self._role(role)
         if type(enabled) is not bool:
@@ -197,10 +228,12 @@ class Accounts:
         with self._connection(write=True) as conn:
             self._admin(conn, actor)
             row = self._target(conn, user_id, expected)
+            notes = row["notes"] if notes is None else _notes(notes)
             if row["role"] == "admin" and row["enabled"] and (role != "admin" or not enabled):
                 self._keep_admin(conn,user_id)
             try:
-                conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=? WHERE id=?", (username,key,role,int(enabled),_revision(),user_id))
+                conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=?,notes=? "
+                             "WHERE id=?", (username,key,role,int(enabled),_revision(),notes,user_id))
             except sqlite3.IntegrityError as exc:
                 raise AccountError("Username already exists.") from exc
 
@@ -238,7 +271,7 @@ class Accounts:
 
     def backup(self):
         # Do not back up a running database by copying its file.
-        self.validate()
+        self.validate(allow_previous=True)
         directory = self.settings.data_dir / "backups"
         if directory.is_symlink():
             raise ConfigError("Backup directory cannot be a symbolic link")

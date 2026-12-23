@@ -32,9 +32,10 @@ def register_account_views(auth):
         item = {"username":"", "role":"viewer", "enabled":True}
         error = None
         if request.method == "POST":
-            item = {"username":request.form.get("username", ""), "role":request.form.get("role", ""), "enabled":True}
+            item = {"username": request.form.get("username", ""), "role": request.form.get("role", ""),
+                    "notes": request.form.get("notes", ""), "enabled": True}
             try:
-                _store().create(current_account(), item["username"], _password(request.form), item["role"])
+                _store().create(current_account(), item["username"], _password(request.form), item["role"], notes=item["notes"])
                 flash("Account created.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
@@ -56,11 +57,16 @@ def register_account_views(auth):
         item = target(user_id)
         error = None
         if request.method == "POST":
+            # Redisplay submitted values with their original revision, even on a conflict.
+            enabled = request.form.get("enabled", "")
+            item.update(username=request.form.get("username", ""), role=request.form.get("role", ""),
+                        revision=request.form.get("revision", ""), enabled=enabled == "true",
+                        notes=request.form.get("notes", item["notes"]))
             try:
-                enabled = request.form.get("enabled", "")
                 if enabled not in ("true", "false"):
                     raise AccountError("Invalid enabled status.")
-                _store().update(current_account(),user_id,request.form.get("revision"),request.form.get("username", ""),request.form.get("role", ""),enabled == "true")
+                _store().update(current_account(), user_id, item["revision"], item["username"],
+                                item["role"], item["enabled"], notes=request.form.get("notes"))
                 flash("Account updated. Changed account sessions must log in again.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
