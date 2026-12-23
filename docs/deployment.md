@@ -224,6 +224,11 @@ journal or a foreground launch with the same arguments should report missing
 local setup. Stop automatic starts before initializing credentials. Never
 delete a live credential file to simulate failure.
 
+## Scheduled backups
+
+Use the [scheduled backup and restore guide](backups.md) to add a separate
+daily task. Keep the server task unchanged.
+
 ## Stop, upgrade or remove
 
 Pause users and other writers first. On Linux run
