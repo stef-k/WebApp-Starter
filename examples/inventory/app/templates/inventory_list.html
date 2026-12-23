@@ -1,15 +1,80 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Equipment</h1>
-<form class="filter" method="get" action="/">
-<label>Search <input name="q" value="{{ q }}" maxlength="200" placeholder="Tag, name or location"></label>
-<label>Sort <select name="sort">{% for value,label in [('tag','Tag'),('name','Name'),('location','Location'),('status','Status')] %}<option value="{{ value }}" {% if sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>Order <select name="direction"><option value="asc" {% if direction!='desc' %}selected{% endif %}>Ascending</option><option value="desc" {% if direction=='desc' %}selected{% endif %}>Descending</option></select></label>
-<button>Apply</button><a href="/">Clear</a></form>
-<p>{{ total }} record{% if total != 1 %}s{% endif %}</p>
-{% if has_role('admin', 'editor') %}<p class="actions"><a class="button" href="{{ url_for('inventory.add') }}">Add equipment</a> <a class="button" href="{{ url_for('inventory.export', q=q, sort=sort, direction=direction) }}">Export matching records</a></p>{% endif %}
-<div class="table-wrap"><table><thead><tr><th>Tag</th><th>Name</th><th>Location</th><th>Status</th>{% if has_role('admin', 'editor') %}<th>Actions</th>{% endif %}</tr></thead>
-<tbody>{% for row in rows %}<tr><td>{{ row.tag }}</td><td>{{ row.name }}</td><td>{{ row.location }}</td><td>{{ statuses[row.status] }}</td>{% if has_role('admin', 'editor') %}<td><a href="{{ url_for('inventory.edit', item_id=row.id) }}">Edit</a>{% if has_role('admin') %} · <a href="{{ url_for('inventory.delete', item_id=row.id) }}">Delete</a>{% endif %}</td>{% endif %}</tr>{% else %}<tr><td colspan="{% if has_role('admin', 'editor') %}5{% else %}4{% endif %}">No matching equipment.</td></tr>{% endfor %}</tbody></table></div>
-<nav aria-label="Pagination">{% if page>1 %}<a href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %} <span>Page {{ page }} of {{ pages }}</span> {% if page<pages %}<a href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav>
+{% set can_edit = has_role('admin', 'editor') %}
+<header class="d-flex flex-wrap gap-3 align-items-center mb-4">
+  <h1 class="me-auto mb-0">Equipment</h1>
+  {% if can_edit %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{{ url_for('inventory.add') }}">Add equipment</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('inventory.export', q=q, sort=sort, direction=direction) }}">Export matching records</a>
+    </div>
+  {% endif %}
+</header>
+<form method="get" action="/" class="border rounded-3 bg-body p-3 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-12 col-lg">
+      <label class="form-label" for="q">Search</label>
+      <input class="form-control" type="search" id="q" name="q" value="{{ q }}" maxlength="200" placeholder="Tag, name or location">
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label" for="sort">Sort</label>
+      <select class="form-select" name="sort" id="sort">
+        {% for value,label in [('tag','Tag'),('name','Name'),('location','Location'),('status','Status')] %}
+          <option value="{{ value }}" {% if sort==value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label" for="direction">Order</label>
+      <select class="form-select" name="direction" id="direction">
+        <option value="asc" {% if direction!='desc' %}selected{% endif %}>Ascending</option>
+        <option value="desc" {% if direction=='desc' %}selected{% endif %}>Descending</option>
+      </select>
+    </div>
+    <div class="col-12 col-lg-auto">
+      <button class="btn btn-outline-primary">Apply</button>
+      <a class="btn btn-link" href="/">Clear</a>
+    </div>
+  </div>
+</form>
+<p class="text-body-secondary">{{ total }} record{% if total != 1 %}s{% endif %}</p>
+<div class="table-responsive" role="region" aria-label="Equipment records" tabindex="0">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th>Tag</th><th>Name</th><th>Location</th><th>Status</th>{% if can_edit %}<th>Actions</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <th scope="row">{{ row.tag }}</th>
+          <td>{{ row.name }}</td>
+          <td>{{ row.location }}</td>
+          <td>
+            {% set color = {'available':'success', 'retired':'secondary', 'in_use':'primary'}[row.status] %}
+            <span class="badge text-bg-{{ color }}">{{ statuses[row.status] }}</span>
+          </td>
+          {% if can_edit %}
+            <td class="text-nowrap">
+              <a href="{{ url_for('inventory.edit', item_id=row.id) }}">Edit</a>
+              {% if has_role('admin') %}
+                <a class="ms-2 text-danger-emphasis" href="{{ url_for('inventory.delete', item_id=row.id) }}">Delete</a>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td class="text-center text-body-secondary py-5" colspan="{{ 5 if can_edit else 4 }}">No matching equipment.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<nav class="d-flex flex-wrap justify-content-center align-items-center gap-3 mt-4" aria-label="Pagination">
+  {% if page>1 %}
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page-1) }}">Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page<pages %}
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('inventory.index', q=q, sort=sort, direction=direction, page=page+1) }}">Next</a>
+  {% endif %}
+</nav>
 {% endblock %}
-

@@ -1,5 +1,21 @@
 {% extends "base.html" %}
-{% block content %}<h1>Record has changed</h1><p role="alert">Another change was saved while this form was open. No {{ action }} was performed.</p>
-{% if submitted %}<h2>Your submitted values</h2><dl><dt>Tag</dt><dd>{{ submitted.tag }}</dd><dt>Name</dt><dd>{{ submitted.name }}</dd><dt>Location</dt><dd>{{ submitted.location }}</dd><dt>Status</dt><dd>{{ submitted.status }}</dd></dl>{% endif %}
-<a href="{{ url_for('inventory.edit' if action == 'edit' else 'inventory.delete', item_id=item_id) }}">Review the current record</a> · <a href="/">Return to list</a>{% endblock %}
-
+{% block title %}Record has changed{% endblock %}
+{% block content %}
+<section class="surface">
+  <h1>Record has changed</h1>
+  <p class="alert alert-warning" role="alert">Another change was saved while this form was open. No {{ action }} was performed.</p>
+  {% if submitted %}
+    <h2 class="h5 mb-3">Your submitted values</h2>
+    <dl class="row">
+      {% for field in ('tag', 'name', 'location', 'status') %}
+        <dt class="col-sm-3">{{ field|capitalize }}</dt>
+        <dd class="col-sm-9">{{ submitted[field] }}</dd>
+      {% endfor %}
+    </dl>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{{ url_for('inventory.edit' if action == 'edit' else 'inventory.delete', item_id=item_id) }}">Review the current record</a>
+    <a class="btn btn-outline-secondary" href="/">Return to list</a>
+  </div>
+</section>
+{% endblock %}
