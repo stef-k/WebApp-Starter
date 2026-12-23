@@ -1,36 +1,50 @@
 # Generated reference: core defaults + application defaults.
-# Copy changed values to settings.toml; omitted settings inherit defaults.
-# app.id identifies the app; do not override it in local settings.
-# Set server.host only if you intend to expose the server on the network.
-# Optional services default to disabled. Enable explicitly when needed.
-# Authentication modes: password or accounts; HTTPS is needed for wire protection.
+# This is not active configuration. Copy changed values to settings.toml.
+# Omitted settings inherit defaults; active settings are never rewritten.
+# Delete only this reference to regenerate it. Never delete active settings.
 
 [app]
+# Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
 id = "webapp-starter"
+# Application display name. Non-empty string; administrators may override it.
 name = "Web App Starter"
 
 [app.settings]
+# Text shown on the dynamic About page; string, editable without recompiling.
 about_text = "This page comes from an application-owned Flask route and Jinja template."
 
 [server]
+# Listening hostname/IP without whitespace. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.
 host = "127.0.0.1"
+# HTTP listening port, integer 1–65535. Choose an unused port.
 port = 5003
+# Number of Waitress worker threads, integer 1–64.
 threads = 4
+# true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.
 open_browser = false
 
 [features]
+# true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.
 database = false
+# true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.
 authentication = false
 
 [authentication]
+# "password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.
 mode = "password"
+# true requires login on all pages/assets except login; false allows anonymous access to otherwise open views. Route-specific role checks still apply.
 require_login = true
+# Signed-in session lifetime, integer 1–1440 minutes. Named-account sessions also expire on server restart and account changes.
 session_minutes = 30
+# true sends session cookies only over HTTPS (use with a trusted HTTPS reverse proxy); false permits HTTP. HTTP does not protect credentials or cookies in transit.
 secure_cookie = false
 
 [database]
+# Local business database filename ending .sqlite or .db; 1–81 stem characters (letters/digits/underscore/dot/hyphen, starting alphanumeric). Choose before first initialization; do not rename a live database.
 filename = "app.sqlite"
 
 [paths]
+# Relative directory within app/ containing publicly served assets. Must not overlap templates or private data; cannot be an absolute path or escape app/.
 static = "static"
+# Relative directory within app/ containing application templates. Must not overlap static assets or private data; cannot escape app/.
 templates = "templates"

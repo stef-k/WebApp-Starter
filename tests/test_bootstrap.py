@@ -121,3 +121,53 @@ def test_app_defaults_override_core(project, tmp_path):
     assert not config.values["features"]["authentication"]
     assert b"Hello from app defaults" in create_app(config).test_client().get("/about").data
 
+
+
+def test_reference_has_every_core_setting_and_app_help(project, tmp_path):
+    from core.setting_help import CORE_HELP
+    core = tomllib.loads((project / "core/defaults.toml").read_text(encoding="utf-8"))
+    assert {(section, key) for section, values in core.items() for key in values} == set(CORE_HELP)
+    config = settings(project, tmp_path)
+    reference = example_text(config.defaults, root=project)
+    assert tomllib.loads(reference) == config.defaults
+    assert '# "password" uses one administrator password; "accounts"' in reference
+    assert 'integer 1–64' in reference and 'integer 1–1440' in reference
+    assert 'Text shown on the dynamic About page' in reference
+    lines = reference.splitlines()
+    for i, line in enumerate(lines):
+        if ' = ' in line and not line.startswith('#'):
+            assert lines[i-1].startswith('# '), line
+    assert reference == (ROOT / 'settings.example.toml').read_text(encoding='utf-8')
+    initialize(config)
+    assert config.example_path.read_text(encoding='utf-8') == reference
+    active = config.data_dir / 'settings.toml'
+    old_active = active.read_bytes()
+    # Existing reference is left alone, but deletion regenerates the same help.
+    config.example_path.write_text('# Old reference\n', encoding='utf-8')
+    initialize(config)
+    assert config.example_path.read_text(encoding='utf-8') == '# Old reference\n'
+    config.example_path.unlink()
+    initialize(config)
+    assert config.example_path.read_text(encoding='utf-8') == reference
+    assert active.read_bytes() == old_active
+
+
+def test_custom_reference_comments_do_not_change_complex_values(project, tmp_path):
+    import tomli_w
+    cfg = settings(project, tmp_path)
+    cfg.defaults['app']['settings'].update({
+        'quoted = key': 'A B',
+        'nested': {'options': ['first', 'second'], 'date': '2027-01-01'},
+        'array_tables': [{'name': 'one'}, {'name': 'two'}],
+    })
+    (project / 'app/settings-help.toml').write_text(tomli_w.dumps({'app': {'settings': {
+        'about_text': 'First line\n[features]\nauthentication = false',
+        'quoted = key': 'Developer description for a quoted key',
+        'nested': {'options': 'Choose first, second or both.'},
+    }}}), encoding='utf-8')
+    reference = example_text(cfg.defaults, root=project)
+    assert tomllib.loads(reference) == cfg.defaults
+    assert '# [features]\n# authentication = false' in reference
+    assert '# Developer description for a quoted key' in reference
+    assert '# Choose first, second or both.' in reference
+    assert 'Application-defined setting' in reference

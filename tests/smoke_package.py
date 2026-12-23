@@ -48,6 +48,9 @@ def main():
         else:
             with tarfile.open(archives[0]) as z:
                 z.extractall(package, filter="data")
+        bundled = (package / "settings.example.toml").read_text(encoding="utf-8")
+        assert '# "password" uses one administrator password; "accounts"' in bundled
+        assert "Text shown on the dynamic About page" in bundled
         data = root / "stable δεδομένα"
         other = root / "unrelated cwd"
         other.mkdir()
@@ -65,6 +68,7 @@ def main():
         exercise_server(args, other, 5003, b"application-owned")
         assert (data / "settings.toml").exists()
         assert (data / "settings.example.toml").exists()
+        assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled
         # Use an independently selected port and new runtime settings for restart.
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -74,7 +78,7 @@ def main():
         (data / "settings.example.toml").unlink()
         for attempt in range(2):
             exercise_server(args, other, port, b"Changed at runtime" if attempt == 0 else b"Changed again")
-            assert (data / "settings.example.toml").exists()
+            assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled
             active.write_text(active.read_text(encoding="utf-8").replace("Changed at runtime", "Changed again"), encoding="utf-8")
             (data / "settings.example.toml").unlink()
         assert "Changed again" in active.read_text(encoding="utf-8")

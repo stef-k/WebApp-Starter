@@ -1,0 +1,3 @@
+# Optional developer-owned help; descriptions appear as comments in the reference.
+[app.settings]
+about_text = "Text shown on the dynamic About page; string, editable without recompiling."
