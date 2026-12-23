@@ -252,6 +252,7 @@ def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
     actor = store.authenticate("admin", PWD)
     with closing(sqlite3.connect(store.path)) as conn:
         conn.execute("ALTER TABLE accounts DROP COLUMN notes")
+        conn.execute("ALTER TABLE accounts DROP COLUMN scopes")
         conn.execute("PRAGMA user_version=1")
     original = store.path.read_bytes()
     with pytest.raises(ConfigError, match="upgrade"):
@@ -298,3 +299,44 @@ def test_private_notes_and_stale_form(demo):
     assert "2,000" in invalid.text and "submitted" in invalid.text and "αyz" in invalid.text
     assert post(admin, url, **fields, notes="").status_code == 302
     assert store.get_user(actor, user["id"])["notes"] == ""
+
+
+def test_scope_declarations_and_grant_lifecycle(tmp_path):
+    base = make_settings(tmp_path, inventory=True)
+    data = base.data_dir
+    defaults = base.resource_dir / "app/defaults.toml"
+    original = defaults.read_text()
+    declared = original + '\n[app.scopes]\na="First"\nb="Second"\nab="Combined"\n'
+    def read():
+        return load_settings(root=base.resource_dir, data_dir=data)
+
+    for invalid in ('Ab="Title"', 'a=" "', 'a=4'):
+        defaults.write_text(original + '\n[app.scopes]\n' + invalid)
+        with pytest.raises(ConfigError):
+            read()
+    defaults.write_text(declared)
+    settings = read()
+    store = Accounts(settings)
+    store.setup("admin", PWD)
+    admin = store.authenticate("admin", PWD)
+    assert admin["scopes"] == ("a", "ab", "b")
+    for bad in ("ab", ["unknown"], [1], None):
+        with pytest.raises(AccountError):
+            store.create(admin, "user", PWD, "viewer", scopes=bad)
+    store.create(admin, "user", PWD, "viewer", scopes=["b", "a", "a"])
+    user = store.authenticate("user", PWD)
+    assert user["scopes"] == ("a", "b")
+    active = data / "settings.toml"
+    cfg = active.read_text()
+    active.write_text(cfg + '\n[app.scopes]\na="Πρώτο"\n', encoding="utf-8")
+    Accounts(read()).prepare()
+    assert store.session_user(user["id"], user["revision"]) == user
+    defaults.write_text(original)
+    with pytest.raises(ConfigError, match="app.scopes.a"):
+        read()
+    active.write_text(cfg)
+    Accounts(read()).prepare()
+    assert store.session_user(user["id"], user["revision"]) is None
+    defaults.write_text(declared)
+    Accounts(read()).prepare()
+    assert store.authenticate("user", PWD)["scopes"] == ()

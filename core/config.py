@@ -41,7 +41,7 @@ def _validate_shape(schema: dict, config: dict, prefix="") -> None:
         name = f"{prefix}{key}"
         if key not in schema:
             # Application-specific settings are deliberately namespaced.
-            if name == "app.settings" and isinstance(value, dict):
+            if prefix == "app." and key in ("settings", "scopes") and isinstance(value, dict):
                 continue
             raise ConfigError(f"Unknown setting: {name}")
         expected = schema[key]
@@ -58,6 +58,11 @@ def _validate(config: dict) -> None:
         raise ConfigError("app.id must be a stable, filesystem-safe identifier")
     if not app["name"].strip():
         raise ConfigError("app.name cannot be empty")
+    for key, label in app.get("scopes", {}).items():
+        if not re.fullmatch(r"[a-z0-9_-]+", key):
+            raise ConfigError(f"Invalid app.scopes identifier {key!r}. Use lowercase letters, digits, '-' or '_'.")
+        if not isinstance(label, str) or not label.strip():
+            raise ConfigError(f"app.scopes.{key} must have a nonblank text label")
     if not server["host"].strip() or any(c.isspace() for c in server["host"]):
         raise ConfigError("server.host must be a hostname or IP address")
     if not 1 <= server["port"] <= 65535:
@@ -126,6 +131,9 @@ def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> 
         raise ConfigError("app.id is an application default and cannot be changed in settings.toml")
     values = merge(defaults, active_settings)
     _validate_shape(core, values)
+    for key in values["app"].get("scopes", {}):
+        if key not in defaults["app"].get("scopes", {}):
+            raise ConfigError(f"Unknown app.scopes.{key}. Remove this label override from settings.toml.")
     _validate(values)
     app_dir = (root / "app").resolve()
     static_dir = _resource_path(app_dir, values["paths"]["static"], "paths.static")
