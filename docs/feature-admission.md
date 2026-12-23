@@ -37,6 +37,20 @@ requirements. For accepted work, state the boundaries, observable outcomes,
 important failures and verification in the issue. For rejection, give the
 existing alternative and the reason for closing.
 
+## Keep the developer API small
+
+Start with a concrete application use case and reuse existing interfaces.
+Add a Python helper, route decorator, Jinja helper or configuration accessor
+only where it removes repeated work. Follow existing names and error handling.
+Share one implementation of each rule across consumers. For example, a route
+decorator and a template can use the same permission check while the server
+enforces access independently of what the template displays.
+
+For each exposed interface, specify inputs, observable results, failure
+behavior and compatibility in the issue. Include a usage example and a way
+to verify the behavior in an application. A deployment recipe may need no
+new API at all.
+
 ## Review the set together
 
 Before scheduling implementation, check the combined effect on first run,

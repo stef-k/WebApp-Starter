@@ -4,18 +4,23 @@ Reviewed [30abe91](https://github.com/stef-k/WebApp-Starter/tree/30abe912e783f32
 
 ## Combined cost and order
 
-Of fifteen proposals, four justify runtime work. Five can be delivered through examples or deployment guides. Three need more evidence and three are closed as not planned.
+Of sixteen proposals, five justify runtime work. Five can be delivered through examples or deployment guides. Three need more evidence and three are closed as not planned.
 
-1. **P1 accounts.** Start with #8 to establish the minimal account upgrade. Follow with #7 for generic access scopes. Keep business policy in apps. Verify existing stores, backups and unchanged login behavior together.
-2. **P1 deployment.** Independently document #20 startup, #18 recovery and #21 HTTPS before recommending authenticated office deployment. Share one host setup across the recipes.
-3. **P2.** Reuse the account upgrade for #9. Keep #13 independent of accounts and reuse the inventory export policy. Build #15 on the host setup in #20.
-4. **P3.** Demonstrate #17 in documentation after the core decisions settle. Keep business history out of the default schema.
+1. **P1 presentation.** Start with #22 so subsequent views inherit a shared layout.
+2. **P1 accounts.** Establish the minimal account upgrade in #8, then add generic access scopes in #7. Verify existing stores, backups and unchanged login behavior together.
+3. **P2 application features.** Reuse the account upgrade for #9. Keep #13 independent of accounts and reuse the inventory export policy.
+4. **Deployment guides.** Share one host setup across P1 startup (#20), backups (#18) and HTTPS (#21), then document P2 diagnostics (#15).
+5. **P3 example.** Demonstrate #17 in documentation. Keep business history out of the default schema.
 
-The combined plan adds no compulsory services, public routes, background processes or release platforms. Named-account upgrades remain the largest compatibility cost. Reassess that cost before adding more fields. Preserve standalone operation and keep personal installations independent of office setup.
+The plan adds no compulsory services, background processes or release platforms. Under required login, only the exact bundled UI assets needed by anonymous pages become public. Keep app files protected. Budget for Bootstrap updates and account upgrades while keeping personal installations independent of office setup.
 
 ## Individual decisions
 
-All fifteen needs recur across domains and can avoid new mandatory dependencies. The optionality exceptions are recorded below. A pass on all three questions still requires a worthwhile reduction in recurring work.
+These needs recur across domains and can avoid new installation requirements. A pass on all three questions still requires a worthwhile reduction in recurring work.
+
+### [#22 Adopt locally bundled Bootstrap 5 across every shipped view and example](https://github.com/stef-k/WebApp-Starter/issues/22)
+
+**Replaceable default · P1.** Inventories, directories and booking apps share navigation, feedback and forms. Migrate the static home, core pages and inventory example together. Inherited layouts change visually. Preserve app overrides and existing template blocks. Pin compiled assets locally, document updates and verify offline rendering in both packages.
 
 ### [#7 Assign application-defined access scopes to named accounts](https://github.com/stef-k/WebApp-Starter/issues/7)
 
