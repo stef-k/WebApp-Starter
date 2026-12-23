@@ -18,6 +18,7 @@ mode = "password"
 require_login = true
 session_minutes = 30
 secure_cookie = false
+track_last_login = false
 
 [database]
 filename = "app.sqlite"

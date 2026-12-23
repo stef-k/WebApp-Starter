@@ -257,6 +257,7 @@ def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
         conn.execute("ALTER TABLE accounts DROP COLUMN notes")
         conn.execute("ALTER TABLE accounts DROP COLUMN scopes")
         conn.execute("ALTER TABLE accounts DROP COLUMN display_name")
+        conn.execute("ALTER TABLE accounts DROP COLUMN last_login")
         conn.execute("PRAGMA user_version=1")
     original = store.path.read_bytes()
     with pytest.raises(ConfigError, match="upgrade"):
@@ -422,3 +423,50 @@ def test_scope_form_checks_and_session_revocation(tmp_path):
     assert edit("admin", scopes=["a"]) == ("a", "b")
     assert "checked" not in admin.get(url).text
     assert edit("viewer") == ()
+
+
+def test_last_login_is_optional_and_survives_restart(tmp_path):
+    settings = make_settings(tmp_path, extra="track_last_login=true")
+    store = Accounts(settings)
+    store.setup("admin", PWD)
+    app = create_app(settings)
+    first = app.test_client()
+    assert login(first).status_code == 302
+    assert login(app.test_client()).status_code == 302
+    assert "last_login" not in store.authenticate("admin", PWD)
+    paths = ("/admin/users", "/admin/users/1/edit")
+    for path in paths:
+        page = first.get(path).text
+        assert "Last successful sign-in" in page
+        assert re.search(r"\d\d/\d\d/\d{4} \d\d:\d\d UTC", page)
+
+    # A distinct old timestamp makes unintended writes detectable even in the same second.
+    with closing(sqlite3.connect(store.path, isolation_level=None)) as conn:
+        conn.execute("UPDATE accounts SET last_login='2025-03-19 08:42:00'")
+    assert login(app.test_client(), password=NEW).status_code == 401
+    assert "19/03/2025 08:42 UTC" in first.get(paths[0]).text
+    config = settings.data_dir / "settings.toml"
+    original = config.read_text(encoding="utf-8")
+    config.write_text(original.replace("track_last_login=true", ""), encoding="utf-8")
+    disabled = create_app(load_settings(root=ROOT, data_dir=settings.data_dir)).test_client()
+    assert login(disabled).status_code == 302
+    for path in paths:
+        assert "Last successful sign-in" not in disabled.get(path).text
+    config.write_text(original, encoding="utf-8")
+    resumed = Accounts(load_settings(root=ROOT, data_dir=settings.data_dir))
+    actor = resumed.authenticate("admin", PWD)
+    assert resumed.get_user(actor, actor["id"])["last_login"] == "19/03/2025 08:42 UTC"
+
+
+def test_last_login_storage_failure_does_not_prevent_login(tmp_path, caplog):
+    settings = make_settings(tmp_path, extra="track_last_login=true")
+    store = Accounts(settings)
+    store.setup("privateuser", PWD)
+    with closing(sqlite3.connect(store.path)) as conn:
+        conn.execute("""CREATE TRIGGER refuse BEFORE UPDATE OF last_login ON accounts
+                        BEGIN SELECT RAISE(ABORT, 'privateuser'); END""")
+    client = create_app(settings).test_client()
+    assert login(client, "privateuser").status_code == 302
+    assert "No recorded login" in client.get("/admin/users").text
+    assert "Could not record last sign-in" in caplog.text
+    assert "privateuser" not in caplog.text

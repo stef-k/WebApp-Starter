@@ -133,7 +133,12 @@ mode = "accounts"
 require_login = true
 session_minutes = 30
 secure_cookie = false
+track_last_login = false
 ```
+
+Set `track_last_login = true` in the existing `[authentication]` section of `settings.toml` and restart to show **Last successful sign-in** in the administrator account list and editor. Each successful named web login replaces one UTC timestamp (for example, `19/03/2025 08:42 UTC`). “No recorded login” means no timestamp has been saved. Existing accounts start with that value after the automatic startup upgrade.
+
+Set it back to `false` and restart to hide the field and stop collection. Saved values remain in the account database and its backups. Ordinary page visits leave the timestamp unchanged. Tracking stores no history or IP addresses. A failed timestamp write logs a warning and allows sign-in, so the value can be stale.
 
 This works even if the application has no business database. The core owns `.starter-accounts.sqlite` in the protected data directory. It is not part of the app schema, static assets or program package. On first interactive startup the administrator chooses the password for the initial `admin` username. To choose another initial username, use the local command `webapp --set-password --username myadmin` before starting the server. No default password, public signup or external identity service. Scheduled startup refuses to initialize credentials without an interactive console.
 

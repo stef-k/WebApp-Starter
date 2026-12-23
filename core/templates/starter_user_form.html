@@ -39,6 +39,9 @@
   {% if new %}
     {% include 'starter_password_fields.html' %}
   {% else %}
+    {% if item.last_login is defined %}
+      <p class="mb-0">Last successful sign-in <strong>{{ item.last_login or 'No recorded login' }}</strong></p>
+    {% endif %}
     <input type="hidden" name="revision" value="{{ item.revision }}">
     <label>Status
       <select class="form-select" name="enabled">

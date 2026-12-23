@@ -13,7 +13,9 @@
       <tr>
         <th>Username</th><th>Role</th>
         {% if labels %}<th>Access scopes</th>{% endif %}
-        <th>Status</th><th>Actions</th>
+        <th>Status</th>
+        {% if config.STARTER_SETTINGS.authentication.track_last_login %}<th>Last successful sign-in</th>{% endif %}
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -36,6 +38,7 @@
           </td>
         {% endif %}
         <td><span class="badge text-bg-{{ 'success' if user.enabled else 'secondary' }}">{{ 'Enabled' if user.enabled else 'Disabled' }}</span></td>
+        {% if user.last_login is defined %}<td>{{ user.last_login or 'No recorded login' }}</td>{% endif %}
         <td>
           <div class="d-flex flex-wrap gap-3">
             <a href="{{ url_for('starter_auth.edit_user', user_id=user.id) }}">Edit</a>

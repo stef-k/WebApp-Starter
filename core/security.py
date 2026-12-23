@@ -308,6 +308,7 @@ def init_auth(app, settings: Settings) -> None:
                 session.clear()
                 if named:
                     session.update(user_id=user["id"], revision=user["revision"])
+                    store.record_login(user)
                 else:
                     session["admin"] = True
                 session.permanent = True
