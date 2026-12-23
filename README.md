@@ -426,6 +426,8 @@ open_browser = false
 
 Bind only on an intended interface and restrict the host firewall to intended LAN clients. Visitors open `http://<server-name-or-LAN-IP>:5003/` in their browser. The stock server listens on loopback by default. For sensitive authenticated access, use a trusted HTTPS reverse proxy and set `authentication.secure_cookie = true`; do not expose unencrypted credentials/session cookies across an untrusted network. If using a proxy on the same host, prefer keeping the origin listener on loopback. Keep the data and service private.
 
+For a service or scheduled task, follow the [unattended startup guide](docs/deployment.md) in the source tree. It includes a systemd unit, Windows Task Scheduler settings and verification steps.
+
 For unattended start, use the same local account and absolute `--data-dir` every time. Initialize authentication in an interactive terminal first. The --non-interactive flag ensures a scheduled process never waits for a password prompt. Disable server.open_browser for service operation.
 
 Example administrative commands (change paths to your own installation):

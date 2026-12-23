@@ -1,0 +1,18 @@
+[Unit]
+Description=WebApp office server
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=webapp
+Group=webapp
+WorkingDirectory=/opt/webapp
+ExecStart=/opt/webapp/webapp --data-dir /var/lib/webapp --non-interactive
+UMask=0077
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
