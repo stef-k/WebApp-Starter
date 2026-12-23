@@ -202,6 +202,8 @@ def example_text(defaults: dict, *, root: Path | None = None) -> str:
                 path = (*table, key)
         if path is not None:
             description = help_text.get(path)
+            if path[:2] == ("app", "scopes"):
+                description = "Application-defined scope. You may override its nonblank label, keeping the same key."
             if description is None and path[:2] == ("app", "settings"):
                 description = "Application-defined setting; see the application's documentation for accepted values."
             if description:

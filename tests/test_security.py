@@ -135,3 +135,20 @@ def test_redirected_stderr_not_interactive_even_if_stdin_is_character_device():
     with patch("core.security.sys.stdin.isatty", return_value=True), patch("core.security.sys.stderr.isatty", return_value=False):
         assert not interactive_console()
 
+
+
+def test_shared_admin_scopes_and_disabled_auth(tmp_path):
+    from core.security import scopes_required
+
+    def register(app):
+        app.add_url_rule("/scoped", "scoped", scopes_required("one")(lambda: "ok"))
+        app.add_url_rule("/unknown", "unknown", scopes_required("other")(lambda: "no"))
+
+    settings = configured(tmp_path)
+    settings.values["app"]["scopes"] = {"one": "One"}
+    client = create_app(settings, register=register).test_client()
+    login(client)
+    assert client.get("/scoped").status_code == 200
+    assert client.get("/unknown").status_code == 403
+    settings.values["features"]["authentication"] = False
+    assert create_app(settings, register=register).test_client().get("/scoped").status_code == 503

@@ -1,7 +1,6 @@
 """Comments for the generated settings reference, never runtime values."""
 
 CORE_HELP = {
-    ("app", "scopes"): "Optional access scopes. Override existing labels only. Keys are declared by the application.",
     ("app", "id"): "Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.",
     ("app", "name"): "Application display name. Non-empty string; administrators may override it.",
     ("server", "host"): "Listening hostname/IP without whitespace. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.",
