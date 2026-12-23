@@ -290,6 +290,8 @@ Run the binary or launcher with --backup to make a uniquely named, integrity-che
 
 The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
 
+For optional change history, follow the [transactional audit example](docs/audit-history.md) in a copy of the inventory source.
+
 Build the example without changing the base app:
 
 ```sh
