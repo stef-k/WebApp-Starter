@@ -1,6 +1,7 @@
 """Core-owned named accounts, separate from optional business SQLite storage."""
 from __future__ import annotations
 
+import logging
 import os
 import re
 import secrets
@@ -80,13 +81,13 @@ class Accounts:
 
     def _validate(self, conn, allow_previous):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (1, 2, 3, 4):
+        if version not in (1, 2, 3, 4, 5):
             raise ConfigError("Unsupported account database schema")
         row = conn.execute("SELECT value FROM metadata WHERE name='app_id'").fetchone()
         if row is None or row[0] != self.app_id:
             raise ConfigError("Account database belongs to another application")
 
-        if version < 4 and not allow_previous:
+        if version < 5 and not allow_previous:
             raise ConfigError("Account database upgrade pending. Back up the data and start the server normally.")
 
     @contextmanager
@@ -129,7 +130,9 @@ class Accounts:
                 conn.execute("ALTER TABLE accounts ADD COLUMN scopes TEXT NOT NULL DEFAULT ''")
             if version < 4:
                 conn.execute("ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
-                conn.execute("PRAGMA user_version=4")
+            if version < 5:
+                conn.execute("ALTER TABLE accounts ADD COLUMN last_login TEXT")
+                conn.execute("PRAGMA user_version=5")
             self._require_admin(conn)
             # Retire removed grants on startup so reusing a key cannot restore access.
             rows = conn.execute("SELECT id, scopes FROM accounts WHERE scopes != ''").fetchall()
@@ -157,8 +160,8 @@ class Accounts:
                     password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')),
                     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision TEXT NOT NULL,
                     notes TEXT NOT NULL DEFAULT '', scopes TEXT NOT NULL DEFAULT '',
-                    display_name TEXT NOT NULL DEFAULT '');
-                    PRAGMA user_version=4;""")
+                    display_name TEXT NOT NULL DEFAULT '', last_login TEXT);
+                    PRAGMA user_version=5;""")
                 conn.execute("INSERT INTO metadata VALUES ('app_id', ?)", (self.app_id,))
                 conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,'admin',1,?)", (username,key,hashed,_revision()))
                 conn.commit()
@@ -206,6 +209,18 @@ class Accounts:
         valid = check_password_hash(hashed, password)
         return self._public(row) if valid and row and row["enabled"] else None
 
+    def record_login(self, user):
+        """Best-effort UTC timestamp for an authenticated named web session."""
+        if not self.settings.values["authentication"]["track_last_login"]:
+            return
+        try:
+            with self._connection(write=True) as conn:
+                # A concurrent admin edit invalidates this login. Never rotate the revision here.
+                conn.execute("UPDATE accounts SET last_login=CURRENT_TIMESTAMP "
+                             "WHERE id=? AND enabled=1 AND revision=?", (user["id"], user["revision"]))
+        except (sqlite3.Error, OSError, ConfigError, UnicodeError):
+            logging.getLogger(__name__).warning("Could not record last sign-in in account storage.")
+
     def session_user(self, user_id, revision):
         if type(user_id) is not int or not isinstance(revision, str):
             return None
@@ -217,17 +232,24 @@ class Accounts:
         if actor is None or not conn.execute("SELECT 1 FROM accounts WHERE id=? AND revision=? AND enabled=1 AND role='admin'", (actor["id"],actor["revision"])).fetchone():
             raise AccountError("Administrator access changed; log in again.")
 
+    def _admin_record(self, row):
+        account = self._public(row)
+        if self.settings.values["authentication"]["track_last_login"]:
+            stamp = row["last_login"]
+            account["last_login"] = datetime.fromisoformat(stamp).strftime("%d/%m/%Y %H:%M UTC") if stamp else None
+        return account
+
     def list_users(self, actor):
         with self._connection() as conn:
             self._admin(conn, actor)
-            return [self._public(row) for row in conn.execute("SELECT * FROM accounts ORDER BY username_key")]
+            return [self._admin_record(row) for row in conn.execute("SELECT * FROM accounts ORDER BY username_key")]
 
     def get_user(self, actor, user_id):
         """Return editable values, including the stored name before username fallback."""
         with self._connection() as conn:
             self._admin(conn, actor)
             row = conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone()
-            return dict(self._public(row), notes=row["notes"], display_name=row["display_name"]) if row else None
+            return dict(self._admin_record(row), notes=row["notes"], display_name=row["display_name"]) if row else None
 
     def _role(self, role):
         if role not in ROLES:
