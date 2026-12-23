@@ -1,3 +1,4 @@
+import csv
 import io
 import re
 import shutil
@@ -73,6 +74,9 @@ def test_search_pagination_and_export_all_matching(inventory):
     assert b"3 records" in response.data
     assert b"Page 1 of 2" in response.data
     assert b"Page 2 of 2" in c.get("/?q=γραφειο&page=2").data
+    rejected = c.get("/export.csv?q=γραφειο")
+    assert rejected.status_code == 400 and "XLSX" in rejected.text
+    assert "Content-Disposition" not in rejected.headers
     export = c.get("/export?q=γραφειο")
     wb = load_workbook(io.BytesIO(export.data))
     try:
@@ -82,6 +86,21 @@ def test_search_pagination_and_export_all_matching(inventory):
         assert all(cell.data_type == "s" for cell in wb.active["A"])
     finally:
         wb.close()
+
+def test_csv_download_includes_all_matching_pages(inventory):
+    c = inventory[0].test_client()
+    csrf = sign_in(c)
+    for tag in ("001", "003", "002"):
+        assert add(c, csrf, tag=tag, name="Έπιπλο").status_code == 302
+    assert add(c, csrf, tag="004", name="Other").status_code == 302
+    listing = c.get("/?q=Έπιπλο&sort=tag&direction=desc&page=2")
+    link = re.search(r'href="(/export.csv[^"]*)"', listing.text)
+    assert link and 'href="/export?' in listing.text
+    download = c.get(link[1].replace("&amp;", "&"))
+    assert download.mimetype == "text/csv" and "inventory.csv" in download.headers["Content-Disposition"]
+    rows = list(csv.reader(io.StringIO(download.text)))
+    assert rows[0] == ["Inventory tag", "Name", "Location", "Status"]
+    assert [row[0] for row in rows[1:]] == ["003", "002", "001"]
 
 def test_stale_edit_delete_and_missing(inventory):
     app, settings = inventory
@@ -109,7 +128,9 @@ def test_public_read_only_never_exports_or_changes(inventory):
     cfg.write_text(cfg.read_text(encoding="utf-8")+"\n[authentication]\nrequire_login=false\n", encoding="utf-8")
     app = create_app(load_settings(root=settings.resource_dir, data_dir=settings.data_dir), register=register)
     c = app.test_client()
-    assert c.get("/").status_code == 200
+    home = c.get("/")
+    assert home.status_code == 200 and b'href="/export' not in home.data
+    assert c.get("/export.csv").status_code == 302
     assert c.get("/items/new").status_code == 302
     assert c.get("/export").status_code == 302
     assert c.post("/items/new", data={"tag":"x","name":"x"}).status_code == 400

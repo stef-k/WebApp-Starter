@@ -6,7 +6,8 @@
   {% if can_edit %}
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-primary" href="{{ url_for('inventory.add') }}">Add equipment</a>
-      <a class="btn btn-outline-secondary" href="{{ url_for('inventory.export', q=q, sort=sort, direction=direction) }}">Export matching records</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('inventory.export', q=q, sort=sort, direction=direction) }}">Export XLSX</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('inventory.export_csv', q=q, sort=sort, direction=direction) }}">Export CSV</a>
     </div>
   {% endif %}
 </header>
