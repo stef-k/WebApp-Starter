@@ -224,6 +224,11 @@ journal or a foreground launch with the same arguments should report missing
 local setup. Stop automatic starts before initializing credentials. Never
 delete a live credential file to simulate failure.
 
+## Optional startup diagnostics
+
+Use [bounded startup transcripts](diagnostics.md) to keep the current and
+previous launch output using the same service or task.
+
 ## Scheduled backups
 
 Use the [scheduled backup and restore guide](backups.md) to add a separate
