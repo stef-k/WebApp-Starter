@@ -257,6 +257,7 @@ def init_auth(app, settings: Settings) -> None:
     )
     auth = Blueprint("starter_auth", __name__)
     throttle = LoginThrottle()
+    account_throttle = LoginThrottle() if named else None
 
     @auth.route("/login", methods=["GET", "POST"])
     def login():
@@ -265,10 +266,16 @@ def init_auth(app, settings: Settings) -> None:
             if not throttle.allow(peer):
                 return render_template("starter_login.html", error="Too many attempts. Try again in a minute."), 429
             password = request.form.get("password", "")
+            username = request.form.get("username", "") if named else ""
+            # A known low-privilege password must not reset another account's
+            # failed-login budget. Normalize case exactly as the account store does.
+            account_key = username[:64].lower()
+            if named and not account_throttle.allow(account_key):
+                return render_template("starter_login.html", error="Too many attempts. Try again in a minute."), 429
             user = None
             try:
                 if named:
-                    user = store.authenticate(request.form.get("username", ""), password)
+                    user = store.authenticate(username, password)
                     valid = user is not None
                 else:
                     valid = len(password) <= 1024 and check_password_hash(state["password_hash"], password)
@@ -276,6 +283,8 @@ def init_auth(app, settings: Settings) -> None:
                 valid = False
             if valid:
                 throttle.clear(peer)
+                if named:
+                    account_throttle.clear(account_key)
                 session.clear()
                 if named:
                     session.update(user_id=user["id"], revision=user["revision"])

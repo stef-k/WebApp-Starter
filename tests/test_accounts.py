@@ -232,3 +232,14 @@ def test_validation_and_legacy_password_separate(tmp_path):
     path.write_text(path.read_text().replace('mode="password"','mode="invalid"'),encoding="utf-8")
     with pytest.raises(ConfigError,match="must be password or accounts"):
         load_settings(root=ROOT,data_dir=settings.data_dir)
+
+
+def test_successful_viewer_does_not_reset_admin_failure_budget(demo):
+    app,_,_,_=demo
+    for n in range(5):
+        c=app.test_client()
+        assert login(c,"ADMIN" if n%2 else "admin","wrong").status_code==401
+        # Same peer, different valid account.
+        assert login(app.test_client(),"viewer").status_code==302
+    assert login(app.test_client(),"Admin",PWD).status_code==429
+    assert login(app.test_client(),"viewer").status_code==302
