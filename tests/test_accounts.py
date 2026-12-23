@@ -340,3 +340,55 @@ def test_scope_declarations_and_grant_lifecycle(tmp_path):
     defaults.write_text(declared)
     Accounts(read()).prepare()
     assert store.authenticate("user", PWD)["scopes"] == ()
+
+
+def test_scope_form_checks_and_session_revocation(tmp_path):
+    from flask import render_template_string
+    from core.security import has_scope, scopes_required
+
+    with pytest.raises(ValueError):
+        scopes_required()
+    cfg = make_settings(tmp_path, inventory=True, extra='[app.scopes]\n')
+    with (cfg.resource_dir / 'app/defaults.toml').open('a') as f:
+        f.write('\n[app.scopes]\na="First"\nb="Second"\n')
+    cfg = load_settings(root=cfg.resource_dir, data_dir=cfg.data_dir)
+    store = Accounts(cfg)
+    store.setup("admin", PWD)
+    app = create_app(cfg, register=lambda app: None)
+
+    @app.get("/scoped")
+    @scopes_required("unknown", "a")
+    def scoped():
+        assert has_scope("a") and not has_scope("unknown")
+        return render_template_string("{{ has_scope('a') }} {{ has_scope('unknown') }}")
+
+    admin = app.test_client()
+    editor = app.test_client()
+    assert editor.get("/scoped").status_code == 302
+    login(admin)
+    assert admin.get("/scoped").text == "True False"
+    assert 'value="a"' in admin.get("/admin/users/new").text
+    fields = dict(username="reader", role="editor", password=PWD, confirmation=PWD)
+    assert post(admin, "/admin/users/new", **fields, scopes="bad").status_code == 400
+    assert post(admin, "/admin/users/new", **fields, scopes=["a"]).status_code == 302
+    login(editor, "reader")
+    assert editor.get("/scoped").text == "True False"
+    actor = store.authenticate("admin", PWD)
+    record = store.authenticate("reader", PWD)
+    url = f"/admin/users/{record['id']}/edit"
+
+    def edit(role="editor", **data):
+        revision = store.get_user(actor, record["id"])["revision"]
+        assert post(admin, url, revision=revision, username="reader", role=role,
+                    enabled="true", **data).status_code == 302
+        return store.get_user(actor, record["id"])["scopes"]
+
+    assert edit() == ("a",)
+    login(editor, "reader")
+    assert edit(scopes_present="1") == ()
+    assert editor.get("/scoped").status_code == 302
+    login(editor, "reader")
+    assert editor.get("/scoped").status_code == 403
+    assert edit("admin", scopes=["a"]) == ("a", "b")
+    assert "checked" not in admin.get(url).text
+    assert edit("viewer") == ()

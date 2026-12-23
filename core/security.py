@@ -171,7 +171,10 @@ def current_account():
     if not current_app.config.get("STARTER_AUTH_ENABLED"):
         return None
     if not accounts_mode():
-        return {"username": "admin", "role": "admin"} if session.get("admin") is True else None
+        if session.get("admin") is not True:
+            return None
+        scopes = current_app.config["STARTER_SETTINGS"]["app"].get("scopes", {})
+        return {"username": "admin", "role": "admin", "scopes": tuple(sorted(scopes))}
     if "starter_account" not in g:
         g.starter_account = current_app.extensions["starter_accounts"].session_user(
             session.get("user_id"), session.get("revision"))
@@ -185,6 +188,12 @@ def is_authenticated() -> bool:
 def has_role(*roles):
     user = current_account()
     return user is not None and user["role"] in roles
+
+
+def has_scope(key: str) -> bool:
+    """Check exact membership in the signed-in user's effective application scopes."""
+    user = current_account()
+    return user is not None and key in user["scopes"]
 
 
 def login_required(view):
@@ -201,11 +210,22 @@ def login_required(view):
 def roles_required(*roles):
     if not roles or any(role not in ROLES for role in roles):
         raise ValueError("roles_required expects one or more known roles")
+    return _require(lambda: has_role(*roles))
+
+
+def scopes_required(*keys: str):
+    """Require a signed-in user with at least one of the specified scope keys."""
+    if not keys or any(not isinstance(key, str) or not key for key in keys):
+        raise ValueError("scopes_required expects one or more scope identifiers")
+    return _require(lambda: any(has_scope(key) for key in keys))
+
+
+def _require(allowed):
     def decorate(view):
         @login_required
         @functools.wraps(view)
         def protected(*args, **kwargs):
-            if not has_role(*roles):
+            if not allowed():
                 abort(403)
             return view(*args, **kwargs)
         return protected
