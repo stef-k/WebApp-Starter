@@ -19,7 +19,12 @@
     <tbody>
     {% for user in users %}
       <tr>
-        <th scope="row">{{ user.username }}</th>
+        <th scope="row">
+          {{ user.username }}
+          {% if user.display_name != user.username %}
+            <span class="d-block fw-normal">{{ user.display_name }}</span>
+          {% endif %}
+        </th>
         <td>{{ user.role }}</td>
         {% if labels %}
           <td>

@@ -253,6 +253,7 @@ def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
     with closing(sqlite3.connect(store.path)) as conn:
         conn.execute("ALTER TABLE accounts DROP COLUMN notes")
         conn.execute("ALTER TABLE accounts DROP COLUMN scopes")
+        conn.execute("ALTER TABLE accounts DROP COLUMN display_name")
         conn.execute("PRAGMA user_version=1")
     original = store.path.read_bytes()
     with pytest.raises(ConfigError, match="upgrade"):
@@ -270,7 +271,33 @@ def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
     shutil.copyfile(snapshot, store.path)
     first_run_auth(settings, allow_prompt=False)
     assert store.authenticate("admin", PWD) == actor
-    assert store.get_user(actor, actor["id"])["notes"] == ""
+    assert actor["display_name"] == "admin"
+    target = store.get_user(actor, actor["id"])
+    assert target["notes"] == target["display_name"] == ""
+
+
+def test_display_name_is_optional_and_independent_of_login(demo):
+    app, _, store, admin = demo
+    name = "<Άννα>"
+    for username in ("first", "second"):
+        assert post(admin, "/admin/users/new", username=username, role="viewer",
+                    display_name=f"  {name}  ", password=PWD, confirmation=PWD).status_code == 302
+    listing = admin.get("/admin/users").text
+    assert listing.count("&lt;Άννα&gt;") == 2 and "first" in listing and "second" in listing
+    viewer = app.test_client()
+    assert login(viewer, "first").status_code == 302
+    assert "&lt;Άννα&gt;" in viewer.get("/").text
+    user = store.authenticate("first", PWD)
+    url = f"/admin/users/{user['id']}/edit"
+    fields = dict(username="renamed", role="viewer", enabled="true", revision=user["revision"])
+    assert "at most 100 characters" in post(admin, url, display_name="Χ"*101, **fields).text
+    assert post(admin, url, **fields).status_code == 302
+    updated = store.authenticate("renamed", PWD)
+    assert updated["display_name"] == name and updated["id"] == user["id"]
+    fields.update(username="final", revision=updated["revision"])
+    assert post(admin, url, display_name="  ", **fields).status_code == 302
+    assert store.authenticate("final", PWD)["display_name"] == "final"
+    assert 'name="display_name" value=""' in admin.get(url).text
 
 
 def test_private_notes_and_stale_form(demo):
