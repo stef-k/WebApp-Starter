@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule daily WebApp backups
+
+[Timer]
+# Run the matching webapp-backup.service at 02:15 host local time.
+OnCalendar=*-*-* 02:15:00
+# Catch up once when activated after a missed run.
+Persistent=true
+
+[Install]
+# Enable this timer, leaving the server's boot trigger independent.
+WantedBy=timers.target

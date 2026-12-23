@@ -1,0 +1,13 @@
+[Unit]
+Description=Take verified WebApp SQLite snapshots
+
+[Service]
+# Exit after one run. The same unit cannot start again while still running.
+Type=oneshot
+# Use the server identity and keep new files private.
+User=webapp
+Group=webapp
+UMask=0077
+# Adapt both absolute paths to the same installation as webapp.service.
+WorkingDirectory=/opt/webapp
+ExecStart=/opt/webapp/webapp --backup --data-dir /var/lib/webapp --non-interactive
