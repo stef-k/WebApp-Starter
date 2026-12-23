@@ -11,6 +11,7 @@
 body { overflow-wrap: anywhere; }
 h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .navbar-brand { white-space: normal; max-width: calc(100% - 5rem); }
+.navbar-text { max-width: 20rem; }
 .brand-mark {
     width: 1.65rem; height: 1.65rem; flex: none;
     border-radius: .45rem;

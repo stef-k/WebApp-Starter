@@ -14,21 +14,21 @@
 <a href="#main" class="visually-hidden-focusable">Skip to content</a>
 <nav class="navbar navbar-expand-lg bg-body border-bottom py-3" aria-label="Main">
   <div class="container">
-    <a class="navbar-brand d-flex align-items-center gap-2 me-3" href="/">
+    <a class="navbar-brand flex-shrink-0 d-flex align-items-center gap-2 me-3" href="/">
       <span class="brand-mark"></span>{{ starter_name }}
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
             aria-controls="menu" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
-    <div class="collapse navbar-collapse" id="menu">
+    <div class="collapse navbar-collapse flex-lg-wrap" id="menu">
       <div class="navbar-nav me-auto">
         {% block navigation %}
           <a class="nav-link{% if request.path == '/' %} active{% endif %}" href="/"
              {% if request.path == '/' %}aria-current="page"{% endif %}>Home</a>
         {% endblock %}
       </div>
-      <div class="navbar-nav gap-2 align-items-lg-center">
+      <div class="navbar-nav flex-lg-wrap gap-2 align-items-lg-center">
         <label class="d-flex align-items-center gap-2 small">Theme
           <select class="form-select form-select-sm w-auto" id="theme">
             <option value="auto">Auto</option>
