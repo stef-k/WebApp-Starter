@@ -8,12 +8,28 @@
 <p class="text-body-secondary">The current app decides which roles may use each business feature.</p>
 <div class="table-responsive" tabindex="0" role="region" aria-label="Accounts">
   <table class="table table-hover align-middle">
-    <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+    {% set labels = config.STARTER_SETTINGS.app.get('scopes', {}) %}
+    <thead>
+      <tr>
+        <th>Username</th><th>Role</th>
+        {% if labels %}<th>Access scopes</th>{% endif %}
+        <th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
     <tbody>
     {% for user in users %}
       <tr>
         <th scope="row">{{ user.username }}</th>
         <td>{{ user.role }}</td>
+        {% if labels %}
+          <td>
+            {% for key in user.scopes %}
+              <span class="d-block">{{ labels[key] }}</span>
+            {% else %}
+              None
+            {% endfor %}
+          </td>
+        {% endif %}
         <td><span class="badge text-bg-{{ 'success' if user.enabled else 'secondary' }}">{{ 'Enabled' if user.enabled else 'Disabled' }}</span></td>
         <td>
           <div class="d-flex flex-wrap gap-3">

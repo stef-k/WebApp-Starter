@@ -16,6 +16,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .config import ConfigError, Settings, _write_once, initialize
 
 ROLES = ("admin", "editor", "viewer")
+_UNSET = object()
 
 
 class AccountError(ValueError):
@@ -55,6 +56,7 @@ class Accounts:
         self.path = settings.data_dir / ".starter-accounts.sqlite"
         self.marker = settings.data_dir / ".accounts-initialized"
         self.app_id = settings.values["app"]["id"]
+        self.scopes = settings.values["app"].get("scopes", {})
 
     def _check_path(self):
         if self.path.is_symlink() or self.marker.is_symlink():
@@ -72,13 +74,13 @@ class Accounts:
 
     def _validate(self, conn, allow_previous):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (1, 2):
+        if version not in (1, 2, 3):
             raise ConfigError("Unsupported account database schema")
         row = conn.execute("SELECT value FROM metadata WHERE name='app_id'").fetchone()
         if row is None or row[0] != self.app_id:
             raise ConfigError("Account database belongs to another application")
 
-        if version == 1 and not allow_previous:
+        if version < 3 and not allow_previous:
             raise ConfigError("Account database upgrade pending. Back up the data and start the server normally.")
 
     @contextmanager
@@ -114,10 +116,20 @@ class Accounts:
     def prepare(self):
         """Upgrade supported account stores atomically during server startup."""
         with self._connection(write=True, allow_previous=True) as conn:
-            if conn.execute("PRAGMA user_version").fetchone()[0] == 1:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if version == 1:
                 conn.execute("ALTER TABLE accounts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
-                conn.execute("PRAGMA user_version=2")
+            if version < 3:
+                conn.execute("ALTER TABLE accounts ADD COLUMN scopes TEXT NOT NULL DEFAULT ''")
+                conn.execute("PRAGMA user_version=3")
             self._require_admin(conn)
+            # Retire removed grants on startup so reusing a key cannot restore access.
+            rows = conn.execute("SELECT id, scopes FROM accounts WHERE scopes != ''").fetchall()
+            for row in rows:
+                retained = ",".join(self._active_keys(row["scopes"]))
+                if retained != row["scopes"]:
+                    conn.execute("UPDATE accounts SET scopes=?, revision=? WHERE id=?",
+                                 (retained, _revision(), row["id"]))
 
     def setup(self, username, password):
         key = username_key(username)
@@ -136,8 +148,8 @@ class Accounts:
                     username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')),
                     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision TEXT NOT NULL,
-                    notes TEXT NOT NULL DEFAULT '');
-                    PRAGMA user_version=2;""")
+                    notes TEXT NOT NULL DEFAULT '', scopes TEXT NOT NULL DEFAULT '');
+                    PRAGMA user_version=3;""")
                 conn.execute("INSERT INTO metadata VALUES ('app_id', ?)", (self.app_id,))
                 conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision) VALUES(?,?,?,'admin',1,?)", (username,key,hashed,_revision()))
                 conn.commit()
@@ -151,8 +163,23 @@ class Accounts:
         finally:
             temp.unlink(missing_ok=True)
 
+    def _active_keys(self, stored):
+        # Scope identifiers cannot contain commas. Store sorted, unique keys.
+        return tuple(key for key in stored.split(",") if key in self.scopes)
+
+    def _assignments(self, role, keys):
+        if not isinstance(keys, (list, tuple, set, frozenset)):
+            raise AccountError("Scopes must be a collection of identifiers.")
+        if any(not isinstance(key, str) or key not in self.scopes for key in keys):
+            raise AccountError("Unknown scope. Refresh the form and select the available options.")
+        return "" if role == "admin" else ",".join(sorted(set(keys)))
+
     def _public(self, row):
-        return {k: row[k] for k in ("id", "username", "role", "enabled", "revision")} if row else None
+        if row is None:
+            return None
+        account = {k: row[k] for k in ("id", "username", "role", "enabled", "revision")}
+        account["scopes"] = tuple(sorted(self.scopes)) if row["role"] == "admin" else self._active_keys(row["scopes"])
+        return account
 
     def authenticate(self, username, password):
         try:
@@ -195,8 +222,9 @@ class Accounts:
         if role not in ROLES:
             raise AccountError("Unknown role.")
 
-    def create(self, actor, username, password, role, *, notes=""):
-        """Create an account with optional administrator-only notes."""
+    def create(self, actor, username, password, role, *, notes="", scopes=()):
+        """Create an account with optional notes and a collection of declared scope keys."""
+        assignments = self._assignments(role, scopes)
         notes = _notes(notes)
         key = username_key(username)
         self._role(role)
@@ -204,8 +232,8 @@ class Accounts:
         with self._connection(write=True) as conn:
             self._admin(conn, actor)
             try:
-                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision,notes) "
-                             "VALUES(?,?,?,?,1,?,?)", (username,key,hashed,role,_revision(),notes))
+                conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision,notes,scopes) "
+                             "VALUES(?,?,?,?,1,?,?,?)", (username,key,hashed,role,_revision(),notes,assignments))
             except sqlite3.IntegrityError as exc:
                 raise AccountError("Username already exists.") from exc
 
@@ -219,8 +247,8 @@ class Accounts:
         if not conn.execute("SELECT 1 FROM accounts WHERE id<>? AND role='admin' AND enabled=1", (user_id,)).fetchone():
             raise AccountError("The last enabled administrator cannot be removed, disabled or demoted.")
 
-    def update(self, actor, user_id, expected, username, role, enabled, *, notes=None):
-        """Preserve notes when omitted. Pass an empty string to clear them."""
+    def update(self, actor, user_id, expected, username, role, enabled, *, notes=None, scopes=_UNSET):
+        """Omitted notes and scopes stay unchanged. Admins never store explicit assignments."""
         key = username_key(username)
         self._role(role)
         if type(enabled) is not bool:
@@ -229,11 +257,15 @@ class Accounts:
             self._admin(conn, actor)
             row = self._target(conn, user_id, expected)
             notes = row["notes"] if notes is None else _notes(notes)
+            if scopes is _UNSET:
+                assignments = "" if "admin" in (role, row["role"]) else row["scopes"]
+            else:
+                assignments = self._assignments(role, scopes)
             if row["role"] == "admin" and row["enabled"] and (role != "admin" or not enabled):
                 self._keep_admin(conn,user_id)
             try:
-                conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=?,notes=? "
-                             "WHERE id=?", (username,key,role,int(enabled),_revision(),notes,user_id))
+                conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=?,notes=?,scopes=? "
+                             "WHERE id=?", (username,key,role,int(enabled),_revision(),notes,assignments,user_id))
             except sqlite3.IntegrityError as exc:
                 raise AccountError("Username already exists.") from exc
 

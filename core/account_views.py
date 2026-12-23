@@ -16,6 +16,19 @@ def _password(form):
     return password
 
 
+def _form_item(item):
+    """Keep submitted values and the original revision on validation failures."""
+    item.update(username=request.form.get("username", ""), role=request.form.get("role", ""),
+                notes=request.form.get("notes", item.get("notes", "")))
+    if "revision" in item:
+        item.update(revision=request.form.get("revision", ""), enabled=request.form.get("enabled") == "true")
+    # A legacy edit form omits both fields. An unchecked group sends only the marker.
+    if "scopes_present" in request.form or "scopes" in request.form:
+        item["scopes"] = request.form.getlist("scopes")
+        return {"scopes": item["scopes"]}
+    return {}
+
+
 def register_account_views(auth):
     @auth.get("/admin/users")
     @roles_required("admin")
@@ -32,10 +45,10 @@ def register_account_views(auth):
         item = {"username":"", "role":"viewer", "enabled":True}
         error = None
         if request.method == "POST":
-            item = {"username": request.form.get("username", ""), "role": request.form.get("role", ""),
-                    "notes": request.form.get("notes", ""), "enabled": True}
+            grants = _form_item(item)
             try:
-                _store().create(current_account(), item["username"], _password(request.form), item["role"], notes=item["notes"])
+                _store().create(current_account(), item["username"], _password(request.form), item["role"],
+                                notes=item["notes"], **grants)
                 flash("Account created.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
@@ -55,18 +68,17 @@ def register_account_views(auth):
     @roles_required("admin")
     def edit_user(user_id):
         item = target(user_id)
+        if item["role"] == "admin":
+            # Effective Admin access is never a default assignment for demotion.
+            item["scopes"] = ()
         error = None
         if request.method == "POST":
-            # Redisplay submitted values with their original revision, even on a conflict.
-            enabled = request.form.get("enabled", "")
-            item.update(username=request.form.get("username", ""), role=request.form.get("role", ""),
-                        revision=request.form.get("revision", ""), enabled=enabled == "true",
-                        notes=request.form.get("notes", item["notes"]))
+            grants = _form_item(item)
             try:
-                if enabled not in ("true", "false"):
+                if request.form.get("enabled") not in ("true", "false"):
                     raise AccountError("Invalid enabled status.")
                 _store().update(current_account(), user_id, item["revision"], item["username"],
-                                item["role"], item["enabled"], notes=request.form.get("notes"))
+                                item["role"], item["enabled"], notes=request.form.get("notes"), **grants)
                 flash("Account updated. Changed account sessions must log in again.")
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:

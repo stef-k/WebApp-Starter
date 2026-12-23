@@ -158,43 +158,90 @@ def create_item():
 
 Templates use `has_role('admin', 'editor')` to show controls, but both GET and POST handlers must independently enforce their own permission. `current_account()` exposes the authenticated username/role (named accounts also expose ID, status and revision; no password hash); `is_authenticated()` is the common login check. Account management routes are always admin-only. If `require_login=false`, unprotected pages may intentionally be public; inventory still gates its writes and export. The inventory example uses admin for account management and record deletion, admin/editor for create, update and export, and all signed-in roles for read/search. Viewers cannot use edit/delete/export even by typing their URLs directly. Business-level row restrictions and any different role policy belong to the app.
 
-### App-specific fine-grained permissions
+### Optional access scopes
 
-Roles are reusable, deliberately broad authorization. The application owns record, department, project and other business scopes. Do not edit the core's account schema to add business-specific fields. In named-account mode, `current_account()["id"]` is the account's numeric identity; use it in app-owned assignment tables. Do not key an assignment by an editable username. A shared-password session has the Admin role but no named account ID.
+Use roles for actions and scopes for the parts of an app where those actions apply.
+The starter ships without scope declarations. To enable them, define stable keys
+and human-readable labels in `app/defaults.toml`. For example, an app storing
+items in two locations could declare
 
-For example, consider an application with a business table `department_editors(account_id, department_id)` and records in `items(id, department_id, name)`. An Admin-only business screen can manage those assignments. Admins may edit all departments; Editors may edit only their assigned ones; Viewers may not edit. The write handler derives the actual department from the target record rather than trusting a department submitted by the browser:
+```toml
+[app.scopes]
+north = "North office"
+south = "South office"
+```
+
+Keys must match `[a-z0-9_-]+`. In `settings.toml`, the same table can override
+existing labels with nonblank text, including translated names. Remove obsolete
+overrides before startup. Changing a label preserves assignments. On normal
+named-account startup, removing a key permanently drops its grants from the
+active store, including when you remove the final key. Adding the key again
+requires a fresh assignment. Review restored backups for historical grants.
+
+Administrators assign scopes by checkbox in account management. Editors and
+Viewers start with none. Named and shared-password Admins automatically have all
+declared scopes. Promotion clears explicit grants. On demotion, select the
+desired grants, leaving all boxes unchecked for no access to scoped routes.
+Unscoped routes retain their existing policy.
+
+Use `has_scope("north")` in Python or Jinja to check exact membership. In Python,
+import it from `core.security`. `@scopes_required("north", "south")` requires
+**any** matching key. Unknown keys never grant access. Anonymous requests and
+disabled authentication follow `roles_required` behavior. Empty decorator
+arguments raise `ValueError`. No permissions are inferred from URLs.
+
+`current_app.config["STARTER_SETTINGS"]["app"].get("scopes", {})` gives the
+effective key-to-label mapping. For signed-in users, `current_account()["scopes"]`
+is a sorted tuple of effective keys. Both `Accounts.create` and `Accounts.update`
+accept `scopes=["north"]` as a keyword. Lists, tuples, sets and frozensets are
+deduplicated. Bare strings, other types and unknown keys raise `AccountError`.
+An empty collection clears grants. Omission preserves grants on an ordinary edit
+and creates no explicit grants for a new account. Assignment changes revoke the
+edited account's sessions.
+
+The application owns the data rules. This example assumes an app table
+`items(id, location, name)` with a location key per record. Apply the same
+filter to exports and read or edit forms. Check the actual stored source and
+the requested destination within the write transaction.
 
 ```python
 from flask import abort, request
 from core.database import get_database
-from core.security import current_account, roles_required
+from core.security import current_account, has_scope, roles_required, scopes_required
 
-@routes.post("/items/<int:item_id>/rename")
+@routes.get("/items")
+@roles_required("admin", "editor", "viewer")
+@scopes_required("north", "south")
+def items():
+    keys = current_account()["scopes"]
+    placeholders = ",".join("?" for _ in keys)
+    with get_database().read() as conn:
+        rows = conn.execute(
+            f"SELECT id, name FROM items WHERE location IN ({placeholders})", keys
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+@routes.post("/items/<int:item_id>/move")
 @roles_required("admin", "editor")
-def rename(item_id):
-    actor = current_account()
-    name = request.form.get("name", "").strip()
-    if not name or len(name) > 200:
-        abort(400)
+@scopes_required("north", "south")
+def move(item_id):
+    destination = request.form.get("location", "")
     with get_database().write() as conn:
-        item = conn.execute(
-            "SELECT department_id FROM items WHERE id = ?", (item_id,)
-        ).fetchone()
+        item = conn.execute("SELECT location FROM items WHERE id = ?", (item_id,)).fetchone()
         if item is None:
             abort(404)
-        if actor["role"] != "admin":
-            allowed = conn.execute(
-                "SELECT 1 FROM department_editors "
-                "WHERE account_id = ? AND department_id = ?",
-                (actor["id"], item["department_id"]),
-            ).fetchone()
-            if allowed is None:
-                abort(403)
-        conn.execute("UPDATE items SET name = ? WHERE id = ?", (name, item_id))
+        if not has_scope(item["location"]) or not has_scope(destination):
+            abort(403)
+        conn.execute("UPDATE items SET location = ? WHERE id = ?", (destination, item_id))
     return "", 204
 ```
 
-This is an illustrative app-owned schema and route, not a built-in department feature. The account ID is the stable key within the account store; remove obsolete assignments when deleting users and coordinate restores of the two databases. Apply the same scope policy to reads, lists, exports, edit forms, creation, updates and deletion as appropriate. For a record moved between departments, check both source and destination. Use the existing CSRF helper on mutating forms. If the app supports record revisions, check those within the same write transaction as the mutation. Do not rely on hidden buttons or client-submitted account IDs to enforce access. Coordinate account and business database restoration when they refer to one another.
+Use the existing CSRF token for POST forms and check record revisions when
+applicable. If the app also declares unrelated scopes, restrict the allowed
+location keys to the app's location set. For more complex policies, such as
+different roles per project, keep app-owned assignment tables keyed by the
+stable named account ID. Clean up deleted account references and coordinate
+restores of both stores. Shared-password sessions have no named account ID.
 
 ### Authentication backups
 
@@ -365,7 +412,7 @@ For a systemd service use that command as ExecStart, run under a dedicated non-r
 4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.
 5. Verify the records and ordinary user workflows. If needed, a deleted settings.example.toml is regenerated from the new defaults on startup; an existing reference stays as-is until deliberately removed. Never delete active settings.toml.
 
-In named-account mode, normal server startup upgrades v1 account stores, including restored snapshots, and gives existing accounts blank notes. Before starting, `--check-config` reports a pending upgrade and `--backup` can still snapshot the old store. Neither command migrates it. The account and business databases have independent transactions.
+In named-account mode, normal server startup upgrades v1 and v2 account stores, including restored snapshots. Existing accounts keep their notes (blank on v1) and start without explicit scope assignments. Before starting, `--check-config` reports a pending upgrade and `--backup` can still snapshot the old store. Neither command migrates it. The account and business databases have independent transactions.
 
 If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
 
@@ -391,7 +438,7 @@ core/
   defaults.toml           Core defaults
   setting_help.py         Core settings descriptions
   server.py               Waitress serving
-  security.py             Authentication, role decorators and CSRF
+  security.py             Authentication, role and scope decorators, CSRF
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups

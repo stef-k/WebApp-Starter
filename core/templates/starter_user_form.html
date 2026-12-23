@@ -12,6 +12,21 @@
       {% endfor %}
     </select>
   </label>
+  {% set labels = config.STARTER_SETTINGS.app.get('scopes', {}) %}
+  {% if labels %}
+    <fieldset>
+      <legend class="fs-6 fw-semibold">Access scopes</legend>
+      <p class="form-text mt-0">Choose scopes for Editors and Viewers. Admins automatically have all scopes.</p>
+      <input type="hidden" name="scopes_present" value="1">
+      {% for key, label in labels.items() %}
+        <label class="d-flex gap-2 fw-normal py-1">
+          <input class="form-check-input flex-shrink-0" type="checkbox" name="scopes" value="{{ key }}"
+                 {% if key in item.scopes|default(()) %}checked{% endif %}>
+          {{ label }}
+        </label>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
   <label>Notes
     <textarea class="form-control" rows="3" name="notes" aria-describedby="notes-help">
 {{ item.notes|default('') }}</textarea>
