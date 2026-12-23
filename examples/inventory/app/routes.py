@@ -1,7 +1,7 @@
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 
 from core.excel import ExcelExportError, to_xlsx
-from core.security import login_required
+from core.security import roles_required
 from . import logic
 
 routes = Blueprint("inventory", __name__)
@@ -18,7 +18,7 @@ def index():
     return render_template("inventory_list.html", rows=rows, total=count, pages=pages, page=page, q=q, sort=sort, direction=direction, statuses=logic.STATUSES)
 
 @routes.route("/items/new", methods=["GET", "POST"])
-@login_required
+@roles_required("admin", "editor")
 def add():
     if request.method == "POST":
         try:
@@ -30,7 +30,7 @@ def add():
     return render_template("inventory_form.html", item={"status":"available"}, action="Add", error=None, statuses=logic.STATUSES)
 
 @routes.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
-@login_required
+@roles_required("admin", "editor")
 def edit(item_id):
     if request.method == "POST":
         try:
@@ -50,7 +50,7 @@ def edit(item_id):
     return render_template("inventory_form.html", item=item, action="Edit", error=None, statuses=logic.STATUSES)
 
 @routes.route("/items/<int:item_id>/delete", methods=["GET", "POST"])
-@login_required
+@roles_required("admin")
 def delete(item_id):
     if request.method == "POST":
         try:
@@ -70,7 +70,7 @@ def delete(item_id):
     return render_template("inventory_delete.html", item=item)
 
 @routes.get("/export")
-@login_required
+@roles_required("admin", "editor")
 def export():
     try:
         rows = logic.export_records(*_search())

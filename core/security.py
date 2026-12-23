@@ -1,4 +1,4 @@
-"""Optional single-admin authentication. No authentication state in static mode."""
+"""Optional password or named-account authentication; disabled for public sites."""
 from __future__ import annotations
 
 import functools
@@ -14,10 +14,11 @@ import time
 import warnings
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import ConfigError, Settings, _write_once, initialize
+from .accounts import Accounts, AccountError, ROLES
 
 def _auth_path(settings: Settings) -> Path:
     return settings.data_dir / "auth.json"
@@ -43,6 +44,8 @@ def load_state(settings: Settings) -> dict:
 def set_password(settings: Settings, password: str, *, replace: bool = True) -> None:
     if not settings.values["features"]["authentication"]:
         raise ConfigError("Enable features.authentication before setting a password")
+    if settings.values["authentication"]["mode"] != "password":
+        raise ConfigError("Use named-account password setup in accounts mode")
     if not 12 <= len(password) <= 1024:
         raise ConfigError("Password must contain 12–1024 characters")
     initialize(settings)
@@ -91,24 +94,57 @@ def interactive_console() -> bool:
             return False
     return True
 
-def prompt_password(settings: Settings, *, replace: bool = True) -> None:
-    if not settings.values["features"]["authentication"]:
-        raise ConfigError("Enable features.authentication before setting a password")
+def _read_password():
     if not interactive_console():
         raise ConfigError("Password setup needs a local interactive terminal. Run --set-password.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            first = getpass.getpass("New administrator password (at least 12 characters): ")
+            first = getpass.getpass("New password (at least 12 characters): ")
             second = getpass.getpass("Repeat password: ")
     except (getpass.GetPassWarning, EOFError) as exc:
         raise ConfigError("Cannot read a hidden password in this terminal") from exc
     if first != second:
         raise ConfigError("Passwords do not match")
-    set_password(settings, first, replace=replace)
+    return first
+
+
+def prompt_password(settings: Settings, *, replace: bool = True, username=None) -> None:
+    if not settings.values["features"]["authentication"]:
+        raise ConfigError("Enable features.authentication before setting a password")
+    if settings.values["authentication"]["mode"] == "accounts":
+        store = Accounts(settings)
+        fresh = store.is_fresh()
+        if not fresh and not replace:
+            raise ConfigError("Another process initialized accounts; restart")
+        name = username or "admin"
+        if not fresh and username is None:
+            raise ConfigError("Specify --username for an existing account password reset")
+        try:
+            if fresh:
+                store.setup(name, _read_password())
+            else:
+                store.reset_local(name, _read_password())
+        except AccountError as exc:
+            raise ConfigError(str(exc)) from exc
+        return
+    if username is not None:
+        raise ConfigError("--username is available only in accounts mode")
+    set_password(settings, _read_password(), replace=replace)
+
 
 def first_run_auth(settings: Settings, *, allow_prompt: bool = True) -> None:
     if not settings.values["features"]["authentication"]:
+        return
+    if settings.values["authentication"]["mode"] == "accounts":
+        store = Accounts(settings)
+        if store.is_fresh():
+            if not allow_prompt:
+                raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
+            print("Create the initial administrator account: admin", flush=True)
+            prompt_password(settings, replace=False)
+        store.validate()
+        _write_once(store.marker, store.app_id + "\n")
         return
     if not _auth_path(settings).exists() and not (settings.data_dir / ".auth-initialized").exists():
         # First use only. Missing credentials for an established installation
@@ -127,8 +163,29 @@ def csrf_token() -> str:
         session["_csrf"] = token
     return token
 
+def accounts_mode():
+    return current_app.config.get("STARTER_AUTH_MODE") == "accounts"
+
+
+def current_account():
+    if not current_app.config.get("STARTER_AUTH_ENABLED"):
+        return None
+    if not accounts_mode():
+        return {"username": "admin", "role": "admin"} if session.get("admin") is True else None
+    if "starter_account" not in g:
+        g.starter_account = current_app.extensions["starter_accounts"].session_user(
+            session.get("user_id"), session.get("revision"))
+    return g.starter_account
+
+
 def is_authenticated() -> bool:
-    return bool(current_app.config.get("STARTER_AUTH_ENABLED") and session.get("admin") is True)
+    return current_account() is not None
+
+
+def has_role(*roles):
+    user = current_account()
+    return user is not None and user["role"] in roles
+
 
 def login_required(view):
     @functools.wraps(view)
@@ -139,6 +196,20 @@ def login_required(view):
             return redirect(url_for("starter_auth.login")) if request.method in {"GET", "HEAD"} else abort(403)
         return view(*args, **kwargs)
     return protected
+
+
+def roles_required(*roles):
+    if not roles or any(role not in ROLES for role in roles):
+        raise ValueError("roles_required expects one or more known roles")
+    def decorate(view):
+        @login_required
+        @functools.wraps(view)
+        def protected(*args, **kwargs):
+            if not has_role(*roles):
+                abort(403)
+            return view(*args, **kwargs)
+        return protected
+    return decorate
 
 class LoginThrottle:
     """Bounded per-process, per-peer throttling; don't trust forwarded headers."""
@@ -164,10 +235,19 @@ class LoginThrottle:
 
 def init_auth(app, settings: Settings) -> None:
     options = settings.values["authentication"]
-    state = load_state(settings)
-    app.secret_key = bytes.fromhex(state["session_key"])
+    named = options["mode"] == "accounts"
+    if named:
+        store = Accounts(settings)
+        store.validate()
+        app.extensions["starter_accounts"] = store
+        # Account sessions do not survive restart or a database restore.
+        app.secret_key = secrets.token_bytes(32)
+    else:
+        state = load_state(settings)
+        app.secret_key = bytes.fromhex(state["session_key"])
     app.config.update(
         STARTER_AUTH_ENABLED=True,
+        STARTER_AUTH_MODE=options["mode"],
         SESSION_COOKIE_NAME=f"{settings.values['app']['id']}-session",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -185,18 +265,26 @@ def init_auth(app, settings: Settings) -> None:
             if not throttle.allow(peer):
                 return render_template("starter_login.html", error="Too many attempts. Try again in a minute."), 429
             password = request.form.get("password", "")
+            user = None
             try:
-                valid = len(password) <= 1024 and check_password_hash(state["password_hash"], password)
+                if named:
+                    user = store.authenticate(request.form.get("username", ""), password)
+                    valid = user is not None
+                else:
+                    valid = len(password) <= 1024 and check_password_hash(state["password_hash"], password)
             except ValueError:
                 valid = False
             if valid:
                 throttle.clear(peer)
                 session.clear()
-                session["admin"] = True
+                if named:
+                    session.update(user_id=user["id"], revision=user["revision"])
+                else:
+                    session["admin"] = True
                 session.permanent = True
                 csrf_token()
                 return redirect("/")
-            return render_template("starter_login.html", error="Invalid password."), 401
+            return render_template("starter_login.html", error="Invalid username or password." if named else "Invalid password."), 401
         if is_authenticated():
             return redirect("/")
         return render_template("starter_login.html", error=None)
@@ -206,8 +294,12 @@ def init_auth(app, settings: Settings) -> None:
         session.clear()
         return redirect(url_for("starter_auth.login"))
 
+    if named:
+        from .account_views import register_account_views
+        register_account_views(auth)
     app.register_blueprint(auth)
-    app.jinja_env.globals.update(csrf_token=csrf_token, is_authenticated=is_authenticated)
+    app.jinja_env.globals.update(csrf_token=csrf_token, is_authenticated=is_authenticated,
+                               accounts_mode=accounts_mode, has_role=has_role, current_account=current_account)
 
     @app.before_request
     def guard():

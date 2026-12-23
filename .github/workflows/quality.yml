@@ -41,6 +41,7 @@ jobs:
         if: runner.os == 'Windows'
         run: .\build.ps1 --example inventory
       - run: python tests/smoke_inventory.py
+      - run: python tests/smoke_accounts.py
       - run: python tests/upgrade_acceptance.py
       - uses: actions/upload-artifact@v4
         with:

@@ -11,6 +11,7 @@ from core.config import ConfigError, load_settings
 from core.server import run
 from core.security import prompt_password
 from core.database import Database
+from core.accounts import Accounts
 
 def main(argv: list[str] | None = None) -> int:
     # Redirected Windows output may use a legacy code page, unlike a modern
@@ -21,22 +22,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="WebApp-Starter")
     parser.add_argument("--data-dir", type=Path, help="Absolute path for settings and persistent data")
     parser.add_argument("--non-interactive", action="store_true", help="Never prompt on server startup (scheduled/service mode)")
+    parser.add_argument("--username", help="Named account to initialize or reset; only with --set-password")
     commands = parser.add_mutually_exclusive_group()
     commands.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
     commands.add_argument("--set-password", action="store_true", help="Set or rotate the password locally while the server is stopped")
     commands.add_argument("--backup", action="store_true", help="Create a verified SQLite snapshot without starting server")
     args = parser.parse_args(argv)
+    if args.username is not None and not args.set_password:
+        parser.error("--username requires --set-password")
     try:
         settings = load_settings(data_dir=args.data_dir)
         if args.set_password:
             if args.non_interactive:
                 raise ConfigError("--set-password requires interactive input")
-            prompt_password(settings)
+            prompt_password(settings, username=args.username)
             print("Password set. Restart the server to apply it and invalidate prior sessions.")
         elif args.backup:
-            if not settings.values["features"]["database"]:
-                raise ConfigError("Database feature is disabled")
-            print(f"Verified backup: {Database(settings).backup()}")
+            features = settings.values["features"]
+            named = features["authentication"] and settings.values["authentication"]["mode"] == "accounts"
+            if not features["database"] and not named:
+                raise ConfigError("No SQLite database feature or account store is enabled")
+            if features["database"]:
+                print(f"Verified business backup: {Database(settings).backup()}")
+            if named:
+                print(f"Verified account backup: {Accounts(settings).backup()}")
         elif args.check_config:
             create_app(settings)
             print("Configuration and routes are valid.")

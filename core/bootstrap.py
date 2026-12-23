@@ -40,8 +40,10 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
     ])
     app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
+    from .security import accounts_mode, current_account, has_role, is_authenticated, init_auth
+    app.jinja_env.globals.update(accounts_mode=accounts_mode, current_account=current_account,
+                                 has_role=has_role, is_authenticated=is_authenticated)
     if settings.values["features"]["authentication"]:
-        from .security import init_auth
         init_auth(app, settings)
     if settings.values["features"]["database"]:
         from .database import Database

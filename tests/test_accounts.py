@@ -1,0 +1,234 @@
+"""Fixed roles, real UI routes, concurrency and legacy-mode compatibility."""
+import re
+import shutil
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from werkzeug.security import check_password_hash
+
+from core.accounts import Accounts, AccountError
+from core.bootstrap import create_app
+from core.config import load_settings, ConfigError
+from core.database import Database
+from core.security import first_run_auth, prompt_password, set_password
+from examples.inventory.app import register
+
+ROOT = Path(__file__).resolve().parents[1]
+PWD = "Synthetic-password-for-tests"
+NEW = "Changed-synthetic-password"
+
+
+def make_settings(tmp_path, inventory=False, extra=""):
+    data = tmp_path / "data"
+    data.mkdir()
+    root = ROOT
+    if inventory:
+        root = tmp_path / "program"
+        shutil.copytree(ROOT / "core",root / "core")
+        shutil.copytree(ROOT / "examples/inventory/app",root / "app")
+    (data / "settings.toml").write_text('[features]\nauthentication=true\n[authentication]\nmode="accounts"\n'+extra,encoding="utf-8")
+    return load_settings(root=root,data_dir=data)
+
+
+def login(client,user="admin",password=PWD):
+    page=client.get("/login")
+    csrf=re.search(r'name="_csrf" value="([^"]+)"',page.text).group(1)
+    result=client.post("/login",data={"username":user,"password":password,"_csrf":csrf})
+    return result
+
+
+def token(client):
+    with client.session_transaction() as state:
+        return state["_csrf"]
+
+
+def post(client,path,**data):
+    return client.post(path,data={"_csrf":token(client),**data})
+
+
+@pytest.fixture
+def demo(tmp_path):
+    settings=make_settings(tmp_path,inventory=True)
+    store=Accounts(settings)
+    store.setup("admin",PWD)
+    Database(settings).prepare()
+    app=create_app(settings,register=register)
+    admin=app.test_client()
+    assert login(admin).status_code==302
+    for name in ("editor","viewer"):
+        assert post(admin,"/admin/users/new",username=name,password=PWD,confirmation=PWD,role=name).status_code==302
+    return app,settings,store,admin
+
+
+def test_first_run_local_and_no_business_db(tmp_path):
+    settings=make_settings(tmp_path)
+    with pytest.raises(ConfigError,match="local setup"):
+        first_run_auth(settings,allow_prompt=False)
+    store=Accounts(settings)
+    assert not store.path.exists()
+    with patch("core.security.interactive_console",return_value=True),patch("core.security.getpass.getpass",side_effect=[PWD,PWD]):
+        first_run_auth(settings)
+    assert store.path.exists() and store.marker.exists()
+    assert not (settings.data_dir/"app.sqlite").exists()
+    assert not (settings.data_dir/"auth.json").exists()
+    app=create_app(settings)
+    client=app.test_client()
+    assert client.get("/").status_code==302
+    assert login(client).status_code==302
+    assert client.get("/admin").status_code==200
+    assert client.get("/admin/users").status_code==200
+    with closing(sqlite3.connect(store.path)) as conn:
+        hash_value=conn.execute("SELECT password_hash FROM accounts").fetchone()[0]
+    assert PWD not in store.path.read_bytes().decode(errors="ignore")
+    assert check_password_hash(hash_value,PWD)
+
+
+def test_roles_and_direct_crud(demo):
+    app,_,store,admin=demo
+    visitor=app.test_client()
+    assert visitor.get("/").status_code==302
+    editor=app.test_client();viewer=app.test_client()
+    assert login(editor,"editor").status_code==302
+    assert login(viewer,"VIEWER").status_code==302
+    assert b"Manage accounts" in admin.get("/").data
+    assert b"Manage accounts" not in editor.get("/").data
+    assert b"Add equipment" not in viewer.get("/").data
+    record={"tag":"X1","name":"Desk","status":"available","location":"Office"}
+    for c in (viewer,visitor):
+        assert c.get("/items/new").status_code in (302,403)
+    assert post(viewer,"/items/new",**record).status_code==403
+    assert post(editor,"/items/new",**record).status_code==302
+    assert b"Desk" in viewer.get("/").data
+    assert b"Delete</a>" not in editor.get("/").data
+    assert editor.get("/items/1/edit").status_code==200
+    assert post(viewer,"/items/1/edit",**record,revision="1").status_code==403
+    assert post(editor,"/items/1/edit",**{**record,"name":"Updated"},revision="1").status_code==302
+    assert post(editor,"/items/1/delete",revision="2").status_code==403
+    assert post(viewer,"/items/1/delete",revision="2").status_code==403
+    assert viewer.get("/export").status_code==403
+    assert editor.get("/export").status_code==200
+    for path in ("/admin/users","/admin/users/new","/admin/users/1/edit","/admin/users/1/reset","/admin/users/1/delete"):
+        assert editor.get(path).status_code==403
+        assert viewer.get(path).status_code==403
+    assert post(editor,"/admin/users/new",username="attacker",password=PWD,confirmation=PWD,role="admin").status_code==403
+    assert admin.get("/items/1/delete").status_code==200
+    assert b"Updated" in admin.get("/").data
+    assert post(admin,"/items/1/delete",revision="2").status_code==302
+
+
+def test_management_csrf_stale_revocation_and_non_reuse(demo):
+    app,_,store,admin=demo
+    actor=store.authenticate("admin",PWD)
+    editor=store.authenticate("editor",PWD)
+    viewer=store.authenticate("viewer",PWD)
+    c=app.test_client();login(c,"editor")
+    old=editor["revision"]
+    assert admin.post(f"/admin/users/{editor['id']}/edit",data={"username":"editor","role":"viewer","enabled":"true","revision":old}).status_code==400
+    assert post(admin,f"/admin/users/{editor['id']}/edit",username="editor",role="viewer",enabled="true",revision=old).status_code==302
+    assert c.get("/").status_code==302
+    assert post(c,"/items/new",tag="X",name="X").status_code==403
+    assert post(admin,f"/admin/users/{editor['id']}/edit",username="editor",role="admin",enabled="true",revision=old).status_code==409
+    assert store.authenticate("editor",PWD)["role"]=="viewer"
+    assert post(admin,f"/admin/users/{viewer['id']}/reset",revision=viewer["revision"],password=NEW,confirmation=NEW).status_code==302
+    assert store.authenticate("viewer",PWD) is None
+    assert store.authenticate("viewer",NEW)
+    live=store.authenticate("viewer",NEW)
+    active=app.test_client();login(active,"viewer",NEW)
+    assert post(admin,f"/admin/users/{viewer['id']}/edit",revision=live["revision"],username="viewer",role="viewer",enabled="false").status_code==302
+    assert active.get("/").status_code==302
+    assert store.authenticate("viewer",NEW) is None
+    record=store.get_user(actor,viewer["id"])
+    assert post(admin,f"/admin/users/{viewer['id']}/delete",revision=record["revision"]).status_code==302
+    assert post(admin,"/admin/users/new",username="viewer",password=PWD,confirmation=PWD,role="viewer").status_code==302
+    assert store.authenticate("viewer",PWD)["id"]!=viewer["id"]
+    assert active.get("/").status_code==302
+
+
+def test_last_admin_concurrent_guard(tmp_path):
+    store=Accounts(make_settings(tmp_path))
+    store.setup("admin",PWD)
+    a=store.authenticate("admin",PWD)
+    store.create(a,"second",PWD,"admin")
+    b=store.authenticate("second",PWD)
+    # Each admin attempts to delete itself concurrently. One and only one succeeds.
+    def remove(actor):
+        try:
+            store.delete(actor,actor["id"],actor["revision"])
+            return True
+        except AccountError:
+            return False
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        result=list(pool.map(remove,(a,b)))
+    assert sorted(result)==[False,True]
+    store.validate()
+    remaining=store.authenticate("admin",PWD) or store.authenticate("second",PWD)
+    with pytest.raises(AccountError,match="last enabled"):
+        store.update(remaining,remaining["id"],remaining["revision"],remaining["username"],"viewer",True)
+    with pytest.raises(AccountError,match="last enabled"):
+        store.update(remaining,remaining["id"],remaining["revision"],remaining["username"],"admin",False)
+
+
+def test_self_password_reset_and_restart_revocation(demo):
+    app,settings,store,_=demo
+    c=app.test_client();login(c,"viewer")
+    other=app.test_client();login(other,"viewer")
+    assert post(c,"/account/password",current_password="wrong",password=NEW,confirmation=NEW).status_code==400
+    assert post(c,"/account/password",current_password=PWD,password=NEW,confirmation=NEW).status_code==302
+    assert other.get("/").status_code==302
+    assert login(c,"viewer",PWD).status_code==401
+    assert login(c,"viewer",NEW).status_code==302
+    cookie=c.get_cookie(f"{settings.values['app']['id']}-session")
+    restarted=create_app(settings,register=register).test_client()
+    restarted.set_cookie(cookie.key,cookie.value)
+    assert restarted.get("/").status_code==302
+    with patch("core.security.interactive_console",return_value=True),patch("core.security.getpass.getpass",side_effect=[PWD,PWD]):
+        prompt_password(settings,username="viewer")
+    assert c.get("/").status_code==302
+    assert store.authenticate("viewer",PWD)
+
+
+def test_account_backup_missing_database_and_restore(tmp_path):
+    settings=make_settings(tmp_path)
+    store=Accounts(settings);store.setup("admin",PWD)
+    actor=store.authenticate("admin",PWD)
+    store.create(actor,"viewer",PWD,"viewer")
+    snapshot=store.backup()
+    with closing(sqlite3.connect(snapshot)) as conn:
+        assert conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+    other=tmp_path/"restore";other.mkdir()
+    shutil.copyfile(settings.data_dir/"settings.toml",other/"settings.toml")
+    shutil.copyfile(snapshot,other/store.path.name)
+    restored=Accounts(load_settings(root=ROOT,data_dir=other))
+    assert restored.authenticate("viewer",PWD)
+    store.path.unlink()
+    with pytest.raises(ConfigError,match="missing"):
+        first_run_auth(settings)
+    assert not store.path.exists()
+
+
+def test_validation_and_legacy_password_separate(tmp_path):
+    settings=make_settings(tmp_path)
+    store=Accounts(settings);store.setup("admin",PWD)
+    actor=store.authenticate("admin",PWD)
+    for username,role,password in [("ADMIN","viewer",PWD),("bad name","viewer",PWD),("valid","root",PWD),("valid","viewer","short")]:
+        with pytest.raises(AccountError):
+            store.create(actor,username,password,role)
+    path=settings.data_dir/"settings.toml"
+    path.write_text(path.read_text().replace('mode="accounts"','mode="password"'),encoding="utf-8")
+    legacy=load_settings(root=ROOT,data_dir=settings.data_dir)
+    set_password(legacy,PWD)
+    # Legacy credential state and account state are independent.
+    before=(settings.data_dir/"auth.json").read_bytes()
+    store.reset_local("admin",NEW)
+    assert (settings.data_dir/"auth.json").read_bytes()==before
+    client=create_app(legacy).test_client()
+    assert login(client).status_code==302
+    assert client.get("/admin").status_code==200
+    assert client.get("/admin/users").status_code==404
+    path.write_text(path.read_text().replace('mode="password"','mode="invalid"'),encoding="utf-8")
+    with pytest.raises(ConfigError,match="must be password or accounts"):
+        load_settings(root=ROOT,data_dir=settings.data_dir)

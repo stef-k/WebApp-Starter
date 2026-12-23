@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend framework, container runtime or installer.
 
-**Status: V0 bootstrap, optional authentication/SQLite and the independent inventory/Excel demonstration passed paired Windows/Linux CI.** Final two-version native upgrade qualification is part of the release gate. This is a new project, not a change to Phone Catalog.
+**Status:** [v0.1.0 private preview](https://github.com/stef-k/WebApp-Starter/releases/tag/v0.1.0) passed native Windows/Linux and two-version upgrade qualification. The next revision adds optional named accounts and fixed roles. This project is independent of Phone Catalog.
 
 ### Unit 1 quick start
 
@@ -54,6 +54,10 @@ Run source checks with `python -m pytest -q` in the activated environment. After
 
 ## Optional authentication
 
+The same application can support three access modes: public (authentication disabled), a shared administrator password (anonymous browsing optional), or named accounts with fixed roles. Choose supported modes in the app defaults and administrator settings. A private shared-password site can also require authentication for every page.
+
+### Single administrator password
+
 Edit the local settings.toml, stop any running instance, then restart:
 
 ```toml
@@ -61,6 +65,7 @@ Edit the local settings.toml, stop any running instance, then restart:
 authentication = true
 
 [authentication]
+mode = "password"
 require_login = true
 session_minutes = 30
 secure_cookie = false
@@ -80,6 +85,41 @@ def private():
 ```
 
 The /admin demo uses this decorator. A decorated route fails closed if auth is disabled. Authentication-enabled applications require CSRF tokens on all state-changing requests, including login and logout. Include `<input type="hidden" name="_csrf" value="{{ csrf_token() }}">` in POST forms or send that token as X-CSRF-Token. GET must not alter records. Login has bounded per-peer throttling, fixed-duration HttpOnly SameSite=Lax session cookies, and logout clears the browser session. Signed cookies captured during HTTP may still be replayable before expiration: HTTP is only for a trusted isolated LAN, not sensitive traffic. Deploy with a trusted HTTPS reverse proxy and set secure_cookie=true for sensitive use; there is no custom wire hashing. Never trust arbitrary forwarded client identities.
+
+### Named accounts and lightweight RBAC
+
+To use individual logins, set `[features] authentication = true` and:
+
+```toml
+[authentication]
+mode = "accounts"
+require_login = true
+session_minutes = 30
+secure_cookie = false
+```
+
+This works even if the application has no business database. The core owns `.starter-accounts.sqlite` in the protected data directory. It is not part of the app schema, static assets or program package. On first interactive startup the administrator chooses the password for the initial `admin` username. To choose another initial username, use the local command `webapp --set-password --username myadmin` before starting the server. No defaults, public signup or external identity service. Scheduled startup refuses to initialize credentials without an interactive console.
+
+Log in with the username and password. Visit `/admin/users` to create, edit, disable, reset and delete individual accounts. Usernames are ASCII letters/numbers/dots/underscores/hyphens, 1–64 characters, case-insensitive. Roles are `admin`, `editor` and `viewer`. The last enabled administrator cannot be disabled, demoted or deleted. Account mutations are checked in a SQLite write transaction, use revision checks and POST/CSRF. Administrators may manage other administrators as well. Each user may change their own password at `/account/password`; admin-set passwords should be shared securely and changed by the recipient. The app does not send emails. To recover an existing forgotten credential, stop the server and run `webapp --set-password --username existingname` locally; that resets only the named account without changing its role or enabled status. For a lost/corrupt account database restore a backup, never recreate the users automatically.
+
+The account name and role are looked up server-side from an enabled account and its current session revision on each request. Password reset/change, user edit/disable/delete and role changes revoke old sessions for that account; already-authorized in-flight operations may finish. Named sessions also expire on server restart. Cookie transport protections, CSRF, bounded login throttling and the HTTPS caveat are the same as password mode. The shared-password `auth.json` remains untouched when choosing accounts explicitly; no automatic migration or credential fallback. Plan a deliberate access-policy change while the server is stopped and back up configuration and all credential stores. Switching back to password mode intentionally requires reviewing/resetting the shared password before starting. Never use a weaker mode for a private app.
+
+### App-owned role policy
+
+Use `login_required` for any signed-in role, or explicitly declare allowed roles on each protected route. A shared-password session counts as `admin`, so the same app routes work in both authentication modes. Disabled authentication fails closed on decorated routes. The core does not automatically infer permissions from HTTP verbs or generate CRUD. Example:
+
+```python
+from core.security import roles_required
+
+@routes.post("/items/create")
+@roles_required("admin", "editor")
+def create_item():
+    ...
+```
+
+Templates use `has_role('admin', 'editor')` to show controls, but both GET and POST handlers must independently enforce their own permission. `current_account()` exposes the authenticated username/role (named accounts also expose ID, status and revision; no password hash); `is_authenticated()` is the common login check. Account management routes are always admin-only. If `require_login=false`, unprotected pages may intentionally be public; inventory still gates its writes and export. The inventory example uses admin for account management and record deletion, admin/editor for create, update and export, and all signed-in roles for read/search. Viewers cannot use edit/delete/export even by typing their URLs directly. Business-level row restrictions and any different role policy belong to the app.
+
+`--backup` snapshots each enabled SQLite store and prints separate paths, including the account database under `backups/accounts/` when named accounts are enabled. Stop writers for a coordinated restore, preserve original files and sidecars, and use a separate data directory for verification first. Restore the account snapshot as `.starter-accounts.sqlite` along with the intended local settings (and the business snapshot under its configured name if applicable). These are separate consistent snapshots, not a cross-database atomic snapshot; stop the app before a coordinated backup when the business model links records to accounts. Retain private `auth.json` if using or preserving the shared-password mode and protect all credential snapshots like the live store.
 
 ## Optional SQLite and backup
 
@@ -204,6 +244,8 @@ The Cross-platform quality workflow runs all source tests, native builds, the ba
       defaults.toml         # Canonical core defaults, included in package
       server.py             # Waitress startup, shutdown and browser launch
       security.py           # Optional authentication and route protection
+      accounts.py           # Core-owned named accounts and fixed-role checks
+      account_views.py       # Reusable account management and password UI
       database.py           # Optional SQLite connections, migrations, backup
       excel.py              # Optional safe XLSX export
       templates/            # Default layout/welcome/error views

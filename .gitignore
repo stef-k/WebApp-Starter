@@ -20,3 +20,5 @@ auth.json
 backups/
 data/
 
+
+.accounts-initialized
