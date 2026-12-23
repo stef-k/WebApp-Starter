@@ -143,7 +143,7 @@ def first_run_auth(settings: Settings, *, allow_prompt: bool = True) -> None:
                 raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
             print("Create the initial administrator account: admin", flush=True)
             prompt_password(settings, replace=False)
-        store.validate()
+        store.prepare()
         _write_once(store.marker, store.app_id + "\n")
         return
     if not _auth_path(settings).exists() and not (settings.data_dir / ".auth-initialized").exists():

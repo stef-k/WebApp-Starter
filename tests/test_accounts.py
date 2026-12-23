@@ -243,3 +243,58 @@ def test_successful_viewer_does_not_reset_admin_failure_budget(demo):
         assert login(app.test_client(),"viewer").status_code==302
     assert login(app.test_client(),"Admin",PWD).status_code==429
     assert login(app.test_client(),"viewer").status_code==302
+
+
+def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
+    settings = make_settings(tmp_path)
+    store = Accounts(settings)
+    store.setup("admin", PWD)
+    actor = store.authenticate("admin", PWD)
+    with closing(sqlite3.connect(store.path)) as conn:
+        conn.execute("ALTER TABLE accounts DROP COLUMN notes")
+        conn.execute("PRAGMA user_version=1")
+    original = store.path.read_bytes()
+    with pytest.raises(ConfigError, match="upgrade"):
+        create_app(settings)
+    snapshot = store.backup()
+    assert store.path.read_bytes() == original
+    with closing(sqlite3.connect(snapshot)) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    with closing(sqlite3.connect(store.path, isolation_level=None)) as conn:
+        conn.execute("UPDATE accounts SET enabled=0")
+        with pytest.raises(ConfigError, match="no enabled administrator"):
+            first_run_auth(settings, allow_prompt=False)
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert "notes" not in {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}
+    shutil.copyfile(snapshot, store.path)
+    first_run_auth(settings, allow_prompt=False)
+    assert store.authenticate("admin", PWD) == actor
+    assert store.get_user(actor, actor["id"])["notes"] == ""
+
+
+def test_private_notes_and_stale_form(demo):
+    app, _, store, admin = demo
+    actor = store.authenticate("admin", PWD)
+    note = "<ιδιωτικό>\n" + "α" * 1989
+    fields = dict(username="extra", role="viewer")
+    assert post(admin, "/admin/users/new", **fields, notes=note.replace("\n","\r\n"),
+                password=PWD, confirmation=PWD).status_code == 302
+    user = store.authenticate("extra", PWD)
+    assert "notes" not in user and "notes" not in store.session_user(user["id"], user["revision"])
+    assert all("notes" not in row for row in store.list_users(actor))
+    url = f"/admin/users/{user['id']}/edit"
+    assert "&lt;ιδιωτικό&gt;" in admin.get(url).text
+    fields.update(enabled="true", revision=user["revision"])
+    viewer = app.test_client()
+    login(viewer, "extra")
+    assert post(viewer, url, **fields, notes="").status_code == 403
+    store.update(actor, user["id"], user["revision"], "extra", "viewer", True)
+    target = store.get_user(actor, user["id"])
+    assert target["notes"] == note
+    conflict = post(admin, url, **fields, notes="stale")
+    assert conflict.status_code == 409 and target["revision"] not in conflict.text
+    fields.update(revision=target["revision"], username="submitted")
+    invalid = post(admin, url, **fields, notes=note + "yz")
+    assert "2,000" in invalid.text and "submitted" in invalid.text and "αyz" in invalid.text
+    assert post(admin, url, **fields, notes="").status_code == 302
+    assert store.get_user(actor, user["id"])["notes"] == ""
