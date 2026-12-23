@@ -1,4 +1,4 @@
-"""Validate and name the four qualified release archives; no network or publication."""
+"""Validate and name the qualified release archives; no network or publication."""
 from __future__ import annotations
 
 import hashlib
@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
-    f"{app}-{system}-x86_64.{ext}"
+    f"{app}-{target}.{ext}"
     for app in ("webapp-starter","inventory-example")
-    for system,ext in (("windows","zip"),("linux","tar.gz"))
+    for target, ext in (("windows-x86_64", "zip"), ("linux-x86_64", "tar.gz"), ("linux-aarch64", "tar.gz"))
 }
 
 def prepare(tag: str, directory: Path) -> None:
@@ -17,7 +17,7 @@ def prepare(tag: str, directory: Path) -> None:
         raise ValueError("Release tag must be vMAJOR.MINOR.PATCH with an optional prerelease suffix")
     observed = {p.name for p in directory.iterdir()}
     if observed != EXPECTED or not all((directory/name).is_file() and not (directory/name).is_symlink() for name in EXPECTED):
-        raise ValueError(f"Expected exactly four qualified native archives; found {sorted(observed)}")
+        raise ValueError(f"Expected exactly {len(EXPECTED)} qualified native archives; found {sorted(observed)}")
     output=[]
     for name in sorted(EXPECTED):
         stem, suffix = (name[:-7], ".tar.gz") if name.endswith(".tar.gz") else (name[:-4], ".zip")

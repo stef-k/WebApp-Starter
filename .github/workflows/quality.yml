@@ -17,10 +17,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Record Linux build baseline
+        if: runner.os == 'Linux'
+        run: |
+          uname -m
+          getconf GNU_LIBC_VERSION
+          cat /etc/os-release
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -45,7 +51,7 @@ jobs:
       - run: python tests/upgrade_acceptance.py
       - uses: actions/upload-artifact@v4
         with:
-          name: webapp-${{ runner.os }}
+          name: webapp-${{ runner.os }}-${{ runner.arch }}
           path: release/*
   release:
     name: Publish explicitly requested verified release
