@@ -1,5 +1,6 @@
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 
+from core.csv_export import CsvExportError, to_csv
 from core.excel import ExcelExportError, to_xlsx
 from core.security import roles_required
 from . import logic
@@ -69,13 +70,23 @@ def delete(item_id):
         abort(404)
     return render_template("inventory_delete.html", item=item)
 
+EXPORT_HEADERS = ("Inventory tag", "Name", "Location", "Status")
+
 @routes.get("/export")
 @roles_required("admin", "editor")
 def export():
     try:
         rows = logic.export_records(*_search())
-        stream = to_xlsx(("Inventory tag", "Name", "Location", "Status"), rows, sheet_name="Inventory")
+        stream = to_xlsx(EXPORT_HEADERS, rows, sheet_name="Inventory")
     except (logic.InvalidRecord, ExcelExportError) as exc:
         abort(400, description=str(exc))
     return send_file(stream, as_attachment=True, download_name="inventory.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
+@routes.get("/export.csv")
+@roles_required("admin", "editor")
+def export_csv():
+    try:
+        stream = to_csv(EXPORT_HEADERS, logic.export_records(*_search()))
+    except (logic.InvalidRecord, CsvExportError) as exc:
+        abort(400, description=str(exc))
+    return send_file(stream, as_attachment=True, download_name="inventory.csv", mimetype="text/csv")

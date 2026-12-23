@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend build tools, container runtime or installer.
 
-**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). Both Windows and Linux x86-64 preview packages are built and tested in CI. The starter provides configuration, web serving, optional authentication, SQLite, safe Excel export and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
+**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). Both Windows and Linux x86-64 preview packages are built and tested in CI. The starter provides configuration, web serving, optional authentication, SQLite, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
 
 **Guide:** [Run a package](#quick-start-for-users-and-administrators) · [Build from source](#develop-and-build-from-source) · [Authentication](#optional-authentication) · [Database and backups](#optional-sqlite-and-backup) · [Deployment and upgrades](#deployment-upgrading-and-releases) · [Architecture](#architecture-and-extension-points)
 
@@ -11,7 +11,7 @@ A small, reusable cross-platform Python web application starter built around Fla
 Choose a package from [Releases](https://github.com/stef-k/WebApp-Starter/releases):
 
 - **webapp-starter:** starts as a public static/dynamic demonstration, with optional database and authentication disabled.
-- **inventory-example:** working equipment catalog with a search interface, CRUD and Excel export. It requires the business database and authentication; anonymous browsing is optional. It deliberately refuses to start if either required service is disabled.
+- **inventory-example:** working equipment catalog with search, CRUD, and both XLSX and CSV exports. It requires the business database and authentication; anonymous browsing is optional. It deliberately refuses to start if either required service is disabled.
 
 Extract the archive into a program directory. Python is not required for the compiled executable. Run `run.cmd` on Windows or `./run.sh` on Linux. For a permanent office deployment, choose an absolute data directory and use the same path for both setup and every later launch. See [Deployment, upgrading and releases](#deployment-upgrading-and-releases).
 
@@ -288,7 +288,7 @@ Run the binary or launcher with --backup to make a uniquely named, integrity-che
 
 ## An independent example: equipment inventory
 
-The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and Excel exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
+The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
 
 Build the example without changing the base app:
 
@@ -367,6 +367,36 @@ return send_file(data, as_attachment=True, download_name="inventory.xlsx",
 ```
 
 The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
+
+### CSV utility
+
+Use `core.csv_export.to_csv(headers, rows)` for data interchange. The caller
+must authorize access and select the columns and records. For example, inside
+an authorized Flask handler, you can return a download like this.
+
+```python
+from flask import abort, send_file
+from core.csv_export import CsvExportError, to_csv
+
+try:
+    data = to_csv(["Tag", "Name"], [("00123", "Γραφείο")])
+except CsvExportError as exc:
+    abort(400, description=str(exc))
+return send_file(data, as_attachment=True, download_name="items.csv", mimetype="text/csv")
+```
+
+The helper returns a rewound `BytesIO` with UTF-8, no BOM, comma separators,
+standard CSV quoting and CRLF record endings. Supply 1–64 nonblank text headers
+and up to 10,000 rows of the same width. Text retains leading zeros, quotes
+and line breaks. `None` becomes an empty field, booleans use `true` or `false`,
+finite integers and floats use locale-independent formatting, and dates and
+naive datetimes use ISO format. Convert timezone-aware datetimes explicitly.
+
+Invalid input raises `CsvExportError` before sending any bytes. Text starting
+with `=`, `+`, `-` or `@` after leading whitespace is rejected in headers and
+cells, including phone numbers such as `+30…`. Numeric negative values are
+allowed. CSV carries no type information. Spreadsheet software can reinterpret
+text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 ## Deployment, upgrading and releases
 
@@ -453,6 +483,7 @@ core/
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
   excel.py                Safe XLSX export
+  csv_export.py           UTF-8 CSV interchange
   templates/              Default layout and account views
   presentation.py         Exact UI asset routes and default HTML errors
   ui/                     Local Bootstrap distribution, theme script and styles

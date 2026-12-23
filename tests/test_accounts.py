@@ -109,8 +109,11 @@ def test_roles_and_direct_crud(demo):
     assert post(editor,"/items/1/edit",**{**record,"name":"Updated"},revision="1").status_code==302
     assert post(editor,"/items/1/delete",revision="2").status_code==403
     assert post(viewer,"/items/1/delete",revision="2").status_code==403
-    assert viewer.get("/export").status_code==403
-    assert editor.get("/export").status_code==200
+    assert b'href="/export' not in viewer.get("/").data
+    assert b'href="/export.csv?' in editor.get("/").data
+    for url in ("/export", "/export.csv"):
+        assert viewer.get(url).status_code == 403
+        assert editor.get(url).status_code == 200
     for path in ("/admin/users","/admin/users/new","/admin/users/1/edit","/admin/users/1/reset","/admin/users/1/delete"):
         assert editor.get(path).status_code==403
         assert viewer.get(path).status_code==403
