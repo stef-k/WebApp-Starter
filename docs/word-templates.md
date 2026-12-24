@@ -109,6 +109,8 @@ Equipment {{ tag }}
 Signature ____________________
 ```
 
+If filling the report fails, check for `{{ findings }}` in place of
+`{{p findings }}`. A regular text field cannot hold rich paragraphs or tables.
 Keep the rich marker alone in a body paragraph, with consistent formatting
 throughout the marker. Visit `/items/1/report-template.docx` while signed in,
 using the saved item's ID. The header and signature stay in place. Empty

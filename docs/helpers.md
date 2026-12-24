@@ -255,7 +255,8 @@ def inventory_download():
   `TypeError`. An empty name or path as filename raises `ValueError`.
   Flask infers the media type when omitted.
 - `core.excel.to_xlsx(headers, rows, *, sheet_name="Records")` returns a
-  rewound `BytesIO` with literal text cells. Invalid tables or titles raise
+  rewound `BytesIO` with literal text cells. Dates start at 1900-03-01 and
+  datetimes truncate to milliseconds. Invalid dates, tables or titles raise
   `ExcelExportError`. See [Excel](development.md#excel-utility).
 - `core.csv_export.to_csv(headers, rows)` returns a rewound UTF-8 `BytesIO`.
   Invalid tables and formula-like text raise `CsvExportError`. See

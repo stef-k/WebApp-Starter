@@ -143,7 +143,9 @@ class _Writer:
                 self.style = "Quote"
             elif tag in _HEADINGS:
                 self.style = _HEADINGS[tag]
-            if not len(node) and not node.text:
+            if (tag == "p" or tag in _HEADINGS) and node.text:
+                self.paragraph()
+            elif not len(node) and not node.text:
                 self.paragraph()
             self.contents(node, marks, href)
         self.style, self.align = style, align

@@ -142,6 +142,9 @@ def render_docx(filename, context):
             raise ValueError("Pass a dictionary of plain fields")
         template = DocxTemplate(path)
         template.render(context, jinja_env=_template_environment(template))
+        # A scalar marker wraps rich blocks in a text run that readers silently skip.
+        if template.docx.element.xpath("//w:t/w:p | //w:t/w:tbl"):
+            raise ValueError("Use a standalone {{p field }} for rich content")
         return template.docx
     except Exception as exc:
         # Keep template paths, XML parser errors and field details out of responses.

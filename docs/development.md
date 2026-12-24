@@ -300,6 +300,13 @@ such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
 `ExcelExportError` when used as rows. Use a valid worksheet title of at most
 31 characters without XML control characters. Pass large identifiers as strings. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
+Typed dates and timezone-free datetimes support 1900-03-01 through 9999-12-31.
+Earlier dates can display differently across spreadsheet applications.
+Timestamps are truncated to milliseconds to keep the original calendar day.
+Pass `value.isoformat()` as text for earlier dates, timezone offsets or exact
+microseconds. Earlier dates and timezone-aware values raise `ExcelExportError`
+when passed directly.
+
 In inventory, the export includes all matching pages, in the chosen order.
 
 ## CSV utility

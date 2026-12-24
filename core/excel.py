@@ -32,8 +32,14 @@ def _cell_value(cell, value):
             raise ExcelExportError("A numeric cell is not finite")
         cell.value = value
     elif isinstance(value, (date, datetime)):
-        if isinstance(value, datetime) and value.tzinfo is not None:
-            raise ExcelExportError("Time-zone-aware datetime must be converted to explicit text")
+        # Spreadsheet readers disagree on serial dates before Excel's fictitious leap day.
+        if value.toordinal() < date(1900, 3, 1).toordinal():
+            raise ExcelExportError("For dates before 1900-03-01 pass ISO text")
+        if isinstance(value, datetime):
+            if value.tzinfo is not None:
+                raise ExcelExportError("Time-zone-aware datetime must be converted to ISO text")
+            # Rounding a late timestamp can advance the day or overflow year 9999.
+            value = value.replace(microsecond=value.microsecond // 1000 * 1000)
         cell.value = value
     else:
         raise ExcelExportError("Unsupported Excel cell value type")
