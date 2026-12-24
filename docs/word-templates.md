@@ -149,5 +149,6 @@ required image.
   empty cells. A table exceeding 5,000 cells after padding fails export.
 - Pictures occupy separate paragraphs to keep alignment local. Widths use
   96 pixels per inch and shrink to fit the available width. WebP and
-  incompatible JPEGs convert in memory. The DOCX embeds the pictures, so
+  incompatible JPEGs convert in memory. Phone photos use their saved
+  display orientation. The DOCX embeds the pictures, so
   offline viewing leaves the original files untouched.

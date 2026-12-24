@@ -27,24 +27,34 @@ def _link(paragraph, run, href):
     paragraph._p.append(link)
 
 
+def _png(image):
+    stream = BytesIO()
+    image.convert("RGBA").save(stream, format="PNG")
+    stream.seek(0)
+    return stream
+
+
 def _picture(paragraph, node, resolve_image, available):
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     data = resolve_image(node.attrib["data-upload-id"]) if resolve_image else None
     if not isinstance(data, bytes):
         raise ValueError("An authorized image is required")
-    with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
+    stream = BytesIO(data)
+    with Image.open(stream, formats=["JPEG", "PNG", "WEBP"]) as image:
+        # Apply the same orientation as the browser before computing aspect ratio.
+        if image.getexif().get(274, 1) != 1:
+            ImageOps.exif_transpose(image, in_place=True)
+            stream = _png(image)
         pixels = int(node.get("width", image.width))
         width = min(Inches(pixels / 96), available)
         height = round(width * image.height / image.width)
         run = paragraph.add_run()
         try:
-            shape = run.add_picture(BytesIO(data), width, height)
+            shape = run.add_picture(stream, width, height)
         except UnrecognizedImageError:
             # WebP and some JPEG variants (e.g. Adobe CMYK) need normalization.
-            stream = BytesIO()
-            image.convert("RGBA").save(stream, format="PNG")
-            shape = run.add_picture(stream, width, height)
+            shape = run.add_picture(_png(image), width, height)
     if node.get("alt"):
         shape._inline.docPr.set("descr", node.get("alt"))
 
@@ -93,10 +103,20 @@ class _Writer:
             _link(paragraph, run, href)
 
     def contents(self, node, marks=frozenset(), href=None):
+        number = int(node.get("start", "1")) if node.tag == "ol" else None
         self.text(node.text, marks, href)
         for child in node:
             tag = child.tag
-            if tag in _MARKS:
+            if tag == "li":
+                self.current = None
+                self.label = f"{number}. " if number is not None else "• "
+                if number is not None:
+                    number += 1
+                self.contents(child, marks, href)
+                if self.label:
+                    self.paragraph()
+                self.current = None
+            elif tag in _MARKS:
                 self.contents(child, marks | {_MARKS[tag]}, href)
             elif tag == "a":
                 self.contents(child, marks, child.get("href"))
@@ -133,12 +153,8 @@ class _Writer:
         if self.label:  # Parent item starts directly with a nested list.
             self.paragraph()
         self.depth += 1
-        for number, item in enumerate(node.findall("li"), int(node.get("start", "1"))):
-            self.current = None
-            self.label = f"{number}. " if node.tag == "ol" else "• "
-            self.contents(item, marks, href)
-            if self.label:
-                self.paragraph()
+        # Saved HTML can also contain images or nested lists between items.
+        self.contents(node, marks, href)
         self.depth -= 1
 
     def table(self, node):

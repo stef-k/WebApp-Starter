@@ -61,9 +61,22 @@ def test_link_and_image_keep_separate_layout(mode, format_name):
     assert "image/png" in {part.content_type for part in report.part.related_parts.values()}
 
 
+def test_phone_orientation_precedes_sizing():
+    source = BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6  # Rotate 90 degrees clockwise for display.
+    Image.new("RGB", (640, 320)).save(source, "JPEG", exif=exif)
+    document = create_document()
+    add_richtext(document, PHOTO, resolve_image=lambda _: source.getvalue())
+    picture, = document.inline_shapes
+    assert picture.height == 2 * picture.width
+
+
 def test_missing_or_unapproved_image_aborts_export():
     for resolver in (None, lambda uid: None, lambda uid: b"bad"):
         with pytest.raises(WordExportError):
             add_richtext(create_document(), PHOTO, resolve_image=resolver)
     with pytest.raises(WordExportError):
         add_richtext(create_document(), '<img src="https://example.invalid/file">')
+    with pytest.raises(WordExportError):
+        add_richtext(create_document(), f"<ol><li>One</li>{PHOTO}<li>Two</li></ol>")
