@@ -18,14 +18,17 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
     if ":" in display_host:
         display_host = f"[{display_host}]"
     url = f"http://{display_host}:{server['port']}/"
-    print(f"Serving at {url} (HTTP)", flush=True)
-    print(f"Settings: {settings.data_dir}", flush=True)
-    if server["open_browser"]:
-        try:
-            webbrowser.open(url)
-        except (OSError, webbrowser.Error):
-            pass
     try:
+        accounts = app.extensions.get("starter_accounts")
+        if accounts is not None:
+            accounts.retire_removed_scopes()
+        print(f"Serving at {url} (HTTP)", flush=True)
+        print(f"Settings: {settings.data_dir}", flush=True)
+        if server["open_browser"]:
+            try:
+                webbrowser.open(url)
+            except (OSError, webbrowser.Error):
+                pass
         instance.run()
     finally:
         instance.close()

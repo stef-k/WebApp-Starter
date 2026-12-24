@@ -32,6 +32,10 @@ This checks configuration and route registration. It cannot replace a test
 launch, a database migration or first-time password setup. Without an explicit
 folder, see [per-user locations](running.md#package-selection-and-settings).
 Give each application its own data folder, including on shared hosts.
+The hidden `.initialized` file records the app ID. If startup reports that
+the folder belongs to another application, check the launcher's `--data-dir`
+and the ID used to build the app. Keep the marker and original data intact.
+For a separate application, choose a new empty folder.
 
 ## How defaults reach a deployment
 
@@ -74,6 +78,21 @@ from `dist/webapp/settings.example.toml`. A package includes its own reference.
 At startup a missing data-folder reference is generated from bundled defaults.
 To refresh that copy, remove only `settings.example.toml` and restart.
 
-Keep assets in `app/static` and templates in `app/templates` for native builds.
-Changing these paths at runtime cannot add files to an existing executable.
-Test the extracted package before distributing it.
+## Package custom resource folders
+
+By default the build includes `app/static` and `app/templates`. To move both,
+rename the directories in your source project and add this table to
+`app/defaults.toml` before rebuilding.
+
+```toml
+[paths]
+# Relative public asset directory inside app/, separate from templates.
+static = "ui/public"
+# Relative template directory inside app/, separate from public assets.
+templates = "ui/views"
+```
+
+This packages `app/ui/public` and `app/ui/views` in their original locations.
+Keep private files out of both directories. A local `settings.toml` override
+can select an existing packaged folder but cannot add files. Extract the
+archive and check the actual content of `/` and `/about` before shipping.

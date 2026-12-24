@@ -113,6 +113,21 @@ class Settings:
     def example_path(self) -> Path:
         return self.data_dir / "settings.example.toml"
 
+def _check_identity(directory: Path, app_id: str) -> None:
+    marker = directory / ".initialized"
+    if marker.is_symlink():
+        raise ConfigError("The data directory identity marker cannot be a symbolic link")
+    try:
+        stored = marker.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return  # New, preconfigured and older installations can lack the marker.
+    except (OSError, UnicodeError) as exc:
+        raise ConfigError(f"Cannot read application identity from {marker}") from exc
+    if stored != app_id:
+        raise ConfigError(f"Data directory belongs to another application: {directory}. "
+                          f"Check --data-dir and restore the original app.id for this installation.")
+
+
 def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> Settings:
     root = (root or resources()).resolve()
     core = read_toml(root / "core" / "defaults.toml")
@@ -125,6 +140,7 @@ def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> 
     directory = (data_dir or default_data_dir(defaults["app"]["id"])).resolve()
     if directory.exists() and not directory.is_dir():
         raise ConfigError(f"Data path is not a directory: {directory}")
+    _check_identity(directory, defaults["app"]["id"])
     active = directory / "settings.toml"
     fresh = not active.exists()
     if fresh and directory.exists() and any(directory.iterdir()):
@@ -262,5 +278,7 @@ def initialize(settings: Settings) -> None:
     elif not active.is_file():
         raise ConfigError(f"Missing settings.toml in existing data directory: {settings.data_dir}")
     _write_once(settings.data_dir / ".initialized", settings.defaults["app"]["id"] + "\n")
+    # Another first launch may have claimed this directory since load_settings.
+    _check_identity(settings.data_dir, settings.defaults["app"]["id"])
     _write_once(settings.example_path, example_text(settings.defaults, root=settings.resource_dir))
 
