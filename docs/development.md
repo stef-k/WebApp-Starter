@@ -354,6 +354,7 @@ core/
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
+  richtext.py             Rich field validation and Jinja body filter
   word.py                 Editable Word documents and DOCX downloads
   excel.py                Safe XLSX export
   csv_export.py           UTF-8 CSV interchange

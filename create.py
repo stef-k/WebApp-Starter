@@ -24,14 +24,14 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml excel.py presentation.py security.py server.py setting_help.py word.py"),
+             "defaults.toml excel.py presentation.py richtext.py security.py server.py setting_help.py word.py"),
     "core/ui": "LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js",
     "core/templates": ("base.html starter_account_menu.html starter_error.html starter_form.html "
                        "starter_login.html starter_password_fields.html starter_user_delete.html "
                        "starter_user_form.html starter_user_password.html starter_user_reset.html "
                        "starter_users.html welcome.html"),
     "docs": ("access.md admission-v0.2.1.md audit-history.md backups.md deployment.md development.md "
-             "diagnostics.md feature-admission.md https.md index.md presentation.md word-templates.md"),
+             "diagnostics.md feature-admission.md https.md index.md presentation.md richtext.md word-templates.md"),
     "docs/deployment": ("capture.ps1 capture.sh webapp-backup.service webapp-backup.timer "
                         "webapp.nginx webapp.service"),
     "examples/inventory": "README.md inventory.docx",

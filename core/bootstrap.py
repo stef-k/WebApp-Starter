@@ -9,6 +9,7 @@ from werkzeug.routing import RequestRedirect
 
 from .config import ConfigError, Settings
 from .presentation import StarterApp, register_assets
+from .richtext import richtext
 
 def _public_file(settings: Settings, relative: str):
     try:
@@ -42,6 +43,7 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
     ])
     app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
+    app.jinja_env.filters["richtext"] = richtext
     from .security import accounts_mode, current_account, has_role, has_scope, is_authenticated, init_auth
     app.jinja_env.globals.update(accounts_mode=accounts_mode, current_account=current_account,
                                  has_role=has_role, has_scope=has_scope, is_authenticated=is_authenticated)
