@@ -43,7 +43,8 @@ def test_app_index_wins_and_no_duplicate(project, tmp_path):
     assert len([r for r in app.url_map.iter_rules() if r.rule == "/" and "GET" in r.methods]) == 1
 
 def test_default_welcome_without_static(project, tmp_path):
-    (project / "app" / "static" / "index.html").unlink()
+    shutil.rmtree(project / "app/static")
+    shutil.rmtree(project / "app/templates")
     app = create_app(settings(project, tmp_path), register=lambda _: None)
     assert b"Application is running" in app.test_client().get("/").data
 
@@ -116,6 +117,23 @@ def test_invalid_config_fails(project, tmp_path, body):
     (config.data_dir / "settings.toml").write_text(body, encoding="utf-8")
     with pytest.raises(ConfigError):
         settings(project, tmp_path)
+
+@pytest.mark.parametrize("setting,value", [
+    ("templates", "templats"), ("templates", r"ui\templates"), ("static", r"public\u0000"),
+])
+def test_bad_resource_settings_stop_before_serving(tmp_path, capsys, setting, value):
+    from main import main
+    from unittest.mock import patch
+
+    active = tmp_path / "settings.toml"
+    active.write_text(f'[paths]\n{setting}="{value}"')
+    with patch("core.server.create_server") as listen:
+        for mode in ("--check-config", "--non-interactive"):
+            assert main(["--data-dir", str(tmp_path), mode]) == 2
+            assert f"paths.{setting}" in capsys.readouterr().err
+        listen.return_value.run.assert_not_called()
+    assert list(tmp_path.iterdir()) == [active]
+
 
 def test_host_validation_and_browser_url(tmp_path, capsys):
     from main import main

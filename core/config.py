@@ -107,6 +107,8 @@ def default_data_dir(app_id: str) -> Path:
     return (base / app_id).resolve()
 
 def _resource_path(root: Path, value: str, name: str) -> Path:
+    if re.search(r"[\x00-\x1f\x7f-\x9f]", value):
+        raise ConfigError(f"{name} contains a control character. Use forward slashes in TOML paths.")
     p = Path(value)
     if p.is_absolute() or p.anchor or ".." in p.parts or not value.strip():
         raise ConfigError(f"{name} must be a relative path inside app/")
