@@ -56,13 +56,17 @@ Preserve the application ID, existing database settings and credentials.
 [server]
 # Only NGINX on this host should reach the backend.
 host = "127.0.0.1"
+# Choose an unused integer port from 1 to 65535.
 port = 5003
+# true opens a browser on the host. Use false for unattended operation.
 open_browser = false
 
 [authentication]
 # Keep the existing named-account mode and require HTTPS session cookies.
 mode = "accounts"
+# true requires login. false permits anonymous reading of open pages.
 require_login = true
+# Use true behind HTTPS. Use false for local HTTP.
 secure_cookie = true
 ```
 
@@ -101,7 +105,7 @@ containing credentials or cookies.
 
 1. Open the HTTPS root. Confirm certificate trust, a 302 to `/login`
    and a styled login page. Check that Bootstrap CSS and JavaScript,
-   `starter.css` and `theme.js` load locally under `/_starter/` before login.
+   `starter.css`, `theme.js` and `editor-loader.js` load under `/_starter/` before login.
 2. Sign in as an Editor or Admin. Check the protected inventory list and
    the session cookie's [Secure, HttpOnly and SameSite=Lax attributes](https://flask.palletsprojects.com/en/stable/web-security/#set-cookie-options).
 3. In a test deployment, save a disposable equipment record using the form

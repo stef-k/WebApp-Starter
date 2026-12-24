@@ -84,10 +84,14 @@ Keep its `data-app` equal to `app.id` when cloning the demo. Pages share a
 `theme:<app.id>` browser storage entry on the same origin. Auto follows
 system changes. Blocked storage leaves a working per-page selector.
 
-Only `/_starter/bootstrap.min.css`, `/_starter/bootstrap.bundle.min.js`,
-`/_starter/starter.css` and `/_starter/theme.js` are public presentation
-resources even before login. Reserve these routes and the `starter_ui`
-endpoint. Application static files still require login on private sites.
+Reserve the `starter_ui` endpoint and these eight public files under
+`/_starter/`. The base layout loads Bootstrap CSS and JavaScript,
+`starter.css`, `theme.js` and `editor-loader.js` even on the login page.
+The editor loads `editor.js`, `editor-images.js` and `tiptap.min.js`
+when an eligible field appears. The two Bootstrap filenames are
+`bootstrap.min.css` and `bootstrap.bundle.min.js`.
+
+Application static files still require login on private sites.
 Keep styles needed before authentication in the login template or the
 bundled presentation resources.
 

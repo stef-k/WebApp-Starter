@@ -67,7 +67,9 @@ items in two locations could declare
 
 ```toml
 [app.scopes]
+# Nonblank scope label. Keep the key stable.
 north = "North office"
+# Nonblank scope label. Keep the key stable.
 south = "South office"
 ```
 

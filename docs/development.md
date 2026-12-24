@@ -36,7 +36,9 @@ customize a clone by hand, update the existing `[app]` section in
 
 ```toml
 [app]
+# Stable ID, 1–64 ASCII letters, digits, underscores or hyphens. Start with a letter or digit.
 id = "acme-office-orders"
+# Nonblank display name.
 name = "Office Orders"
 ```
 
@@ -188,6 +190,7 @@ For example, choose a business default in `app/defaults.toml`:
 
 ```toml
 [app.settings]
+# Records per page, integer from 1 to 100.
 page_size = 25
 ```
 
@@ -195,6 +198,7 @@ And add its description in `app/settings-help.toml`:
 
 ```toml
 [app.settings]
+# Nonblank text documenting the range for operators.
 page_size = "Records per page, integer 1–100."
 ```
 

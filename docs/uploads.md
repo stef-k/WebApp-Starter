@@ -15,6 +15,7 @@ In a development copy, edit `examples/inventory/app/defaults.toml`. Add
 
 ```toml
 [app.scopes]
+# Nonblank scope label. Keep the key stable.
 equipment = "Equipment files"
 ```
 
@@ -151,6 +152,7 @@ Omitting the setting uses the default shown here. No rebuild is needed.
 
 ```toml
 [uploads]
+# Whole MiB per new file, from 1 to 100.
 max_file_size_mb = 25
 ```
 

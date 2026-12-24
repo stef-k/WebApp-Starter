@@ -1,5 +1,9 @@
 # Run and upgrade a package
 
+This guide ships in the starter package. Related guides and scripts are
+in the [source distribution](https://github.com/stef-k/WebApp-Starter/tree/main/docs).
+Use the version matching your installed application.
+
 ## Quick start for users and administrators
 
 Use the package supplied by your application developer. The starter distribution offers two choices.
@@ -53,13 +57,17 @@ For example, edit settings.toml and restart, without recompiling:
 
 ```toml
 [server]
+# Choose an unused integer port from 1 to 65535.
 port = 5004
+# true opens a browser on the host. Use false for unattended operation.
 open_browser = true
 
 [app]
+# Nonblank display name.
 name = "My Office App"
 
 [app.settings]
+# Text for the starter About page.
 about_text = "This text is controlled by configuration."
 ```
 
@@ -78,7 +86,9 @@ The same application can support three access modes: public (authentication disa
 
 ```toml
 [features]
+# true enables the selected login mode. false disables login.
 authentication = false
+# true enables local SQLite. false disables the business database.
 database = false
 ```
 
@@ -90,12 +100,17 @@ Set the app defaults or edit local `settings.toml` while the server is stopped. 
 
 ```toml
 [features]
+# true enables the selected login mode. false disables login.
 authentication = true
 
 [authentication]
+# Use "password" for one administrator or "accounts" for named users.
 mode = "password"
+# true requires login. false permits anonymous reading of open pages.
 require_login = false
+# Session lifetime in whole minutes from 1 to 1440.
 session_minutes = 30
+# Use true behind HTTPS. Use false for local HTTP.
 secure_cookie = false
 ```
 
@@ -118,13 +133,19 @@ For individual logins, merge these keys into the corresponding tables.
 
 ```toml
 [features]
+# true enables the selected login mode. false disables login.
 authentication = true
 
 [authentication]
+# Use "password" for one administrator or "accounts" for named users.
 mode = "accounts"
+# true requires login. false permits anonymous reading of open pages.
 require_login = true
+# Session lifetime in whole minutes from 1 to 1440.
 session_minutes = 30
+# Use true behind HTTPS. Use false for local HTTP.
 secure_cookie = false
+# true records the latest successful named login. false stops collection.
 track_last_login = false
 ```
 
@@ -181,9 +202,11 @@ Add these values to settings.toml (merge into any existing feature table):
 
 ```toml
 [features]
+# true enables local SQLite. false disables the business database.
 database = true
 
 [database]
+# Choose a local .sqlite or .db filename before first launch.
 filename = "app.sqlite"
 ```
 
@@ -208,6 +231,7 @@ this section in the active `settings.toml` and restart the app.
 
 ```toml
 [uploads]
+# Whole MiB per new file, from 1 to 100.
 max_file_size_mb = 25
 ```
 
@@ -246,8 +270,11 @@ For access from other computers, explicitly set the binding and port in local `s
 
 ```toml
 [server]
+# Use a hostname or IP. 127.0.0.1 is local, 0.0.0.0 binds all IPv4 interfaces.
 host = "0.0.0.0"
+# Choose an unused integer port from 1 to 65535.
 port = 5003
+# true opens a browser on the host. Use false for unattended operation.
 open_browser = false
 ```
 
