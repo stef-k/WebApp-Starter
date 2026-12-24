@@ -200,14 +200,15 @@ Replace `app/routes.py`. Each office has a separate URL. The query checks
 the office even when the submitted ID belongs to another office.
 
 ```python
-from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
+from core.helpers import get_settings
 from core.database import get_database
 from core.security import has_scope, roles_required
 
 routes = Blueprint("offices", __name__)
 
 def offices():
-    labels = current_app.config["STARTER_SETTINGS"]["app"]["scopes"]
+    labels = get_settings()["app"]["scopes"]
     return {k: labels[k] for k in ("north", "south") if has_scope(k)}
 
 @routes.get("/")

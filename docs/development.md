@@ -281,15 +281,16 @@ See [formatted reports](word-templates.md#formatted-reports-and-photographs) for
 Use this within an authorized Flask download handler.
 
 ```python
-from flask import abort, send_file
+from flask import abort
+from core.helpers import download_file
 from core.excel import ExcelExportError, to_xlsx
 
 try:
     data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
 except ExcelExportError as exc:
     abort(400, description=str(exc))
-return send_file(data, as_attachment=True, download_name="inventory.xlsx",
-                 mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+return download_file(data, "inventory.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 ```
 
 Pass labels and rows as ordered sequences or iterators, up to 64 columns
@@ -308,14 +309,15 @@ must authorize access and select the columns and records. For example, inside
 an authorized Flask handler, you can return a download like this.
 
 ```python
-from flask import abort, send_file
+from flask import abort
+from core.helpers import download_file
 from core.csv_export import CsvExportError, to_csv
 
 try:
     data = to_csv(["Tag", "Name"], [("00123", "Γραφείο")])
 except CsvExportError as exc:
     abort(400, description=str(exc))
-return send_file(data, as_attachment=True, download_name="items.csv", mimetype="text/csv")
+return download_file(data, "items.csv", mimetype="text/csv")
 ```
 
 The helper returns a rewound `BytesIO` with UTF-8, no BOM, comma separators,

@@ -11,6 +11,8 @@ sections:
         url: /configuration.html
   - title: Build an app
     items:
+      - title: Developer helper reference
+        url: /helpers.html
       - title: Development and exports
         url: /development.html
       - title: Accounts and permissions

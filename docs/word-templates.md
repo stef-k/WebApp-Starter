@@ -27,6 +27,7 @@ connection or restart is required on the server.
    The stock example has no Word route unless you add it.
 
 ```python
+from flask import current_app
 from core.word import WordExportError, download_document, render_docx
 
 @routes.get("/export.docx")

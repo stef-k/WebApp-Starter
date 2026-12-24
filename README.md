@@ -45,6 +45,7 @@ cd ../OfficeOrders
 ```
 
 Next, [install dependencies and build your executable](docs/development.md#develop-and-build-from-source).
+See the [developer helper reference](docs/helpers.md) for Python and Jinja examples.
 
 ## Which configuration file should I edit?
 
