@@ -5,10 +5,12 @@ from openpyxl import load_workbook
 from core.excel import ExcelExportError, to_xlsx, MAX_DATA_ROWS
 
 def test_strings_are_literal_even_if_formula():
-    stream = to_xlsx(("Tag", "Name", "Other"), [("00123", "=1+1", 'Αθήνα'), ("+123", "-10", "@foo"), ("", date(2026,1,1), True)])
+    rows = [("00123", "=1+1", "Αθήνα"), ("+123", "-10", "@foo"), ("", date(2026,1,1), True)]
+    stream = to_xlsx(iter(("Tag", "Name", "Other")), (iter(row) for row in rows), sheet_name="Αθήνα")
     wb = load_workbook(stream)
     try:
         ws = wb.active
+        assert ws.title == "Αθήνα"
         for address, expected in {"A2":"00123", "B2":"=1+1", "C2":"Αθήνα", "A3":"+123", "B3":"-10", "C3":"@foo"}.items():
             assert ws[address].value == expected
             assert ws[address].data_type == "s"
@@ -29,3 +31,22 @@ def test_wrong_shape_and_limit():
     with pytest.raises(ExcelExportError, match="10,000"):
         to_xlsx(["A"], ([i] for i in range(MAX_DATA_ROWS + 1)))
 
+
+def test_reject_ambiguous_fields():
+    for value in ({"id": "00123", "name": "Pen"}, "AB", b"AB"):
+        with pytest.raises(ExcelExportError):
+            to_xlsx(["ID", "Name"], [value])
+        with pytest.raises(ExcelExportError):
+            to_xlsx(value, [])
+
+    def too_wide():
+        yield from ("00123", "extra")
+        pytest.fail("Consumed fields beyond the first excess column")
+
+    with pytest.raises(ExcelExportError, match="column count"):
+        to_xlsx(["ID"], [too_wide()])
+
+
+def test_invalid_worksheet_xml():
+    with pytest.raises(ExcelExportError):
+        to_xlsx(["ID"], [["00123"]], sheet_name="Q1\x01North")

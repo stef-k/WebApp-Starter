@@ -292,9 +292,12 @@ return send_file(data, as_attachment=True, download_name="inventory.xlsx",
                  mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 ```
 
-Pass explicit column labels and tuples of values, up to 64 columns and
-10,000 rows. Convert mappings to tuples in the intended column order.
-Use a fixed worksheet title. Pass large identifiers as strings. Strings
+Pass labels and rows as ordered sequences or iterators, up to 64 columns
+and 10,000 rows. Select mapping values in column order, for example
+`(item["tag"], item["name"])`. A single text field needs a one-element tuple
+such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
+`ExcelExportError` when used as rows. Use a valid worksheet title of at most
+31 characters without XML control characters. Pass large identifiers as strings. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
 In inventory, the export includes all matching pages, in the chosen order.
 
