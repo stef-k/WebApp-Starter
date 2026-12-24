@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from core.bootstrap import create_app
-from core.config import ConfigError, load_settings
+from core.config import ConfigError, example_text, load_settings
 from core.server import run
 from core.security import prompt_password
 from core.database import Database
@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
             if named:
                 print(f"Verified account backup: {Accounts(settings).backup()}")
         elif args.check_config:
+            example_text(settings.defaults, root=settings.resource_dir)
             create_app(settings)
             print("Configuration and routes are valid.")
         else:

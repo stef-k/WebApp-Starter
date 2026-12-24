@@ -337,7 +337,7 @@ text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and styling pages with the bundled Bootstrap assets.
 
-The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
+The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts. For the same HTTP method, changing only a path parameter name does not create a distinct route. For example, `/orders/<int:id>` and `/orders/<int:order_id>` conflict.
 
 ```text
 main.py                   CLI and startup

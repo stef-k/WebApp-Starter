@@ -315,6 +315,10 @@ For a systemd service use that command as ExecStart, run under a dedicated non-r
 4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.
 5. Verify the records and ordinary user workflows. If needed, a deleted settings.example.toml is regenerated from the new defaults on startup; an existing reference stays as-is until deliberately removed. Never delete active settings.toml.
 
+The server reserves the configured port before applying business database
+migrations. If the port is busy, the business schema stays unchanged.
+The app starts handling requests only after preparation succeeds.
+
 Normal startup in named-account mode upgrades account schemas v1–v4 to
 v5, even with sign-in tracking disabled. This also applies to restored copies.
 Existing notes, declared scope assignments and display names survive.

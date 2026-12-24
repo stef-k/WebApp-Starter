@@ -28,7 +28,8 @@ example, after setting up the app, stop it and check the edited settings.
 .\run.cmd --data-dir C:\Orders\Data --check-config
 ```
 
-This checks configuration and route registration. It cannot replace a test
+This checks configuration, setting descriptions and route registration without
+writing installation files. It cannot replace a test
 launch, a database migration or first-time password setup. Without an explicit
 folder, see [per-user locations](running.md#package-selection-and-settings).
 Give each application its own data folder, including on shared hosts.

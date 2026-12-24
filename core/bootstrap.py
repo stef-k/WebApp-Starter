@@ -1,5 +1,6 @@
 """Flask composition root. Business routes are registered before fallback routes."""
 from pathlib import Path
+import re
 from typing import Callable
 from urllib.parse import urlencode
 
@@ -24,16 +25,22 @@ def _public_file(settings: Settings, relative: str):
         return None
     return send_file(candidate, conditional=True)
 
+# Retain the converter and its arguments, ignoring only the handler parameter name.
+_PARAMETER = re.compile(r"<(\w+(?:\(.*?\))?:)?\w+>")
+
+
 def _check_routes(app: Flask) -> None:
-    seen: set[tuple[str, str, str | None]] = set()
+    seen = {}
     for rule in app.url_map.iter_rules():
-        for method in rule.methods or ():
+        pattern = _PARAMETER.sub(r"<\1>", rule.rule)
+        for method in sorted(rule.methods or ()):
             if method == "OPTIONS":
                 continue
-            key = (rule.rule, method, rule.subdomain)
+            key = (pattern, method, rule.subdomain, rule.host, rule.websocket)
             if key in seen:
-                raise ConfigError(f"Conflicting route: {method} {rule.rule}")
-            seen.add(key)
+                raise ConfigError(f"Conflicting route: {method} {rule.rule} ({seen[key]} and {rule.endpoint})")
+            seen[key] = rule.endpoint
+
 
 def _page_url(page):
     # A query-only link keeps the current route, including any path parameters.
