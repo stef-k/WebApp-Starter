@@ -176,3 +176,10 @@ def test_page_boundaries_and_large_navigation(inventory):
         )
         assert "Page 501 of 40000" in html and 'aria-current="page"' in html
         assert html.count("href=") <= 8 and '?page=40000"' in html
+
+
+def test_inventory_requires_its_templates(inventory):
+    _, settings = inventory
+    (settings.template_dir / "inventory_form.html").unlink()
+    with pytest.raises(ConfigError, match="paths.templates.*inventory_form.html"):
+        create_app(settings, register=register)

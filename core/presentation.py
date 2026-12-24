@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from flask import Flask, render_template, request, send_file
+from jinja2 import TemplateError
 from werkzeug.exceptions import HTTPException, InternalServerError
 
 from .config import ConfigError
@@ -18,6 +19,15 @@ class StarterApp(Flask):
             response.set_data(render_template("starter_error.html", code=rv.code, name=rv.name,
                                               message=message, server_error=rv.code == 500))
         return response
+
+
+def require_templates(app: Flask, *names: str) -> None:
+    """Load the app's required templates during registration without rendering them."""
+    for name in names:
+        try:
+            app.jinja_env.get_template(name)
+        except (TemplateError, OSError, UnicodeError) as exc:
+            raise ConfigError(f"Check paths.templates and the required template {name}: {exc}") from exc
 
 
 def register_assets(app: Flask, root: Path) -> None:

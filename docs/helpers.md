@@ -51,6 +51,11 @@ any command-line override. Neither creates files. Both raise `RuntimeError`
 outside an application context. During startup, `register(app)` can read
 `app.config["STARTER_SETTINGS"]` directly before a context exists.
 
+In `register(app)`, call `core.presentation.require_templates(app, "about.html")`
+after registering your routes. Pass additional filenames as separate arguments.
+Startup and `--check-config` load these templates without rendering them. Update
+the list when replacing the demo views. Static-only apps can omit the call.
+
 For standalone tools, `from core.config import load_settings, ConfigError`.
 `load_settings(root=None, data_dir=None)` accepts keyword-only paths, validates
 configuration and returns a `Settings` object with `.values`, `.defaults` and

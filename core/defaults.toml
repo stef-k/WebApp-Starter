@@ -55,8 +55,8 @@ track_last_login = false
 filename = "app.sqlite"
 
 [paths]
-# Relative directory within app/ containing publicly served assets. Must not overlap templates or private data; cannot be an absolute path or escape app/.
+# Public asset folder relative to app/. Use forward slashes on all platforms. Must not overlap templates or private data; cannot be an absolute path or escape app/.
 static = "static"
-# Relative directory within app/ containing application templates. Must not overlap static assets or private data; cannot escape app/.
+# Template folder relative to app/. Use forward slashes on all platforms. Must not overlap static assets or private data; cannot escape app/.
 templates = "templates"
 

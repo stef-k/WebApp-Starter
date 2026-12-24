@@ -93,6 +93,11 @@ static = "ui/public"
 templates = "ui/views"
 ```
 
+Use forward slashes even on Windows. In a double-quoted TOML string,
+`\t` means a tab. For example, write `"ui/templates"` for a nested folder.
+Run `--check-config` after changing paths. If it names a required template,
+check the selected folder and confirm the file shipped in your package.
+
 This packages `app/ui/public` and `app/ui/views` in their original locations.
 Keep private files out of both directories. A local `settings.toml` override
 can select an existing packaged folder but cannot add files. Extract the

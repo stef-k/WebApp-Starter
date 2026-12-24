@@ -17,6 +17,6 @@ CORE_HELP = {
     ("authentication", "secure_cookie"): "true sends session cookies only over HTTPS (use with a trusted HTTPS reverse proxy); false permits HTTP. HTTP does not protect credentials or cookies in transit.",
     ("authentication", "track_last_login"): "Named accounts only. Set true to show administrators the latest successful sign-in (UTC). False stops tracking and hides saved times without erasing them.",
     ("database", "filename"): "Local business database filename ending .sqlite or .db; 1–81 stem characters (letters/digits/underscore/dot/hyphen, starting alphanumeric). Choose before first initialization; do not rename a live database.",
-    ("paths", "static"): "Relative directory within app/ containing publicly served assets. Must not overlap templates or private data; cannot be an absolute path or escape app/.",
-    ("paths", "templates"): "Relative directory within app/ containing application templates. Must not overlap static assets or private data; cannot escape app/.",
+    ("paths", "static"): "Public asset folder relative to app/. Use forward slashes on all platforms. Must not overlap templates or private data; cannot be an absolute path or escape app/.",
+    ("paths", "templates"): "Template folder relative to app/. Use forward slashes on all platforms. Must not overlap static assets or private data; cannot escape app/.",
 }
