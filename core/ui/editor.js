@@ -10,13 +10,13 @@ function fragment(html) {
     // Template contents are inert, including images and style resources.
     const template = document.createElement('template');
     template.innerHTML = html;
+    template.content.querySelectorAll('script,style,link,iframe,object,embed,svg,math,video,audio,source,template').forEach(el => el.remove());
     return template;
 }
 
 function prepare(html, paste = false) {
     const template = fragment(html);
     const root = template.content;
-    root.querySelectorAll('script,style,link,iframe,object,embed,svg,math,video,audio,source,template').forEach(el => el.remove());
     for (const img of root.querySelectorAll('img')) {
         if (paste || !img.dataset.uploadId || img.hasAttribute('src') || img.hasAttribute('srcset')) {
             img.replaceWith(img.alt || '');
@@ -159,7 +159,8 @@ function editorOptions(field, element, images) {
                     // An image-only HTML wrapper becomes empty on paste. Letting it
                     // replace the selection would lose edits even if the upload fails.
                     const html = data.getData('text/html');
-                    const text = html ? fragment(prepare(html, true)).content.textContent : data.getData('text/plain');
+                    // Check before prepare() replaces an image with its alt text.
+                    const text = html ? fragment(html).content.textContent : data.getData('text/plain');
                     if (text.trim()) return false;
                     event.preventDefault();
                     return true;
