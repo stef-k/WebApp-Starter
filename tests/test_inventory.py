@@ -1,4 +1,6 @@
 import csv
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 import io
 import re
 import shutil
@@ -52,7 +54,8 @@ def test_inventory_uses_overridden_index_and_auth(inventory):
     assert c.get("/export").status_code == 302
     csrf = sign_in(c)
     assert b"Equipment" in c.get("/").data
-    assert b"No matching equipment" in c.get("/").data
+    empty = c.get("/?page=9").text
+    assert "No matching equipment" in empty and 'aria-label="Pagination"' not in empty
     assert c.post("/items/new", data={"tag":"1","name":"wrong"}).status_code == 400
     assert add(c, csrf).status_code == 302
     assert b"Desk" in c.get("/").data
@@ -73,11 +76,17 @@ def test_search_pagination_and_export_all_matching(inventory):
     for tag in ("001", "002", "=1+1"):
         assert add(c, csrf, tag=tag, name="Έπιπλο", location="ΓΡΑΦΕΙΟ").status_code == 302
     assert add(c, csrf, tag="X", name="Other").status_code == 302
-    response = c.get("/?q=γραφειο")
+    response = c.get("/?q=γραφειο&sort=name&direction=desc&tag=a&tag=b&page=bad&page=3")
     # Greek accent is preserved; location uppercase intentionally has no accent.
     assert b"3 records" in response.data
     assert b"Page 1 of 2" in response.data
-    assert b"Page 2 of 2" in c.get("/?q=γραφειο&page=2").data
+    link = unescape(re.search(r'rel="next" href="([^"]+)"', response.text)[1])
+    assert parse_qs(urlsplit(link).query) == {
+        "q": ["γραφειο"], "sort": ["name"], "direction": ["desc"], "tag": ["a", "b"], "page": ["2"]
+    }
+    last = c.get("/" + link).text
+    assert "Page 2 of 2" in last and 'rel="next"' not in last and "Other" not in last
+    assert "Page 2 of 2" in c.get("/?q=γραφειο&page=999").text
     rejected = c.get("/export.csv?q=γραφειο")
     assert rejected.status_code == 400 and "XLSX" in rejected.text
     assert "Content-Disposition" not in rejected.headers
@@ -146,3 +155,24 @@ def test_required_feature_cannot_be_disabled(inventory):
     with pytest.raises(ConfigError, match="requires"):
         create_app(load_settings(root=settings.resource_dir,data_dir=settings.data_dir), register=register)
 
+
+
+def test_page_boundaries_and_large_navigation(inventory):
+    from flask import render_template_string
+    from core.pagination import paginate
+
+    empty = paginate(0, -1)
+    assert (empty.page, empty.pages, empty.offset, empty.prev_page, empty.next_page) == (1, 1, 0, None, None)
+    with pytest.raises(ValueError):
+        paginate(10, per_page=0)
+    with pytest.raises(ValueError):
+        paginate(-1)
+    with pytest.raises(TypeError):
+        paginate(1, True)
+    with inventory[0].test_request_context("/"):
+        html = render_template_string(
+            '{% from "components/pagination.html" import render_pagination %}{{ render_pagination(p) }}',
+            p=paginate(1_000_000, 501),
+        )
+        assert "Page 501 of 40000" in html and 'aria-current="page"' in html
+        assert html.count("href=") <= 8 and '?page=40000"' in html

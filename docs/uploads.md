@@ -47,7 +47,7 @@ def upload_error(exc):
 
 
 def equipment(item_id):
-    if not current_app.config["STARTER_SETTINGS"]["features"]["uploads"]:
+    if not get_settings()["features"]["uploads"]:
         abort(404)
     try:
         return logic.get_record(item_id)

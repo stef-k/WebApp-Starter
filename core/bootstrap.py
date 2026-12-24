@@ -1,6 +1,7 @@
 """Flask composition root. Business routes are registered before fallback routes."""
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlencode
 
 from flask import Flask, render_template, request, send_file
 from jinja2 import ChoiceLoader, FileSystemLoader
@@ -34,6 +35,13 @@ def _check_routes(app: Flask) -> None:
                 raise ConfigError(f"Conflicting route: {method} {rule.rule}")
             seen.add(key)
 
+def _page_url(page):
+    # A query-only link keeps the current route, including any path parameters.
+    query = request.args.to_dict(flat=False)
+    query["page"] = [page]
+    return "?" + urlencode(query, doseq=True)
+
+
 def _without_images(value, *, image_url=None):
     """Disabled installations never invoke an application image resolver."""
     return richtext(value)
@@ -47,6 +55,7 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
     ])
     app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
+    app.jinja_env.globals["starter_page_url"] = _page_url
     uploads = settings.values["features"]["uploads"]
     app.jinja_env.filters["richtext"] = richtext if uploads else _without_images
     from .security import accounts_mode, current_account, has_role, has_scope, is_authenticated, init_auth

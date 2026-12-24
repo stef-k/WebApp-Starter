@@ -16,8 +16,8 @@ def index():
     q, sort, direction = _search()
     page = request.args.get("page", 1, type=int)
     size = get_settings()["app"]["settings"]["page_size"]
-    rows, count, pages, page = logic.list_records(q, sort, direction, page, size)
-    return render_template("inventory_list.html", rows=rows, total=count, pages=pages, page=page, q=q, sort=sort, direction=direction, statuses=logic.STATUSES)
+    rows, pagination = logic.list_records(q, sort, direction, page, size)
+    return render_template("inventory_list.html", rows=rows, pagination=pagination, q=q, sort=sort, direction=direction, statuses=logic.STATUSES)
 
 @routes.route("/items/new", methods=["GET", "POST"])
 @roles_required("admin", "editor")
