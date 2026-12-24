@@ -1,6 +1,6 @@
 # Account fields and permissions
 
-Start with the [authentication settings](../README.md#optional-authentication).
+Start with the [authentication settings](running.md#optional-authentication).
 The examples assume an app-owned Flask Blueprint named `routes`.
 
 ## Account fields

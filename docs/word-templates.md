@@ -12,12 +12,12 @@ connection or restart is required on the server.
    administrator and editor roles, search, ordering and 10,000-record limit.
    Set a smaller limit in your application if the report needs it. Each
    simultaneous download holds its document and serialized bytes in memory.
-2. [Build the inventory example](../examples/inventory/README.md#developer),
+2. [Build the inventory example](development.md#an-independent-example-equipment-inventory),
    extract it and complete first-run setup in a separate test data directory.
    Leave the existing settings and credentials there.
 3. Create `documents/` in that **data directory** (the absolute
    `--data-dir` if supplied). Copy
-   [inventory.docx](../examples/inventory/inventory.docx) there as
+   `examples/inventory/inventory.docx` there as
    `documents/inventory.docx`. Nothing installs or seeds it automatically.
 4. Sign in, add a few records and open `/export.docx`. Try
    `/export.docx?q=Office&sort=tag&direction=asc` to check a filtered report.
@@ -113,7 +113,7 @@ display literal text.
 
 After authorizing the viewer and loading the saved record, choose either
 path below. Both return control to your route for further edits and
-`download_document`. The [working route](../examples/inventory/images/reports.py)
+`download_document`. The `examples/inventory/images/reports.py`
 shows the role, scope and attachment checks.
 
 ```python

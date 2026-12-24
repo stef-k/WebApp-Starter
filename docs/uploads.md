@@ -136,7 +136,7 @@ example refuses a record deletion with attachments while uploads are off.
                 delete_upload(conn, file["id"])
 ```
 
-[Build and start the inventory app](../examples/inventory/README.md#developer)
+[Build and start the inventory app](development.md#an-independent-example-equipment-inventory)
 with a fresh data directory. Sign in, add a record and open `/items/1/files`
 for the first item. Select two files, save and download them. Increasing the
 record revision prevents another open form from silently overwriting changes.

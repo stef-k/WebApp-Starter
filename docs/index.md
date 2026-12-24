@@ -1,20 +1,22 @@
 # WebApp-Starter guides
 
-Start with the [package quick start](../README.md#quick-start-for-users-and-administrators)
+Start with the [package quick start](running.md#quick-start-for-users-and-administrators)
 or [create your own application](development.md). Use the source revision
 that matches your package for scripts and examples.
+
+**Learning by example?** Follow the [worked examples](examples.md) from a static site to separate office teams. For settings, see [which file to edit](configuration.md).
 
 ## Run a local or office installation
 
 | Task | Guide |
 | --- | --- |
-| Choose anonymous, shared-password or named access | [Authentication](../README.md#optional-authentication) |
-| Try a working equipment catalog | [Inventory manual](../examples/inventory/README.md) |
+| Choose anonymous, shared-password or named access | [Authentication](running.md#optional-authentication) |
+| Try a working equipment catalog | [Inventory walkthrough](examples.md#one-administrator-and-read-only-visitors) |
 | Start automatically with Windows Task Scheduler or systemd | [Deployment](deployment.md) |
 | Serve a private LAN over HTTPS | [Optional host proxy](https.md) |
 | Schedule snapshots and test recovery | [Backups](backups.md) |
 | Capture bounded startup output | [Diagnostics](diagnostics.md) |
-| Replace an executable and retain data | [Upgrade checklist](../README.md#upgrade-without-moving-data) |
+| Replace an executable and retain data | [Upgrade checklist](running.md#upgrade-without-moving-data) |
 
 ## Develop an application
 
@@ -27,9 +29,3 @@ that matches your package for scripts and examples.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
 - [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
 - [Editable Word templates](word-templates.md) include an inventory form and placement guide.
-
-## Maintain the starter
-
-See the [release process](development.md#maintainer-release-process),
-[feature admission criteria](feature-admission.md) and
-[original admission decisions](admission-v0.2.1.md).

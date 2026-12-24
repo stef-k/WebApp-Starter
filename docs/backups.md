@@ -208,4 +208,4 @@ and, where enabled, sign in with a restored account and confirm its role
 and access. Check for older assignments that should no longer apply.
 Stop with Ctrl+C. Keep the test data private. For a live restore, first stop
 writers and scheduled jobs and preserve the original files and sidecars.
-[Restoring an older snapshot loses subsequent changes](../README.md#upgrade-without-moving-data).
+[Restoring an older snapshot loses subsequent changes](running.md#upgrade-without-moving-data).

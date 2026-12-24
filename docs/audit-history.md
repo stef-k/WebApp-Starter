@@ -1,7 +1,7 @@
 # Record committed inventory changes
 
 In a disposable starter checkout, replace the entire root `app/` directory
-with a copy of [the inventory app](../examples/inventory/app/). Use a fresh
+with a copy of `examples/inventory/app/`. Use a fresh
 data directory. The following edits belong only to that copy. Rebuild your
 own package with the normal build script to ship them.
 
@@ -105,7 +105,7 @@ def delete_record(item_id, revision, actor):
 
 ## Check the copy
 
-1. Enable [named accounts](../examples/inventory/README.md#select-the-access-mode).
+1. Enable [named accounts](running.md#named-accounts-and-lightweight-rbac).
    Create an editor and sign in as that user. Add an item and open its edit
    form twice. Save one edit, then submit the stale tab. Expect a conflict.
 2. As an administrator, inspect `SELECT * FROM equipment_events ORDER BY event_id`
