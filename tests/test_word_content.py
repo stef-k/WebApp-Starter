@@ -80,3 +80,5 @@ def test_missing_or_unapproved_image_aborts_export():
         add_richtext(create_document(), '<img src="https://example.invalid/file">')
     with pytest.raises(WordExportError):
         add_richtext(create_document(), f"<ol><li>One</li>{PHOTO}<li>Two</li></ol>")
+    with pytest.raises(WordExportError):
+        add_richtext(create_document(), f"<table><caption>{PHOTO}</caption><tr><td>A</td></tr></table>")

@@ -178,6 +178,10 @@ class _Writer:
 def append_content(document, html, resolve_image):
     """Render a sanitized fragment using the destination document's own parts."""
     clean = sanitize_html(html)
+    if "<table>" in clean:
+        # Removing unsupported wrappers such as caption can leave images outside
+        # cells. Let the HTML5 parser move that content before the table.
+        clean = sanitize_html(clean)
     if clean:
         root = fromstring("<div>" + clean + "</div>")
         _Writer(document, resolve_image, document._block_width).contents(root)
