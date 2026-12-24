@@ -8,16 +8,15 @@ from itertools import islice
 from datetime import date, datetime
 from io import BytesIO
 
-MAX_DATA_ROWS = 10000
-MAX_COLUMNS = 64
-_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+from .export_data import INVALID_XML, MAX_COLUMNS, MAX_DATA_ROWS
+
 
 class ExcelExportError(ValueError):
     """The data cannot be represented without loss or exceeds the supported size."""
 
 def _cell_value(cell, value):
     if isinstance(value, str):
-        if len(value.encode("utf-16-le", errors="surrogatepass")) // 2 > 32767 or _INVALID_XML.search(value):
+        if len(value.encode("utf-16-le", errors="surrogatepass")) // 2 > 32767 or INVALID_XML.search(value):
             raise ExcelExportError("A text cell contains characters or a length unsupported by Excel")
         cell.value = value
         # Treat *all* supplied strings literally, including formulas and
@@ -59,7 +58,7 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
     if not 1 <= len(names) <= MAX_COLUMNS or not all(isinstance(s, str) and s.strip() for s in names):
         raise ExcelExportError("Supply 1–64 nonempty column labels")
     if (not isinstance(sheet_name, str) or not sheet_name or len(sheet_name) > 31
-            or _INVALID_XML.search(sheet_name) or re.search(r'[\\/:?*\[\]]', sheet_name)):
+            or INVALID_XML.search(sheet_name) or re.search(r'[\\/:?*\[\]]', sheet_name)):
         raise ExcelExportError("Invalid worksheet title")
     wb = Workbook()
     try:

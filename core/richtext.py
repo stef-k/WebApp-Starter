@@ -23,6 +23,7 @@ _ATTRIBUTES.update(a={"href"}, ol={"start"}, img={"data-upload-id", "alt", "widt
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 _IMAGE_ID = re.compile("[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}")
 _ALIGN = {"left", "center", "right"}
+_MAX_BYTES = 256 * 1024
 
 
 def _image_id(attrs):
@@ -33,7 +34,7 @@ def _image_id(attrs):
 
 
 def _check_size(value):
-    if not isinstance(value, str) or len(value.encode("utf-8", errors="surrogatepass")) > 256 * 1024:
+    if not isinstance(value, str) or len(value.encode("utf-8", errors="surrogatepass")) > _MAX_BYTES:
         raise RichTextError("Use at most 256 KiB of UTF-8 rich text.")
 
 
@@ -96,10 +97,10 @@ def _tag(tag, attrs):
 class _Fragment(_Limits):
     """Project only sanitizer output onto the shared storage and display vocabulary."""
 
-    def __init__(self, submitting, display, image_url):
+    def __init__(self, submitting, display):
         super().__init__(submitting)
         self.display = display
-        self.image_url = image_url
+        self.images = {}
         self.ids = {}
         self.output = []
 
@@ -125,23 +126,35 @@ class _Fragment(_Limits):
             return alt
         self.ids[uid] = None
         fields = {"data-upload-id": uid}
-        if self.display:
-            try:
-                url = self.image_url(uid) if self.image_url else None
-            except Exception:
-                # A failed application lookup must not expose diagnostics or interrupt the page.
-                logging.getLogger(__name__).warning("Could not resolve a rich text image")
-                return alt
-            if not _local(url):
-                return alt
-            fields = {"src": url}
         width = attrs.get("width", "")
         if re.fullmatch("[1-9][0-9]{0,3}", width) and int(width) <= 4096:
             fields["width"] = width
         for key in ("alt", "data-align"):
             if key in attrs and (key == "alt" or attrs[key] in _ALIGN):
                 fields[key] = attrs[key]
+        if self.display:
+            self.images[len(self.output)] = fields
         return _tag("img", fields)
+
+    def render_images(self, image_url):
+        # Resolve only after checking the stored markup. Bound extra URL bytes
+        # separately so later images can fall back without losing the report.
+        remaining = _MAX_BYTES
+        for index, fields in self.images.items():
+            uid = fields["data-upload-id"]
+            self.output[index] = escape(fields.get("alt", ""))
+            try:
+                url = image_url(uid) if image_url else None
+                if not isinstance(url, str) or len(url) > 4096 or not _local(url):
+                    continue
+                size = len(escape(url).encode("utf-8"))
+            except Exception:
+                logging.getLogger(__name__).warning("Could not resolve a rich text image")
+                continue
+            if size <= remaining:
+                remaining -= size
+                del fields["data-upload-id"]
+                self.output[index] = _tag("img", {"src": url, **fields})
 
 
 def _clean(value, *, submitting=False, display=False, image_url=None):
@@ -149,7 +162,7 @@ def _clean(value, *, submitting=False, display=False, image_url=None):
 
     _check_size(value)
     limits = _Limits(submitting)
-    fragment = _Fragment(submitting, display, image_url)
+    fragment = _Fragment(submitting, display)
     try:
         limits.feed(value)
         limits.close()
@@ -162,6 +175,9 @@ def _clean(value, *, submitting=False, display=False, image_url=None):
         raise RichTextError("Use valid Unicode and HTML formatting.") from exc
     result = "".join(fragment.output)
     _check_size(result)
+    if fragment.images:
+        fragment.render_images(image_url)
+        result = "".join(fragment.output)
     return result, list(fragment.ids)
 
 
