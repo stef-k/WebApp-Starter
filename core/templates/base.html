@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-app="{{ config.STARTER_SETTINGS.app.id }}">
+<html lang="en" data-app="{{ config.STARTER_SETTINGS.app.id }}"{% if config.STARTER_SETTINGS.features.uploads %} data-uploads-enabled{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

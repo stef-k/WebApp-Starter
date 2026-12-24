@@ -27,7 +27,7 @@ FILES = {
              "defaults.toml excel.py presentation.py richtext.py security.py server.py setting_help.py word.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
     "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js "
-                "editor-loader.js editor.js tiptap.min.js tiptap-LICENSES.txt"),
+                "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),
     "core/templates": ("base.html starter_account_menu.html starter_error.html starter_form.html "
                        "starter_login.html starter_password_fields.html starter_user_delete.html "
                        "starter_user_form.html starter_user_password.html starter_user_reset.html "
@@ -37,6 +37,7 @@ FILES = {
     "docs/deployment": ("capture.ps1 capture.sh webapp-backup.service webapp-backup.timer "
                         "webapp.nginx webapp.service"),
     "examples/inventory": "README.md inventory.docx",
+    "examples/inventory/images": "0002_reports.sql reports.py report.html",
     "examples/inventory/app": "__init__.py defaults.toml logic.py routes.py settings-help.toml",
     "examples/inventory/app/migrations": "0001_inventory.sql",
     "examples/inventory/app/templates": ("inventory_conflict.html inventory_delete.html "

@@ -1,6 +1,7 @@
 """Install the documented attachment example in the disposable inventory build."""
 from io import BytesIO
 import re
+import shutil
 import tomllib
 import urllib.error
 import urllib.request
@@ -24,6 +25,12 @@ def install_example(project):
             file.write("\n" + guide.split("```python\n")[block].split("```")[0])
     form = guide.split("```html\n")[1].split("```")[0]
     (app / "templates/attachments.html").write_text(form, encoding="utf-8")
+    images = app.parent / "images"
+    shutil.copy2(images / "0002_reports.sql", app / "migrations")
+    shutil.copy2(images / "report.html", app / "templates")
+    shutil.copy2(images / "reports.py", app)
+    with (app / "routes.py").open("a", encoding="utf-8") as routes:
+        routes.write("\nfrom . import reports\n")
 
 
 def rejected(opener, request, status):

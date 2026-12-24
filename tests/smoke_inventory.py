@@ -54,7 +54,7 @@ def check_xlsx(opener, origin):
 
 def check_ui_assets(get, login):
     base = ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js", "editor-loader.js")
-    for name in (*base, "editor.js", "tiptap.min.js"):
+    for name in (*base, "editor.js", "editor-images.js", "tiptap.min.js"):
         path = f"/_starter/{name}"
         assert (path in login) == (name in base)
         assert get(path) == (ROOT / "core/ui" / name).read_bytes().decode()
