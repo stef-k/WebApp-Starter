@@ -64,7 +64,12 @@ function imageControls(editor) {
         panel.hidden = node?.type.name !== 'localImage';
         if (panel.hidden) return;
         alt.value = node.attrs.alt || '';
-        width.value = node.attrs.width || editor.view.nodeDOM(from)?.clientWidth || 320;
+        // Use the entire slider for the visible column. A wider stored width
+        // remains unchanged until the user actually moves the slider.
+        const image = editor.view.nodeDOM(from);
+        width.max = Math.min(4096, image.parentElement.clientWidth || editor.view.dom.clientWidth);
+        width.value = node.attrs.width || image.clientWidth || 320;
+        width.setAttribute('aria-valuetext', width.value + ' pixels');
         align.value = node.attrs['data-align'] || 'left';
     });
     const set = attrs => editor.chain().updateAttributes('localImage', attrs)
