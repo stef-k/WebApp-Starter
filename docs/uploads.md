@@ -147,6 +147,9 @@ If any file fails, the whole record update rolls back. Staged files expire.
 - Pass a Flask file from `request.files` to `save_upload(file, draft=draft)`.
   The limit is 10 MiB per file. Accept JPEG (`.jpeg`, `.jpg`), PNG or WebP
   single still images up to 25 million pixels, PDF, DOCX, XLSX or UTF-8 CSV.
+  Native builds omit Pillow’s unused AVIF plugin to keep archives small.
+  If custom app code independently needs AVIF, remove the
+  `PIL.AvifImagePlugin` exclusion in `scripts/build.py` and rebuild.
   The server decodes the image, checks PDF headers and cross-reference
   offsets, and checks Office package structure without extracting files.
   For Office files the manifest and root relationships are limited to

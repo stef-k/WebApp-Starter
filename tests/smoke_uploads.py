@@ -40,9 +40,11 @@ def check_uploads(opener, origin):
     with opener.open(url, timeout=6) as response:
         form = response.read().decode()
     token = re.search(r'name="_csrf" value="([^"]+)"', form).group(1)
-    photo = BytesIO()
-    Image.new("RGB", (4, 3)).save(photo, format="PNG")
-    files = {"equipment.png": photo.getvalue(), "register.csv": b"tag,name\n00123,Desk\n"}
+    files = {"register.csv": b"tag,name\n00123,Desk\n"}
+    for fmt in ("PNG", "JPEG", "WEBP"):
+        photo = BytesIO()
+        Image.new("RGB", (4, 3)).save(photo, format=fmt)
+        files["equipment." + fmt.lower()] = photo.getvalue()
     uploads = [FileStorage(BytesIO(content), name) for name, content in files.items()]
     boundary, body = encode_multipart({"revision": "1", "files": uploads})
     request = urllib.request.Request(url, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -50,7 +52,7 @@ def check_uploads(opener, origin):
     request.add_header("X-CSRF-Token", token)
     with opener.open(request, timeout=10) as response:
         links = re.findall(r'href="(/items/2/files/[0-9a-f]{32})">([^<]+)</a>', response.read().decode())
-    assert len(links) == 2 and {name for _, name in links} == set(files)
+    assert len(links) == len(files) and {name for _, name in links} == set(files)
     for path, name in links:
         with opener.open(origin + path, timeout=6) as response:
             assert response.headers["Content-Disposition"].startswith("attachment;")
