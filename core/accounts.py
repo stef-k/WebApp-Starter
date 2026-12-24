@@ -134,7 +134,10 @@ class Accounts:
                 conn.execute("ALTER TABLE accounts ADD COLUMN last_login TEXT")
                 conn.execute("PRAGMA user_version=5")
             self._require_admin(conn)
-            # Retire removed grants on startup so reusing a key cannot restore access.
+
+    def retire_removed_scopes(self):
+        """Remove obsolete grants only once the application has passed startup checks."""
+        with self._connection(write=True) as conn:
             rows = conn.execute("SELECT id, scopes FROM accounts WHERE scopes != ''").fetchall()
             for row in rows:
                 retained = ",".join(self._active_keys(row["scopes"]))

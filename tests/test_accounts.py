@@ -333,19 +333,24 @@ def test_private_notes_and_stale_form(demo):
 
 
 def test_scope_declarations_and_grant_lifecycle(tmp_path):
-    base = make_settings(tmp_path, inventory=True)
-    data = base.data_dir
-    defaults = base.resource_dir / "app/defaults.toml"
-    original = defaults.read_text()
+    from core.server import run
+    from main import main
+
+    data = make_settings(tmp_path).data_dir
+    root = tmp_path / "program"
+    shutil.copytree(ROOT / "core", root / "core")
+    shutil.copytree(ROOT / "app", root / "app")
+    defaults = root / "app/defaults.toml"
+    original = defaults.read_text(encoding="utf-8")
     declared = original + '\n[app.scopes]\na="First"\nb="Second"\nab="Combined"\n'
     def read():
-        return load_settings(root=base.resource_dir, data_dir=data)
+        return load_settings(root=root, data_dir=data)
 
     for invalid in ('Ab="Title"', 'a=" "', 'a=4'):
-        defaults.write_text(original + '\n[app.scopes]\n' + invalid)
+        defaults.write_text(original + '\n[app.scopes]\n' + invalid, encoding='utf-8')
         with pytest.raises(ConfigError):
             read()
-    defaults.write_text(declared)
+    defaults.write_text(declared, encoding="utf-8")
     settings = read()
     store = Accounts(settings)
     store.setup("admin", PWD)
@@ -360,16 +365,27 @@ def test_scope_declarations_and_grant_lifecycle(tmp_path):
     active = data / "settings.toml"
     cfg = active.read_text()
     active.write_text(cfg + '\n[app.scopes]\na="Πρώτο"\n', encoding="utf-8")
-    Accounts(read()).prepare()
+    with patch("core.server.create_server"):
+        run(read(), allow_prompt=False)
     assert store.session_user(user["id"], user["revision"]) == user
-    defaults.write_text(original)
+    defaults.write_text(original, encoding="utf-8")
     with pytest.raises(ConfigError, match="app.scopes.a"):
         read()
+    active.write_text(cfg + '\n[app.settings]\nabout_text=4\n')
+    with pytest.raises(ConfigError, match="about_text"):
+        run(read(), allow_prompt=False)
+    assert store.session_user(user["id"], user["revision"]) == user
+
     active.write_text(cfg)
-    Accounts(read()).prepare()
+    with patch("core.config.resources", return_value=root):
+        assert main(["--check-config", "--data-dir", str(data)]) == 0
+    assert store.session_user(user["id"], user["revision"]) == user
+    with patch("core.server.create_server"):
+        run(read(), allow_prompt=False)
     assert store.session_user(user["id"], user["revision"]) is None
-    defaults.write_text(declared)
-    Accounts(read()).prepare()
+    defaults.write_text(declared, encoding="utf-8")
+    with patch("core.server.create_server"):
+        run(read(), allow_prompt=False)
     assert store.authenticate("user", PWD)["scopes"] == ()
 
 

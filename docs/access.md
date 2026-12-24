@@ -75,8 +75,10 @@ south = "South office"
 
 Keys must match `[a-z0-9_-]+`. In `settings.toml`, the same table can override
 existing labels with nonblank text, including translated names. Remove obsolete
-overrides before startup. Changing a label preserves assignments. On normal
-named-account startup, removing a key permanently drops its grants from the
+overrides before startup. Changing a label preserves assignments. On named-account
+startup, the server retires removed keys only after app and route validation,
+database preparation and port binding succeed. A configuration check leaves
+grants untouched. Successful removal permanently drops the grants from the
 active store, including when you remove the final key. Adding the key again
 requires a fresh assignment. Review restored backups for historical grants.
 
