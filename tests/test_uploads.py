@@ -76,3 +76,65 @@ def test_shared_file_deletion_requires_last_link_and_commit(app, tmp_path):
     assert uploads.get_upload(item.id) is None
     upload_cleanup.cleanup(db)
     assert not path.exists()
+
+
+def test_expiry_serializes_against_claim_and_retries_failed_removals(app, tmp_path, monkeypatch):
+    db = get_database()
+    committed, abandoned, expired = stage(), stage(), stage()
+    with db.write() as conn:
+        conn.execute("UPDATE starter_uploads SET created_at=0 WHERE id!=?", (committed.id,))
+    with pytest.raises(uploads.UploadError) as error, db.write() as conn:
+        uploads.commit_upload(conn, expired.id, draft="one")
+    assert error.value.status == 409
+    # A worker arriving during a successful claim must skip the newly committed row,
+    # even if it is now past its 24-hour deadline. This also covers a failed unlink.
+    started = Event()
+    def worker():
+        started.set()
+        upload_cleanup.cleanup(db)
+
+    blocked = tmp_path / "uploads" / abandoned.id
+    original = type(blocked).unlink
+
+    def refuse(path, **kwargs):
+        if path == blocked:
+            raise OSError("Busy")
+        original(path, **kwargs)
+
+    monkeypatch.setattr(type(blocked), "unlink", refuse)
+    monkeypatch.setattr(upload_cleanup, "time", lambda: committed.created_at + upload_cleanup.LIFETIME)
+    with db.write() as conn:
+        thread = Thread(target=worker)
+        thread.start()
+        assert started.wait(2)
+        uploads.commit_upload(conn, committed.id, draft="one")
+    thread.join(10)
+    assert not thread.is_alive()
+    assert blocked.is_file() and not blocked.with_name(expired.id).exists()
+    monkeypatch.setattr(type(blocked), "unlink", original)
+    upload_cleanup.cleanup(db)
+    assert not blocked.exists() and uploads.get_upload(committed.id)
+
+
+def test_failed_cleanup_does_not_change_response_or_prevent_retry(app, monkeypatch, caplog):
+    # Run the worker synchronously here to control both failure modes.
+    clock = 0
+
+    def start(thread):
+        if not clock:
+            raise RuntimeError("launch failed")
+        thread.run()
+
+    monkeypatch.setattr(upload_cleanup, "monotonic", lambda: clock)
+    monkeypatch.setattr(upload_cleanup.Thread, "start", start)
+    def unavailable(db):
+        raise OSError("private file name")
+
+    monkeypatch.setattr(upload_cleanup, "cleanup", unavailable)
+    client = app.test_client()
+    for clock in (0, 6 * 3600):
+        response = client.get("/login")
+        assert response.status_code == 200 and b"Administrator login" in response.data
+    assert "Could not start" in caplog.text and "cleanup failed" in caplog.text
+    assert "private file name" not in caplog.text
+    assert not upload_cleanup._running.locked()
