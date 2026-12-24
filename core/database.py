@@ -83,6 +83,9 @@ class Database:
                 version = 0
             else:
                 version = self._version(conn)
+            if self.settings.values["features"]["uploads"]:
+                from .upload_store import prepare_upload_store
+                prepare_upload_store(conn, self.settings.data_dir)
             for number, path in self.migrations[version:]:
                 # App migrations must be plain SQL; prevent transaction control,
                 # attaching external DBs and modifications of core version metadata.
@@ -180,16 +183,21 @@ class Database:
             os.close(fd)
             temp = Path(filename)
             try:
+                from .upload_store import snapshot_uploads
+
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                target = directory / f"{self.path.stem}-{stamp}-{uuid.uuid4().hex[:8]}.sqlite"
                 dest = sqlite3.connect(temp)
                 try:
                     source.backup(dest)
+                    sidecar = snapshot_uploads(dest, self.settings.data_dir, target)
                     if dest.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                         raise ConfigError("Backup integrity verification failed")
                 finally:
                     dest.close()
-                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                target = directory / f"{self.path.stem}-{stamp}-{uuid.uuid4().hex[:8]}.sqlite"
                 os.link(temp, target)
+                if sidecar is not None:
+                    (sidecar / "COMPLETE").touch(exist_ok=False)
                 return target
             finally:
                 temp.unlink(missing_ok=True)

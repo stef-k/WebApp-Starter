@@ -63,6 +63,8 @@ def _validate(config: dict) -> None:
             raise ConfigError(f"Invalid app.scopes identifier {key!r}. Use lowercase letters, digits, '-' or '_'.")
         if not isinstance(label, str) or not label.strip():
             raise ConfigError(f"app.scopes.{key} must have a nonblank text label")
+    if features["uploads"] and not features["database"]:
+        raise ConfigError("features.uploads requires features.database")
     if not server["host"].strip() or any(c.isspace() for c in server["host"]):
         raise ConfigError("server.host must be a hostname or IP address")
     if not 1 <= server["port"] <= 65535:

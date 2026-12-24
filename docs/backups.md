@@ -31,6 +31,32 @@ SQLite snapshots omit optional Word templates. Copy the complete private
 `documents/` directory while authors are not editing it. Store these trusted
 files separately from untrusted uploads, even in installations without SQLite.
 
+## Attachment backups
+
+Use the usual `--backup` command. Once the business database has upload
+metadata, the command pairs each business snapshot with a sibling directory.
+For example, keep `app-20261224T120000Z-12345678.sqlite` and
+`app-20261224T120000Z-12345678.uploads/` together. This applies even when
+`features.uploads` has since been turned off. With `features.database` off,
+the command skips both. Stop all writers and separately preserve the business
+store with its SQLite sidecars and entire private uploads folder in that case.
+
+The snapshot includes committed files with generic owners or app-managed
+links. Drafts and pending deletions are removed from the copy. A user with
+an unfinished form must upload the files again after restoration. The command
+checks byte counts and SHA-256 digests against the snapshot and writes
+`COMPLETE` inside the attachment directory last. This marker covers the
+business backup only. A later account backup failure still fails the command.
+
+Require a successful exit and the matching complete pair. A missing file,
+concurrent deletion, changed contents or insufficient space can leave a
+partial directory. Keep the last good set. Check the source files, permissions
+and free space, then retry with all writers stopped. Never combine attempts
+or supply a missing marker by hand.
+
+For a [local attachment example](uploads.md), the server needs read and
+write access to the private folder. Keep trusted Word templates separate.
+
 ## Linux systemd
 
 Review [webapp-backup.service](deployment/webapp-backup.service) and
@@ -149,6 +175,13 @@ Never replace a live backup directory.
    (inventory uses `inventory.sqlite`). Copy the named account snapshot as
    `.starter-accounts.sqlite`. Skip disabled stores. Confirm every required
    file is present before startup to avoid initializing an empty database.
+   For an attachment backup, first check the matching `COMPLETE` marker.
+   Copy all files except that marker into a new empty `uploads/` folder
+   inside the test data directory. Never merge with newer files. Before
+   starting, run `webapp --data-dir <absolute-test-directory> --backup` on
+   the copy with the business database enabled. This verifies every required
+   file against restored metadata. Stop on failure. After startup, open a
+   known attachment with an authorized account if uploads are enabled.
 3. In the **test copy only**, set `server.host` to `"127.0.0.1"`,
    `server.port` to an unused port such as `5013` and `server.open_browser`
    to `false`. For loopback HTTP testing of a copy normally served via HTTPS,

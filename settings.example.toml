@@ -26,6 +26,8 @@ open_browser = false
 [features]
 # true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.
 database = false
+# Enable private local attachments. Requires database = true. Disabling preserves existing files and metadata.
+uploads = false
 # true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.
 authentication = false
 

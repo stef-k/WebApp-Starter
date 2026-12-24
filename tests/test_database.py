@@ -140,3 +140,86 @@ def test_failing_initial_migration_leaves_no_database(project):
     assert not db.path.exists()
     assert not db.marker.exists()
 
+
+
+def test_enable_uploads_on_existing_store(project):
+    root, data = project
+    db = database(project)
+    db.prepare()
+    with db.read() as conn:
+        assert not conn.execute("PRAGMA table_info(starter_uploads)").fetchall()
+    settings = data / "settings.toml"
+    settings.write_text("[features]\nuploads=true\n")
+    with pytest.raises(ConfigError, match="database"):
+        database(project)
+    settings.write_text("[features]\ndatabase=true\nuploads=true\n")
+    enabled = database(project)
+    create_app(enabled.settings)
+    assert not (data / "uploads").exists()
+    enabled.backup()  # Pre-upgrade backup must not require the new schema.
+    enabled.prepare()
+    assert (data / "uploads").is_dir()
+    with enabled.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM starter_uploads").fetchone()[0] == 0
+
+
+def test_upload_schema_precedes_app_migrations_and_detects_collisions(project):
+    root, data = project
+    (data / "settings.toml").write_text("[features]\ndatabase=true\nuploads=true\n")
+    migration = root / "app/migrations/0002_links.sql"
+    migration.write_text("CREATE TABLE links(file TEXT REFERENCES starter_uploads(id));\n"
+                         "INSERT INTO links SELECT id FROM starter_uploads;")
+    db = database(project)
+    db.prepare()
+    with db.write() as conn:
+        conn.execute("ALTER TABLE starter_uploads RENAME COLUMN mime TO incompatible")
+    with pytest.raises(ConfigError, match="starter_uploads"):
+        db.prepare()
+
+
+def test_upload_backup_from_disabled_store_and_restore(project, tmp_path):
+    import hashlib
+    from uuid import uuid4
+
+    root, data = project
+    settings = data / "settings.toml"
+    settings.write_text("[features]\ndatabase=true\nuploads=true\n")
+    db = database(project)
+    db.prepare()
+    files = [uuid4().hex for _ in range(3)]
+    payload = b"tag,name\n001,Desk"
+    with db.write() as conn:
+        for index, file in enumerate(files):
+            (data / "uploads" / file).write_bytes(payload)
+            conn.execute("""INSERT INTO starter_uploads
+                (id,path,name,mime,size,sha256,created_at,uploader,state,binding,entity_type,entity_id)
+                VALUES (?,?, 'items.csv','text/csv',?,?, 1,'admin',?,?,?,?)""",
+                (file, file, len(payload), hashlib.sha256(payload).hexdigest(),
+                 "pending" if index == 2 else "committed", "draft" if index == 2 else None,
+                 "item" if index == 0 else None, "1" if index == 0 else None))
+    settings.write_text("[features]\ndatabase=true\n")
+    snapshot = database(project).backup()
+    sidecar = snapshot.with_suffix(".uploads")
+    assert (sidecar / "COMPLETE").exists()
+    assert not (sidecar / files[2]).exists()
+    restored = tmp_path / "restored"
+    restored.mkdir()
+    shutil.copyfile(snapshot, restored / db.path.name)
+    shutil.copytree(sidecar, restored / "uploads", ignore=shutil.ignore_patterns("COMPLETE"))
+    (restored / "settings.toml").write_text("[features]\ndatabase=true\nuploads=true\n")
+    copy = database((root, restored))
+    copy.prepare()
+    with copy.read() as conn:
+        assert {r[0] for r in conn.execute("SELECT id FROM starter_uploads")} == set(files[:2])
+    for file in files[:2]:
+        assert (restored / "uploads" / file).read_bytes() == payload
+    with db.read() as conn:
+        assert conn.execute("SELECT count(*) FROM starter_uploads").fetchone()[0] == 3
+    source = data / "uploads" / files[0]
+    source.write_bytes(b"x" * len(payload))
+    for _ in range(2):
+        with pytest.raises(ConfigError, match="incomplete"):
+            database(project).backup()
+        source.unlink(missing_ok=True)
+    assert list(snapshot.parent.glob("*.uploads/COMPLETE")) == [sidecar / "COMPLETE"]

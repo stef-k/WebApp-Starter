@@ -11,6 +11,7 @@ open_browser = false
 
 [features]
 database = false
+uploads = false
 authentication = false
 
 [authentication]

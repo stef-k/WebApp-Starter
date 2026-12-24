@@ -1,4 +1,4 @@
-"""Build the documented rich text and Word routes in a disposable inventory copy only."""
+"""Build the documented uploads, rich text and Word routes in a disposable inventory copy only."""
 import subprocess
 import sys
 import tempfile
@@ -11,11 +11,13 @@ from pathlib import Path
 from docx import Document
 
 import smoke_inventory
+import smoke_uploads
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_documents(project, opener, origin, data):
+    smoke_uploads.check_uploads(opener, origin)
     with opener.open(origin + "/formatted", timeout=6) as response:
         assert response.read().decode() == '<div class="richtext"><p><strong>Έλεγχος</strong></p></div>'
     url = origin + "/inspection.docx"
@@ -55,6 +57,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         project = Path(work) / "reports"
         subprocess.run([sys.executable, ROOT / "create.py", project], check=True)
+        smoke_uploads.install_example(project)
         guide = (project / "docs/development.md").read_text(encoding="utf-8")
         example = guide.split("## Word documents\n", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
         templates = (project / "docs/word-templates.md").read_text(encoding="utf-8")
@@ -65,7 +68,7 @@ def main():
             routes.write("\n" + templates.split("```python\n", 1)[1].split("```", 1)[0])
         subprocess.run([sys.executable, "scripts/build.py", "--example", "inventory"], cwd=project, check=True)
         smoke_inventory.main(project, partial(check_documents, project))
-    print("Extracted Word example passed, including anonymous denial and authenticated download.")
+    print("Extracted upload, rich text and Word examples passed.")
 
 
 if __name__ == "__main__":
