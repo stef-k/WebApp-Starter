@@ -307,6 +307,8 @@ such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
 31 characters without XML control characters. Pass large identifiers as strings. Numbers that overflow when written to the workbook
 raise `ExcelExportError`. Pass them as text to preserve their digits. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
+Identifiers like `_x0041_` stay distinct from `A` even in spreadsheet readers
+that interpret Office escape sequences.
 Typed dates and timezone-free datetimes support 1900-03-01 through 9999-12-31.
 Earlier dates can display differently across spreadsheet applications.
 Timestamps are truncated to milliseconds to keep the original calendar day.
