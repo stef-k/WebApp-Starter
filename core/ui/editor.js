@@ -156,8 +156,11 @@ function editorOptions(field, element, images) {
                     const data = event.clipboardData;
                     if (!data.files.length) return false;
                     images?.paste(data.files);
-                    // Let the normal paste pipeline keep formatted text alongside images.
-                    if (data.getData('text/html') || data.getData('text/plain')) return false;
+                    // An image-only HTML wrapper becomes empty on paste. Letting it
+                    // replace the selection would lose edits even if the upload fails.
+                    const html = data.getData('text/html');
+                    const text = html ? fragment(prepare(html, true)).content.textContent : data.getData('text/plain');
+                    if (text.trim()) return false;
                     event.preventDefault();
                     return true;
                 },
