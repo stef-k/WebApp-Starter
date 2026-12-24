@@ -33,6 +33,9 @@ files separately from untrusted uploads, even in installations without SQLite.
 
 ## Attachment backups
 
+Lowering `uploads.max_file_size_mb` only affects new uploads. Plan storage
+for all committed attachments, including files above the current limit.
+
 Use the usual `--backup` command. Once the business database has upload
 metadata, the command pairs each business snapshot with a sibling directory.
 For example, keep `app-20261224T120000Z-12345678.sqlite` and

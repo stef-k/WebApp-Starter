@@ -191,6 +191,18 @@ under `[features]` and restart. Staging requires a signed-in session. See the
 [developer example](docs/uploads.md) for role and record checks. Stock apps
 have no upload endpoints. Turning uploads off preserves the data.
 
+New files can be up to **25 MiB each**. To change the limit, add or update
+this section in the active `settings.toml` and restart the app.
+
+```toml
+[uploads]
+max_file_size_mb = 25
+```
+
+Use a whole number from 1 to 100. Set it to 10 to keep the previous limit.
+Existing attachments remain available. If you use a reverse proxy, allow
+room for [the entire form submission](docs/https.md#upload-request-size).
+
 After uploads have been enabled, keep each business snapshot together with
 its matching `.uploads/` directory, even if uploads are now disabled. Require
 a successful command and a `COMPLETE` file in that directory. Restore its
