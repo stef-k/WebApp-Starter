@@ -1,7 +1,5 @@
 # Run and upgrade a package
 
-<!-- {% raw %} -->
-
 ## Quick start for users and administrators
 
 Use the package supplied by your application developer. The starter distribution offers two choices.
@@ -9,11 +7,17 @@ Use the package supplied by your application developer. The starter distribution
 - **webapp-starter:** starts as a public static/dynamic demonstration, with optional database and authentication disabled.
 - **inventory-example:** working equipment catalog with search, CRUD, and both XLSX and CSV exports. It requires the business database and authentication; anonymous browsing is optional. It deliberately refuses to start if either required service is disabled.
 
-Extract the archive into a program directory. Python is not required for the compiled executable. Run `.\run.cmd` on Windows or `./run.sh` on Linux. For a permanent office deployment, choose an absolute data directory and use the same path for both setup and every later launch. See [Deployment, upgrading and releases](#deployment-upgrading-and-releases).
+Extract the archive into a program directory. Python is not required for the compiled executable. Run `.\run.cmd` on Windows or `./run.sh` on Linux.
 
-For a fresh deployment with custom settings, create an empty data directory and copy the bundled `settings.example.toml` to `settings.toml` in it; edit the latter before starting the executable with `--data-dir`. Do not overwrite an existing deployment's settings. Public mode starts without a password prompt. In either authenticated mode, the server operator sets the first password in the local console before the application starts listening on the network. All subsequent visitors use the server's web address, not a local executable or database.
+For a new deployment, choose an empty local data folder. Pass its absolute
+path with `--data-dir` on every launch. To customize the first start,
+put your overrides in `settings.toml` there before starting the server.
+Keep an existing deployment's files in place.
 
-The default URL is `http://127.0.0.1:5003/` on the host. For other computers, deliberately configure the LAN binding (see deployment). To stop an interactive server press Ctrl+C.
+On first use with authentication, set a password in the local terminal.
+The server then prints the URL, normally `http://127.0.0.1:5003/`.
+Visitors use a browser. For other computers, configure
+[LAN access](#deployment-upgrading-and-releases) first. Press Ctrl+C to stop.
 
 ### Choose an access policy
 
@@ -31,7 +35,19 @@ On small screens open the navigation menu to find **Theme** and account actions.
 
 Linux builds target Ubuntu 22.04 with glibc 2.35. Choose `linux-aarch64` for ARM64 or `linux-x86_64` for x86-64. ARM64 testing covers Ubuntu. Verify Raspberry Pi hardware and Raspberry Pi OS separately. Check the package on your target system before deployment.
 
-**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are `%LOCALAPPDATA%/<app-id>` on Windows and `$XDG_DATA_HOME/<app-id>` (or `~/.local/share/<app-id>`) on Linux. Use the ID in the packaged `settings.example.toml`. The unmodified starter uses `webapp-starter`. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. At startup the app creates missing reference files in that writable directory. To refresh older descriptions, remove only `settings.example.toml` there and restart. Existing active settings are never rewritten.
+The startup banner shows the data directory. Without `--data-dir`, the
+application ID in the package determines the default location.
+
+| Platform | Default folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%/<app-id>` |
+| Linux | `$XDG_DATA_HOME/<app-id>` or `~/.local/share/<app-id>` |
+
+The starter uses `webapp-starter`. Generated projects have distinct IDs.
+Keep a separate folder for every app. Edit only `settings.toml` in this
+folder. Copy individual keys from `settings.example.toml` to keep inheriting
+other defaults. To refresh the data-folder reference, remove only
+`settings.example.toml` and restart. See [settings precedence](configuration.md).
 
 For example, edit settings.toml and restart, without recompiling:
 
@@ -47,7 +63,12 @@ name = "My Office App"
 about_text = "This text is controlled by configuration."
 ```
 
-Visit `/about` to see the new behavior. app.id is chosen by developers in app/defaults.toml and determines the default data directory; it is not an administrator override. To validate configuration and route registration without starting the server or writing files, run the launcher or binary with `--check-config`. Authentication must already be initialized when it is enabled; this command does not create credentials or migrate databases. If settings.toml is accidentally deleted from an existing data directory, restore it from backup; the app stops safely rather than applying a new configuration.
+Restart the starter and visit `http://127.0.0.1:5004/about` to see the changes.
+The static homepage keeps its own text. Only developers choose `app.id`,
+before deployment. If an established installation loses `settings.toml`,
+restore it from backup. To validate settings and routes after initial setup,
+pass `--check-config` with your usual data directory. The check neither starts
+the server nor migrates data.
 
 ## Optional authentication
 
@@ -78,20 +99,18 @@ session_minutes = 30
 secure_cookie = false
 ```
 
-In an interactive terminal, first activation prompts for a hidden, repeated password (minimum 12 characters). There is no default password. Login is at `/login` (password only). If launched unattended with no credential it exits with instructions. Use --non-interactive for Task Scheduler or systemd so service startup will never prompt. Run `webapp --set-password` (Windows: `webapp.exe --set-password`; source or packaged launchers also accept the flag) to initialize or rotate the password locally. Stop the old process before rotating; on restart the freshly generated session signing key invalidates old signed sessions. Missing/corrupt credentials never silently reset. The private auth.json file contains the salted scrypt hash and random session signing key, not the password. Keep the data directory readable only by the server administrator/service account.
+The first interactive launch asks for a password twice. Enter at least 12
+characters. There is no default password. Sign in at `/login` without a username.
 
-With require_login=true all application pages and public files require authentication, except the login page. For an intentionally public read-only site set require_login=false and use the core route decorator on every view that must be private or may modify records:
+To initialize or rotate the password, stop the server. Run the launcher
+with `--set-password` and the usual `--data-dir`. Restart to invalidate old
+sessions. Protect `auth.json`, which holds the password hash and session key.
+Restore damaged credentials from a private backup.
 
-```python
-from core.security import login_required
-
-@routes.get("/private")
-@login_required
-def private():
-    return "Private data"
-```
-
-The base `/admin` demo uses `@roles_required("admin")`, which also works for the shared administrator password. A decorated route fails closed if auth is disabled. Authentication-enabled applications require CSRF tokens on all state-changing requests, including login and logout. Include `<input type="hidden" name="_csrf" value="{{ csrf_token() }}">` in POST forms or send that token as X-CSRF-Token. GET must not alter records. Login has bounded per-peer throttling, fixed-duration HttpOnly SameSite=Lax session cookies, and logout clears the browser session. Signed cookies captured during HTTP may still be replayable before expiration: HTTP is only for a trusted isolated LAN, not sensitive traffic. Deploy with a trusted HTTPS reverse proxy and set secure_cookie=true for sensitive use; there is no custom wire hashing. Never trust arbitrary forwarded client identities.
+With `require_login = false`, check that visitors can read the intended
+pages. The starter still protects `/admin`. Developers must protect each
+write route explicitly. See [roles and permissions](access.md). For a service,
+initialize credentials locally first and launch with `--non-interactive`.
 
 ### Named accounts and lightweight RBAC
 
@@ -113,15 +132,36 @@ Set `track_last_login = true` in the existing `[authentication]` section of `set
 
 Set it back to `false` and restart to hide the field and stop collection. Saved values remain in the account database and its backups. Ordinary page visits leave the timestamp unchanged. Tracking stores no history or IP addresses. A failed timestamp write logs a warning and allows sign-in, so the value can be stale.
 
-This works even if the application has no business database. The core owns `.starter-accounts.sqlite` in the protected data directory. It is not part of the app schema, static assets or program package. On first interactive startup the administrator chooses the password for the initial `admin` username. To choose another initial username, use the local command `webapp --set-password --username myadmin` before starting the server. No default password, public signup or external identity service. Scheduled startup refuses to initialize credentials without an interactive console.
+Named accounts use a separate `.starter-accounts.sqlite` file, even when
+the business database is disabled. Start interactively to set the password
+for `admin`. To choose another initial username, use the launcher with
+`--set-password --username myadmin` and the deployment's `--data-dir`
+before the first start.
 
-Log in at `/login` with the username and password. Visit `/admin/users` to create, edit, disable, reset and delete individual accounts. Usernames are ASCII letters/numbers/dots/underscores/hyphens, 1–64 characters, case-insensitive. Roles are `admin`, `editor` and `viewer`. The last enabled administrator cannot be disabled, demoted or deleted. Account mutations are checked in a SQLite write transaction, use revision checks and POST/CSRF. Administrators may manage other administrators as well. Each user may change their own password at `/account/password`; admin-set passwords should be shared securely and changed by the recipient. The app does not send emails. To recover an existing forgotten credential, stop the server and run `webapp --set-password --username existingname` locally; that resets only the named account without changing its role or enabled status. For a lost/corrupt account database restore a backup, never recreate the users automatically.
+1. Log in at `/login`. Open **Manage accounts** at `/admin/users`.
+2. Create an account and choose Admin, Editor or Viewer. Usernames start
+   with an ASCII letter or digit and accept letters, digits, dots, underscores
+   and hyphens up to 64 characters. They are case-insensitive.
+3. Share the temporary password privately. The recipient can change it at
+   `/account/password`. Users cannot sign themselves up.
+4. To reset a forgotten password, use the account editor. For local recovery
+   with the server stopped, use the same password command and the existing
+   username. This preserves the role and enabled status.
+
+Administrators can edit, disable or delete accounts. Keep at least one
+enabled Admin. Restore a damaged account database from backup.
 
 Administrators can set an optional **Display name** of up to 100 Unicode characters after trimming whitespace. Names can be shared. The signed-in header shows the display name and the account list keeps the unique username alongside it. Leave the field blank or clear it to follow the current username, including after a rename. Continue signing in with the username.
 
 Administrators can add optional **Notes** when creating or editing an account. Use up to 2,000 plain-text characters across multiple lines. Clear the field and save to remove the note. Saving an edit revokes that account’s sessions, even when only the note changes. Notes are private to administrators in the web interface. They are stored as plain text in the account database and its backups, so keep secrets out of them.
 
-The account name and role are looked up server-side from an enabled account and its current session revision on each request. Password reset/change, user edit/disable/delete and role changes revoke old sessions for that account; already-authorized in-flight operations may finish. Named sessions also expire on server restart. Cookie protections, CSRF and the HTTPS caveat are the same as password mode; named mode also independently throttles normalized usernames so a successful viewer login cannot reset failed attempts against the administrator. The shared-password `auth.json` remains untouched when choosing accounts explicitly; no automatic migration or credential fallback. Plan a deliberate access-policy change while the server is stopped and back up configuration and all credential stores. Switching back to password mode intentionally requires reviewing/resetting the shared password before starting. Never use a weaker mode for a private app.
+Editing, disabling or deleting a named account ends its existing sessions.
+A password change or reset also ends those sessions. Requests already
+underway may finish. Restarting the server signs out all named users.
+
+Before switching modes, stop the server and back up settings and both
+credential stores. Each mode keeps its credentials separately. Check or
+reset the shared password before returning to password mode.
 
 ### Optional access scopes
 
@@ -129,7 +169,11 @@ For separate teams or locations, see the [scope examples](access.md#optional-acc
 
 ### Authentication backups
 
-`--backup` snapshots each enabled SQLite store and prints separate paths, including the account database under `backups/accounts/` when named accounts are enabled. Stop writers for a coordinated restore, preserve original files and sidecars, and use a separate data directory for verification first. Restore the account snapshot as `.starter-accounts.sqlite` along with the intended local settings (and the business snapshot under its configured name if applicable). These are separate consistent snapshots, not a cross-database atomic snapshot; stop the app before a coordinated backup when the business model links records to accounts. Retain private `auth.json` if using or preserving the shared-password mode and protect all credential snapshots like the live store.
+Stop writers before backing up related account and business records.
+Run the launcher with `--backup` and the usual `--data-dir`. It prints the
+path for each enabled SQLite store. Named snapshots go in `backups/accounts/`.
+Keep `auth.json`, settings and trusted Word templates separately. Protect
+these copies as carefully as the live data. The snapshots are independent.
 
 ## Optional SQLite and backup
 
@@ -143,9 +187,14 @@ database = true
 filename = "app.sqlite"
 ```
 
-First use creates a database from app/migrations/0001_name.sql, etc. in order, within a transaction. The starter example creates an empty items table. No records are seeded. Existing databases have an application identity and schema version; append new SQL migration files in sequence, never edit applied migrations. Do not put BEGIN, COMMIT, PRAGMA or ATTACH in migration scripts. Invalid upgrades roll back; missing established databases, filename changes and incompatible versions are errors rather than new empty databases. Keep the database on local disk. Explicitly back up data before upgrades.
+On first launch the starter creates an empty items table. Keep the database
+on local disk and leave the filename unchanged after initialization. The app
+applies migrations in order. A missing established database or an incompatible
+version stops startup.
 
-Run the binary or launcher with --backup to make a uniquely named, integrity-checked snapshot in the data directory's backups/ folder using SQLite's online backup API (includes committed WAL changes). No existing file is overwritten. To restore, keep the working installation and verify a copy of the snapshot in a separate test data directory first. Stop every writer and preserve the original database and sidecars before an administrator performs an intentional restore. Restoring an older snapshot discards changes made afterward.
+Use `--backup` to create a checked snapshot under `backups/`. Keep a second
+copy off the server. Never copy a live SQLite file on its own. Check
+[restore steps](backups.md#prove-recovery-in-isolation) before cutover.
 
 ### Optional attachments
 
@@ -162,7 +211,7 @@ this section in the active `settings.toml` and restart the app.
 max_file_size_mb = 25
 ```
 
-Use a whole number from 1 to 100. Set it to 10 to keep the previous limit.
+Use a whole number from 1 to 100. For example, set it to 10 for 10 MiB.
 Existing attachments remain available. If you use a reverse proxy, allow
 room for [the entire form submission](https.md#upload-request-size).
 
@@ -247,6 +296,9 @@ Keep a pre-upgrade backup for use with the old executable.
 
 If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
 
-To verify a restore, create a **separate** data directory: copy your saved private settings and any shared-password credential state, then copy the verified business snapshot to the configured database filename and the named-account snapshot (if enabled) to `.starter-accounts.sqlite`. Run the appropriate native version against this test directory (use a different port or stop the live server). Verify records independently before planning a production restore. A restore from an earlier snapshot is not a lossless rollback after additional records have been written.
-
-<!-- {% endraw %} -->
+Test recovery in a **new, private folder**. Restore settings, credentials,
+trusted templates, the business snapshot under its configured filename,
+matching attachments and any named account snapshot as `.starter-accounts.sqlite`.
+Check every expected file before launch. Bind the copy to loopback on a
+different port and verify known records and downloads. An older snapshot
+does not include subsequent edits.

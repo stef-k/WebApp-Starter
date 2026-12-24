@@ -198,9 +198,16 @@ And add its description in `app/settings-help.toml`:
 page_size = "Records per page, integer 1–100."
 ```
 
-The help file contains descriptions, not runtime settings or validation rules. Validate those constraints in `register(app)` or app code. The built-in generator comments every core field and merges the application's descriptions into both the bundled and regenerated `settings.example.toml`. Undocumented custom fields are labeled as app-defined; do not leave their allowed values for administrators to guess. See the `examples/inventory/app/defaults.toml` and `examples/inventory/app/settings-help.toml`.
+The help file supplies descriptions only. Validate those constraints in `register(app)` or app code. The built-in generator comments every core field and merges the application's descriptions into both the bundled and regenerated `settings.example.toml`. Undocumented custom fields are labeled as app-defined; do not leave their allowed values for administrators to guess. See `examples/inventory/app/defaults.toml` and `examples/inventory/app/settings-help.toml`.
 
 ## Database transactions
+
+Use consecutive migration filenames under `app/migrations/`, starting with
+`0001_initial.sql`. Add a new file for each change. Never edit a migration
+already applied. Back up the data before upgrading. The server applies pending
+SQL in a transaction and checks foreign keys before committing. Keep transaction
+control, `ATTACH`, `DETACH` and `PRAGMA` out of migration files. Try the
+[second migration in the office example](examples.md#limit-editors-to-assigned-offices).
 
 Enable the [business database](running.md#optional-sqlite-and-backup)
 and use the following inside an application context with the starter schema.

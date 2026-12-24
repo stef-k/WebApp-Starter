@@ -30,13 +30,13 @@ server {
         proxy_pass http://127.0.0.1:5003;
         # Keep off to forward only explicitly selected headers.
         proxy_pass_request_headers off;
-        # Forward this application header. Keep Host consistent with server_name.
+        # Use the same DNS name as server_name.
         proxy_set_header Host inventory.office.test;
-        # Forward this application header. Keep Host consistent with server_name.
+        # Forward the browser session to the local app.
         proxy_set_header Cookie $http_cookie;
-        # Forward this application header. Keep Host consistent with server_name.
+        # Preserve form encoding and multipart boundaries.
         proxy_set_header Content-Type $http_content_type;
-        # Forward this application header. Keep Host consistent with server_name.
+        # Forward the token used by editor image uploads.
         proxy_set_header X-CSRF-Token $http_x_csrf_token;
 
         # Preserve the app's host-relative redirects, including /login.

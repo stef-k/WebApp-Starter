@@ -3,7 +3,8 @@
 <!-- {% raw %} -->
 
 Start with the [authentication settings](running.md#optional-authentication).
-The examples assume an app-owned Flask Blueprint named `routes`.
+For a complete working form, follow the [office register](examples.md#limit-editors-to-assigned-offices).
+The snippets below assume an app-owned Flask Blueprint named `routes`.
 
 ## Account fields
 
@@ -26,18 +27,36 @@ Recording the time preserves the account revision and other sessions.
 
 ## App-owned role policy
 
-Use `login_required` for any signed-in role, or explicitly declare allowed roles on each protected route. A shared-password session counts as `admin`, so the same app routes work in both authentication modes. Disabled authentication fails closed on decorated routes. The core does not automatically infer permissions from HTTP verbs or generate CRUD. Example:
+Use `login_required` for any signed-in role. Use `roles_required` to
+limit actions to specific roles. A shared-password session counts as Admin.
+Decorated routes stay closed when authentication is disabled.
 
 ```python
-from core.security import roles_required
+from core.security import login_required, roles_required
 
-@routes.post("/items/create")
+@routes.get("/private")
+@login_required
+def private_page():
+    return "Signed-in readers"
+
+@routes.get("/reports/new")
 @roles_required("admin", "editor")
-def create_item():
-    ...
+def report_form():
+    return "Editors and administrators"
 ```
 
-Templates use `has_role('admin', 'editor')` to show controls, but both GET and POST handlers must independently enforce their own permission. `current_account()` exposes the authenticated username/role (named accounts also expose ID, status and revision; no password hash); `is_authenticated()` is the common login check. Account management routes are always admin-only. If `require_login=false`, unprotected pages may intentionally be public; inventory still gates its writes and export. The inventory example uses admin for account management and record deletion, admin/editor for create, update and export, and all signed-in roles for read/search. Viewers cannot use edit/delete/export even by typing their URLs directly. Business-level row restrictions and any different role policy belong to the app.
+With authentication enabled, include
+`<input type="hidden" name="_csrf" value="{{ csrf_token() }}">` in POST forms
+or send the token in `X-CSRF-Token`. Keep GET requests read-only.
+Use `has_role('admin', 'editor')` in the view to show controls and check
+the role independently on each protected route. A hidden button alone
+cannot enforce permissions.
+
+`current_account()` exposes the signed-in username and role. Named accounts
+also include the ID, status and revision. Use `is_authenticated()` to
+check for a signed-in visitor. Account management requires Admin. The
+[inventory example](examples.md#named-roles) demonstrates a policy that
+reserves record deletion for administrators.
 
 ## Optional access scopes
 
