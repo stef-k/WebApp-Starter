@@ -20,6 +20,13 @@ def _item(item_id):
         abort(404)
 
 
+def _stored(item):
+    try:
+        return editor_html(item["description"])
+    except RichTextError as exc:
+        abort(400, description=str(exc))
+
+
 def _enabled():
     return current_app.config["STARTER_SETTINGS"]["features"]["uploads"]
 
@@ -61,7 +68,12 @@ def upload_image(item_id):
 
 
 def _owned(item_id, uid, draft=None):
-    file = get_upload(uid, draft=draft)
+    try:
+        file = get_upload(uid, draft=draft)
+    except UploadError:
+        # Keep the report readable even if private image storage is unavailable.
+        current_app.logger.warning("Report image unavailable. Check upload storage.")
+        return False
     if not file or not file.mime.startswith("image/"):
         return False
     if draft:
@@ -78,7 +90,7 @@ def report_image(item_id, upload_id):
     if draft:
         if not _valid(draft, item):
             abort(404)
-    elif upload_id not in image_ids(editor_html(item["description"])):
+    elif upload_id not in image_ids(_stored(item)):
         abort(404)
     try:
         if not _owned(item_id, upload_id, draft):
@@ -94,7 +106,7 @@ def _save(item, description, revision, draft, existing):
     ids = image_ids(description)
     if _enabled():
         if not _valid(draft, item):
-            raise UploadError("Draft expired. Remove pending images and upload them again.", 409)
+            raise UploadError("Draft expired. Your edits are below. Replace any pending images, then save again.", 409)
     elif ids != existing:
         raise UploadError("Keep the saved images while uploads are disabled.")
 
@@ -117,7 +129,7 @@ def _save(item, description, revision, draft, existing):
 @scopes_required("equipment")
 def report(item_id):
     item = _item(item_id)
-    description = editor_html(item["description"])
+    description = _stored(item)
     existing = image_ids(description)
     revision = str(item["revision"])
     draft, error, status = "", None, 200
@@ -133,12 +145,15 @@ def report(item_id):
 
     saved, previews = {}, {}
     if _enabled():
-        if not _valid(draft, item):
+        # A stale form must not receive a ticket for someone else's newer revision.
+        if revision != str(item["revision"]):
+            draft = ""
+        elif not _valid(draft, item):
             draft = _drafts().dumps((item_id, item["revision"], secrets.token_urlsafe(16)))
         saved = {uid: _url(item_id, uid) for uid in existing if _owned(item_id, uid)}
         previews = saved.copy()
         for uid in set(image_ids(description)).difference(existing):
-            if _owned(item_id, uid, draft):
+            if draft and _owned(item_id, uid, draft):
                 previews[uid] = _url(item_id, uid, draft)
     else:
         draft = ""
