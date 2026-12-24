@@ -2,11 +2,32 @@
 
 ## Start in a named folder
 
-For an independent project with fresh Git history, extract a **source**
-archive from [Releases](https://github.com/stef-k/WebApp-Starter/releases),
-rename the extracted folder to `office-orders`, then run `git init` in it.
-The native download contains the built program. You need the source to
-change routes, defaults and templates.
+Extract the **source** archive or use an unmodified starter checkout.
+The native executable download is for running an app. From the starter
+source directory, choose one of these Python 3.12 commands.
+
+```sh
+python create.py ../OfficeOrders
+python create.py "../Office Sales" --name "Πωλήσεις"
+```
+
+Use `python3` on Linux if needed. The destination is relative to the
+terminal's working directory. Its parent must exist. Choose a new folder
+outside the starter. Even empty existing folders are refused.
+
+The command runs offline before dependency installation. It copies a
+known set of source files, including the inventory reference, and prints
+the new identity and location. The project inherits the trimmed folder
+name unless you give a nonblank `--name`. Its generated ID is stored in
+`app/defaults.toml`, the commented reference and the homepage theme key.
+
+Change into the destination and continue with
+[Develop and build from source](#develop-and-build-from-source).
+The starter stays reusable. Each generated project owns its own tests,
+repository and CI. The starter's Git history, framework qualification
+suite, local data and initializer stay behind.
+
+### Alternative for starter contributors
 
 To keep the starter history, Git accepts the destination as its last argument.
 Run this from the parent directory with access to the repository.
@@ -22,8 +43,10 @@ The rename keeps the starter as `upstream`. Add your own repository as
 
 ## Choose the application ID once
 
-Before the first run, edit the existing `[app]` section of
-`app/defaults.toml`. Keep the remaining sections.
+Projects made with `create.py` already have a distinct ID. If you instead
+customize a clone by hand, update the existing `[app]` section in
+`app/defaults.toml` before first use. Match the title, branding and
+`data-app` ID in `app/static/index.html`. Keep the other settings.
 
 ```toml
 [app]
@@ -42,7 +65,7 @@ versions, builds and machines. Renaming a folder has no effect on this value.
 - The account and business databases check application identity. Changing
   the ID after deployment can select a fresh directory or cause the original
   stores to be rejected. Restore the original ID and path if this happens.
-- To rebrand, change `app.name`. A local `settings.toml` cannot change the ID.
+- To rebrand, update `app.name` and the static homepage text. A local `settings.toml` cannot change the ID.
   When copying inventory, choose your own ID there too.
 
 ## Develop and build from source
@@ -76,14 +99,15 @@ The native executable and run launcher are in dist/webapp; portable archives are
 After changing the ID, defaults or setting descriptions, build the starter
 and compare `dist/webapp/settings.example.toml` with the project's
 `settings.example.toml`. Copy the generated reference into the source root
-and commit it with the defaults. The source tests check that they agree.
+and commit it with the defaults. The upstream tests check that they agree.
 Leave the operator's active `settings.toml` alone.
 
-If you changed the ID, update both the ZIP and tar.gz patterns in
-`tests/smoke_package.py` and `tests/smoke_services.py`. For example, replace
-`webapp-starter-*` with `acme-office-orders-*`. Keep only one matching archive
-for the current platform in `release/`. Adapt checks for the demo routes
-when you replace them.
+Check the archive prefix against your ID. Extract it to a new folder
+and run the packaged launcher with a disposable absolute `--data-dir`.
+Verify the app name on the home and About pages before replacing the
+starter routes. Add your own tests for custom behavior.
+
+### Framework checks in the original starter only
 
 From the project directory, use the Python interpreter in the build
 environment. On Windows substitute `.\.venv\Scripts\python.exe` for
@@ -98,11 +122,10 @@ environment. On Windows substitute `.\.venv\Scripts\python.exe` for
 The smoke checks extract the program, run it from another directory,
 change settings across restarts and exercise authentication and backups.
 
-Before publishing your own release, review the
-[workflow](../.github/workflows/quality.yml),
-[archive list](../scripts/prepare_release.py) and
-[release tests](../tests/test_prepare_release.py). They expect both original
-app IDs and all three platforms. A local build needs no release workflow.
+The upstream workflow, `scripts/prepare_release.py` and
+`tests/test_prepare_release.py` expect both original IDs and all three
+platforms. The upstream smoke checks also expect the original archive
+names. Keep these checks in the starter. A local build needs no workflow.
 
 ## An independent example: equipment inventory
 
@@ -120,7 +143,7 @@ sh build.sh --example inventory
 .\build.ps1 --example inventory
 ```
 
-The build stages a clean, independent app in a temporary directory, invokes the same native build pipeline and produces a separate inventory-example archive in release/. No database or credentials are bundled. Run it in an interactive terminal on first launch, set the administrator password, then use the browser. The repository's native CI runs both the base and inventory archives through real HTTP requests and checks the exported workbook. Run `python tests/smoke_inventory.py` and `python tests/smoke_accounts.py` after building the example.
+The build stages a clean, independent app in a temporary directory, invokes the same native build pipeline and produces a separate inventory-example archive in release/. No database or credentials are bundled. Run it in an interactive terminal on first launch, set the administrator password, then use the browser. The upstream starter’s native CI runs both the base and inventory archives through real HTTP requests and checks the exported workbook. In the original starter only, run `python tests/smoke_inventory.py` and `python tests/smoke_accounts.py` after building the example.
 
 ## Create your own application
 
@@ -128,7 +151,7 @@ The build stages a clean, independent app in a temporary directory, invokes the 
 2. Keep your chosen `app.id` and set sensible defaults in `app/defaults.toml`. App-specific configuration belongs under `[app.settings]`. Document any app-specific values in optional `app/settings-help.toml` using the same key structure; the builder and runtime include these descriptions as comments in the generated reference. Never mutate the core to add a business rule.
 3. Implement `register(app)` in `app/__init__.py` to register your Flask Blueprint(s) and validate the app settings. Add ordinary routes, templates, CSS/JS and app-owned SQL migrations as needed; use the documented utility functions.
 4. Choose required features in application defaults and fail clearly if an administrator disables a capability your business app requires.
-5. Add application tests and adapt the example smoke checks to the new app. Run the same run and build scripts on each target platform. Keep private deployment settings/records outside the source tree and archives.
+5. Add application tests and use the upstream smoke checks as examples. Run the same run and build scripts on each target platform. Keep private deployment settings/records outside the source tree and archives.
 
 For a minimal dynamic app, you can start with these two files:
 
@@ -273,8 +296,8 @@ examples/inventory/       Independent sample business application
 settings.example.toml     Generated reference
 run.cmd / run.sh          Platform launchers
 build.ps1 / build.sh      Native build wrappers
-tests/                    Source and native package checks
-scripts/                  Build and release helpers
+tests/                    Source and native package checks (upstream only)
+scripts/                  Build helpers and upstream release tooling
 ```
 
 Effective configuration is merged in order: **core defaults → app defaults → administrator settings.toml**. Missing individual settings inherit defaults. Put app-specific settings under `[app.settings]`; do not change app identity after deployment. The runtime regenerates a missing reference file with comments, not active settings. Existing reference files are preserved until deliberately deleted, so older deployments can delete just the reference to get the new descriptions. Missing established data or credentials is an explicit error, never a new blank installation.
@@ -285,4 +308,4 @@ The preview targets internal applications and developer experimentation. Use the
 
 ## Maintainer release process
 
-The Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after all three native jobs pass. The release step validates main and the six qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.
+In the original starter, the Cross-platform quality workflow runs all source tests, native builds, the baseline/optional-service/inventory/named-account HTTP smoke checks, and the two-version upgrade exercise on Windows and Linux. A manual run on `main` with the optional `release_tag` input empty only qualifies; it does not publish. A maintainer can explicitly run it with an unused version tag to publish only after all three native jobs pass. The release step validates main and the six qualified archives, creates a new immutable tag at the tested commit, and publishes versioned assets plus SHA256SUMS. Existing tags are not overwritten. Tags starting with `v0.` are preview/prerelease releases. The workflow never changes repository visibility.
