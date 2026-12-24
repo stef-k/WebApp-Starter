@@ -17,7 +17,7 @@ id = "webapp-starter"
 name = "Web App Starter"
 
 [server]
-# Listening hostname/IP without whitespace. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.
+# Listening hostname or IP without a scheme, brackets or port. Use ::1 for IPv6 loopback. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.
 host = "127.0.0.1"
 # HTTP listening port, integer 1–65535. Choose an unused port.
 port = 5003

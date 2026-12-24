@@ -66,12 +66,13 @@ def test_duplicate_routes_fail(project, tmp_path):
     with pytest.raises(ConfigError, match="Conflicting route"):
         create_app(settings(project, tmp_path), register=register)
 
-def test_dynamic_route_conflicts_ignore_parameter_names(project, tmp_path):
+@pytest.mark.parametrize("first,second", [("int:", "int:"), ("", "string:"), ("default:", "")])
+def test_dynamic_route_conflicts_ignore_parameter_names(project, tmp_path, first, second):
     def register(app):
-        app.add_url_rule("/orders/<int:id>", "one", lambda id: "one")
-        app.add_url_rule("/orders/<string:key>", "text", lambda key: "text")
-        app.add_url_rule("/orders/<int:key>", "save", lambda key: "saved", methods=["POST"])
-        app.add_url_rule("/orders/<int:order_id>", "two", lambda order_id: "two")
+        app.add_url_rule(f"/orders/<{first}id>", "one", lambda id: "one")
+        app.add_url_rule("/orders/<string(length=5):key>", "text", lambda key: "text")
+        app.add_url_rule(f"/orders/<{first}key>", "save", lambda key: "saved", methods=["POST"])
+        app.add_url_rule(f"/orders/<{second}order_id>", "two", lambda order_id: "two")
 
     with pytest.raises(ConfigError, match="one.*two"):
         create_app(settings(project, tmp_path), register=register)
@@ -115,6 +116,24 @@ def test_invalid_config_fails(project, tmp_path, body):
     (config.data_dir / "settings.toml").write_text(body, encoding="utf-8")
     with pytest.raises(ConfigError):
         settings(project, tmp_path)
+
+def test_host_validation_and_browser_url(tmp_path, capsys):
+    from main import main
+    from unittest.mock import patch
+
+    args = ["--data-dir", str(tmp_path)]
+    active = tmp_path / "settings.toml"
+    for host in ("http://localhost", "localhost:5003", "[::1]"):
+        active.write_text(f'[server]\nhost="{host}"')
+        for mode in ("--check-config", "--non-interactive"):
+            assert main(args + [mode]) == 2
+            assert "server.port" in capsys.readouterr().err
+    active.write_text('[server]\nhost="::1"\nopen_browser=true')
+    with patch("core.server.create_server"), patch("core.server.webbrowser.open") as browser:
+        assert main(args) == 0
+    browser.assert_called_once_with("http://[::1]:5003/")
+    assert "http://[::1]:5003/" in capsys.readouterr().out
+
 
 def test_static_and_data_separate(project):
     with pytest.raises(ConfigError, match="must not overlap"):

@@ -3,7 +3,7 @@
 CORE_HELP = {
     ("app", "id"): "Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.",
     ("app", "name"): "Application display name. Non-empty string; administrators may override it.",
-    ("server", "host"): "Listening hostname/IP without whitespace. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.",
+    ("server", "host"): "Listening hostname or IP without a scheme, brackets or port. Use ::1 for IPv6 loopback. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.",
     ("server", "port"): "HTTP listening port, integer 1–65535. Choose an unused port.",
     ("server", "threads"): "Number of Waitress worker threads, integer 1–64.",
     ("server", "open_browser"): "true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.",

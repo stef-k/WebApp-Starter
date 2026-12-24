@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from ipaddress import IPv6Address
 import os
 import re
 import sys
@@ -59,6 +60,17 @@ def _validate_shape(schema: dict, config: dict, prefix="") -> None:
         elif type(expected) is not type(value):
             raise ConfigError(f"{name} must be {type(expected).__name__}")
 
+def _validate_host(host: str) -> None:
+    message = "server.host requires a hostname or unbracketed IP address. Set the port in server.port."
+    if not host or re.search(r"[\s/\\?#@\[\]\x00-\x1f]", host):
+        raise ConfigError(message)
+    if ":" in host:
+        try:
+            IPv6Address(host)
+        except ValueError as exc:
+            raise ConfigError(message) from exc
+
+
 def _validate(config: dict) -> None:
     app, server, features = config["app"], config["server"], config["features"]
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", app["id"]):
@@ -74,8 +86,7 @@ def _validate(config: dict) -> None:
         raise ConfigError("features.uploads requires features.database")
     if not 1 <= config["uploads"]["max_file_size_mb"] <= 100:
         raise ConfigError("uploads.max_file_size_mb must be between 1 and 100")
-    if not server["host"].strip() or any(c.isspace() for c in server["host"]):
-        raise ConfigError("server.host must be a hostname or IP address")
+    _validate_host(server["host"])
     if not 1 <= server["port"] <= 65535:
         raise ConfigError("server.port must be between 1 and 65535")
     if not 1 <= server["threads"] <= 64:
