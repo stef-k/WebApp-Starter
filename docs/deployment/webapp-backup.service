@@ -1,13 +1,19 @@
 [Unit]
+# Human-readable unit name. Replace WebApp with your service name.
 Description=Take verified WebApp SQLite snapshots
 
 [Service]
 # Exit after one run. The same unit cannot start again while still running.
 Type=oneshot
 # Use the server identity and keep new files private.
+# Unprivileged local account that owns the data folder.
 User=webapp
+# Local group with access to the data folder. Match your service account.
 Group=webapp
+# Octal creation mask. Use 0077 for owner-only files.
 UMask=0077
 # Adapt both absolute paths to the same installation as webapp.service.
+# Absolute path to the extracted program folder.
 WorkingDirectory=/opt/webapp
+# Absolute executable and arguments. Use the same absolute data path for every job.
 ExecStart=/opt/webapp/webapp --backup --data-dir /var/lib/webapp --non-interactive

@@ -1,24 +1,31 @@
 [Unit]
+# Human-readable unit name. Replace WebApp with your service name.
 Description=WebApp office server
 # Order startup after the network target without waiting for Internet access.
 After=network.target
 # Limit rapid failures to three starts in five minutes, including manual starts.
 StartLimitIntervalSec=300
+# Maximum starts per limit interval, a positive integer.
 StartLimitBurst=3
 
 [Service]
 # Launch the executable directly under the dedicated unprivileged account.
 Type=exec
+# Unprivileged local account that owns the data folder.
 User=webapp
+# Local group with access to the data folder. Match your service account.
 Group=webapp
 # Keep the writable data directory separate from the read-only program tree.
 # Never wait for an interactive password prompt during boot.
+# Absolute path to the extracted program folder.
 WorkingDirectory=/opt/webapp
+# Absolute executable and arguments. Use the same absolute data path for every job.
 ExecStart=/opt/webapp/webapp --data-dir /var/lib/webapp --non-interactive
 # Restrict newly created files to their owner.
 UMask=0077
 # Wait between retries. An explicit systemctl stop leaves the server stopped.
 Restart=on-failure
+# Delay between restarts in seconds. Choose a positive duration.
 RestartSec=15
 
 [Install]

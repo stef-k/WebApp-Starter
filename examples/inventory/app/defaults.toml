@@ -1,18 +1,25 @@
 # This app deliberately requires the database and authentication services.
 [app]
+# Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
 id = "inventory-example"
+# Application display name. Non-empty string; administrators may override it.
 name = "Equipment Inventory"
 
 [features]
+# Keep true. The inventory app requires this service and rejects false.
 database = true
+# Keep true. The inventory app requires this service and rejects false.
 authentication = true
 
 [authentication]
+# true requires login for ordinary pages and assets; false allows anonymous access to otherwise open views. Route-specific role checks still apply.
 require_login = true
 
 [database]
+# Local business database filename ending .sqlite or .db; 1–81 stem characters (letters/digits/underscore/dot/hyphen, starting alphanumeric). Choose before first initialization; do not rename a live database.
 filename = "inventory.sqlite"
 
 [app.settings]
+# Records per page on the inventory list, integer 1–100. Does not limit Excel export.
 page_size = 25
 

@@ -1,3 +1,4 @@
 # Optional developer-owned help; descriptions appear as comments in the reference.
 [app.settings]
+# Nonblank text describing about_text and its accepted values for administrators.
 about_text = "Text shown on the dynamic About page; string, editable without recompiling."

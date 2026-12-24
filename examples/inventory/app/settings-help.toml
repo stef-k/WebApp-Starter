@@ -1,3 +1,4 @@
 # Optional developer-owned help; descriptions appear as comments in the reference.
 [app.settings]
+# Nonblank text describing page_size and its accepted values for administrators.
 page_size = "Records per page on the inventory list, integer 1–100. Does not limit Excel export."

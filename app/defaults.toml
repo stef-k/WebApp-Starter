@@ -1,8 +1,11 @@
 # Application developers override core defaults here.
 [app]
+# Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
 id = "webapp-starter"
+# Application display name. Non-empty string; administrators may override it.
 name = "Web App Starter"
 
 [app.settings]
+# Text shown on the dynamic About page; string, editable without recompiling.
 about_text = "This page comes from an application-owned Flask route and Jinja template."
 
