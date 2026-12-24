@@ -3,4 +3,5 @@ waitress==3.0.2
 tomli-w==1.2.0
 openpyxl==3.1.5
 python-docx==1.2.0
+docxtpl==0.20.2
 
