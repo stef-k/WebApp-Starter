@@ -27,7 +27,8 @@ def require_templates(app: Flask, *names: str) -> None:
         try:
             app.jinja_env.get_template(name)
         except (TemplateError, OSError, UnicodeError) as exc:
-            raise ConfigError(f"Check paths.templates and the required template {name}: {exc}") from exc
+            folder = app.config["STARTER_SETTINGS"]["paths"]["templates"]
+            raise ConfigError(f"Check paths.templates ({folder!r}). Cannot load required template {name}.") from exc
 
 
 def register_assets(app: Flask, root: Path) -> None:
