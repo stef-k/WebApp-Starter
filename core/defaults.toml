@@ -1,4 +1,15 @@
-# Static, loopback-only by default.
+# FRAMEWORK DEFAULTS | For framework maintainers
+# Supplies the base values and types. The starter listens on loopback by default.
+#
+# Startup order, with later files overriding individual keys
+#   1. core/defaults.toml           <-- this file
+#   2. app/defaults.toml            defaults for one application
+#   3. settings.toml                overrides in the installation's data folder
+#
+# For your own app, edit app/defaults.toml. For one installation, edit settings.toml.
+# Restart source runs after edits. Rebuild packages to ship changed defaults.
+# See docs/configuration.md in the source project.
+
 [app]
 # Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
 id = "webapp-starter"

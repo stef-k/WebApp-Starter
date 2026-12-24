@@ -19,8 +19,23 @@ release page. For WebApp-Starter, see [Releases](https://github.com/stef-k/WebAp
 The default address is local to this computer. Before sharing an installation,
 choose a stable data folder and access policy. The [operating guide](docs/running.md)
 covers configuration, backups and upgrades. It ships with the starter.
-Edit only the active `settings.toml` in the printed data folder.
-The commented `settings.example.toml` is a reference.
+
+## Which configuration file should I edit?
+
+| I want to… | File | What to do |
+| --- | --- | --- |
+| Configure one installation | **`settings.toml`** in the data folder printed at startup | Edit only the keys you need and restart. |
+| Set defaults for my application | **`app/defaults.toml`** | Edit in source and rebuild for distribution. |
+| Describe custom settings | `app/settings-help.toml` | Add descriptions for the generated reference. |
+| Look up available settings | `settings.example.toml` | Read the comments and copy selected keys with their section headings. |
+| Maintain the framework | `core/defaults.toml` | Set the baseline for all applications. |
+
+Settings load in this order, with later files overriding individual keys.
+
+`core/defaults.toml` → `app/defaults.toml` → `settings.toml`
+
+The help and reference files supply no runtime values. See the
+[configuration guide](docs/configuration.md) for examples and exceptions.
 
 ## Create an application
 

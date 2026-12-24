@@ -1,7 +1,14 @@
-# Generated reference: core defaults + application defaults.
-# This is not active configuration. Copy changed values to settings.toml.
-# Omitted settings inherit defaults; active settings are never rewritten.
-# Delete only this reference to regenerate it. Never delete active settings.
+# SETTINGS REFERENCE | For operators and developers
+# This generated file lists defaults. Editing it has no effect on the app.
+# Startup order, with later files overriding individual keys
+#   1. core/defaults.toml
+#   2. app/defaults.toml
+#   3. settings.toml in the data folder printed at startup
+#
+# The values below combine steps 1 and 2. Copy only the sections and keys
+# you want to change into settings.toml, then restart. No rebuild needed.
+# To refresh the data-folder copy, remove only settings.example.toml and restart.
+# See docs/configuration.md in the source project.
 
 [app]
 # Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.

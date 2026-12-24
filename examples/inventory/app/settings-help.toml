@@ -1,4 +1,15 @@
-# Optional developer-owned help; descriptions appear as comments in the reference.
+# SETTING DESCRIPTIONS | For application developers
+# Optional text for comments in settings.example.toml. Values here never
+# override settings. The generator reads this file when creating a reference.
+#
+# Runtime precedence, from lowest to highest
+#   core/defaults.toml -> app/defaults.toml -> data folder/settings.toml
+#
+# Define custom values in app/defaults.toml and describe the same keys here.
+# Rebuild to ship new descriptions. To refresh the data folder's reference,
+# remove only settings.example.toml and restart. Keep settings.toml.
+# See docs/configuration.md in the source project.
+
 [app.settings]
 # Nonblank text describing page_size and its accepted values for administrators.
 page_size = "Records per page on the inventory list, integer 1–100. Does not limit Excel export."

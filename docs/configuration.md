@@ -35,6 +35,23 @@ Give each application its own data folder, including on shared hosts.
 
 ## How defaults reach a deployment
 
+At startup the app loads three files in order. **The last value supplied
+for each key wins.** Other keys in the same section keep their earlier values.
+
+1. `core/defaults.toml` supplies the framework defaults.
+2. `app/defaults.toml` overrides them for this application.
+3. `settings.toml` in the data folder overrides them for this installation.
+
+For example, if the core sets port 5003 and the app sets 5004, the local
+override above selects 5010. Removing that one line restores 5004. The
+thread count stays unchanged throughout. Restart after local edits. To ship
+changed source defaults, rebuild the executable. Existing overrides still win.
+
+The merged settings must pass validation. For example, `app.id` cannot be
+changed locally and an application can require a feature to remain enabled.
+
+## Files you may encounter
+
 | File | Who edits it | What it does |
 | --- | --- | --- |
 | `core/defaults.toml` | Framework maintainer | Supplies the base values and expected types. |

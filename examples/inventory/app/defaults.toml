@@ -1,4 +1,16 @@
-# This app deliberately requires the database and authentication services.
+# APPLICATION DEFAULTS | For application developers
+# Set the app identity and only those defaults that differ from the framework.
+# Inventory requires both the database and authentication.
+#
+# Startup order, with later files overriding individual keys
+#   1. core/defaults.toml           inherited framework values
+#   2. app/defaults.toml            <-- this file
+#   3. settings.toml                overrides in the installation's data folder
+#
+# Keep app.id stable. For one installation, edit settings.toml and restart.
+# Restart source runs after edits. Rebuild packages to ship changed defaults.
+# See docs/configuration.md in the source project.
+
 [app]
 # Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
 id = "inventory-example"

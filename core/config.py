@@ -183,10 +183,17 @@ def example_text(defaults: dict, *, root: Path | None = None) -> str:
         help_text[path] = description
 
     lines = [
-        "# Generated reference: core defaults + application defaults.",
-        "# This is not active configuration. Copy changed values to settings.toml.",
-        "# Omitted settings inherit defaults; active settings are never rewritten.",
-        "# Delete only this reference to regenerate it. Never delete active settings.",
+        "# SETTINGS REFERENCE | For operators and developers",
+        "# This generated file lists defaults. Editing it has no effect on the app.",
+        "# Startup order, with later files overriding individual keys",
+        "#   1. core/defaults.toml",
+        "#   2. app/defaults.toml",
+        "#   3. settings.toml in the data folder printed at startup",
+        "#",
+        "# The values below combine steps 1 and 2. Copy only the sections and keys",
+        "# you want to change into settings.toml, then restart. No rebuild needed.",
+        "# To refresh the data-folder copy, remove only settings.example.toml and restart.",
+        "# See docs/configuration.md in the source project.",
         "",
     ]
     table = ()
@@ -236,7 +243,22 @@ def initialize(settings: Settings) -> None:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     active = settings.data_dir / "settings.toml"
     if settings.fresh:
-        _write_once(active, "# Local overrides. See settings.example.toml.\n")
+        _write_once(active, """# INSTALLATION SETTINGS | For the person running this app
+# Edit this file in the data folder printed at startup.
+#
+# Startup order, with later files overriding individual keys
+#   1. core/defaults.toml           framework defaults
+#   2. app/defaults.toml            application defaults
+#   3. settings.toml                <-- this file
+#
+# Copy only the keys you need and their section headings from settings.example.toml.
+# Restart to apply changes. No rebuild needed. Remove a key to inherit its default.
+# Keep this file even when empty. See docs/configuration.md in the source project.
+#
+# Example override (remove the leading # from both lines to use it)
+# [server]
+# port = 5010
+""")
     elif not active.is_file():
         raise ConfigError(f"Missing settings.toml in existing data directory: {settings.data_dir}")
     _write_once(settings.data_dir / ".initialized", settings.defaults["app"]["id"] + "\n")

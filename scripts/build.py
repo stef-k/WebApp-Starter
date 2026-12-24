@@ -44,11 +44,12 @@ def main():
     release.mkdir(exist_ok=True)
     for name in ("README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
         shutil.copy2(ROOT / name, package / name)
-    # Keep the operating guide available offline alongside the short README.
-    guide = ROOT / "docs" / "running.md"
-    if guide.is_file():
-        (package / "docs").mkdir(exist_ok=True)
-        shutil.copy2(guide, package / "docs")
+    # Keep the setup guides linked from the README available offline.
+    for name in ("running.md", "configuration.md"):
+        guide = ROOT / "docs" / name
+        if guide.is_file():
+            (package / "docs").mkdir(exist_ok=True)
+            shutil.copy2(guide, package / "docs")
     if sys.platform != "win32":
         (package / "run.sh").chmod(0o755)
     (package / "settings.example.toml").write_text(example_text(settings.defaults, root=ROOT), encoding="utf-8", newline="\n")
