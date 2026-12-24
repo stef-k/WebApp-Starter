@@ -155,8 +155,9 @@ function editorOptions(field, element, images) {
                 paste: (_, event) => {
                     const data = event.clipboardData;
                     if (!data.files.length) return false;
-                    if (!images && (data.getData('text/html') || data.getData('text/plain'))) return false;
                     images?.paste(data.files);
+                    // Let the normal paste pipeline keep formatted text alongside images.
+                    if (data.getData('text/html') || data.getData('text/plain')) return false;
                     event.preventDefault();
                     return true;
                 },

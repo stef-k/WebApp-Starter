@@ -15,26 +15,36 @@ export function localImage(images) {
         }),
         parseHTML: () => [{ tag: 'img[data-upload-id]' }],
         renderHTML: ({ HTMLAttributes }) => ['img', HTMLAttributes],
-        addNodeView: () => ({ node, editor, getPos }) => {
-            const attrs = node.attrs;
-            const url = localURL(images?.previews[attrs['data-upload-id']]);
-            const dom = document.createElement(url ? 'img' : 'span');
-            if (url) {
-                dom.alt = attrs.alt || '';
-                if (attrs.width) dom.width = Number(attrs.width);
-                dom.dataset.align = attrs['data-align'] || 'left';
-                dom.onerror = () => {
-                    dom.alt = 'Image unavailable. Remove it or reload to check access.';
-                };
-                dom.src = url;
-            } else {
-                dom.className = 'rich-placeholder';
-                dom.textContent = '[' + (attrs.alt || 'Local image') + ']';
-            }
-            if (images) dom.onclick = () => editor.commands.setNodeSelection(getPos());
-            return { dom };
-        },
+        addNodeView: () => options => preview(options, images),
     });
+}
+
+function preview({ node, editor, getPos }, images) {
+    const id = node.attrs['data-upload-id'];
+    const url = localURL(images?.previews[id]);
+    const dom = document.createElement(url ? 'img' : 'span');
+    // Keep the loaded preview when only the size, alignment or alt text changes.
+    function update(next) {
+        if (next.attrs['data-upload-id'] !== id) return false;
+        const attrs = next.attrs;
+        if (url) {
+            dom.alt = attrs.alt || '';
+            if (attrs.width) dom.width = Number(attrs.width);
+            else dom.removeAttribute('width');
+            dom.dataset.align = attrs['data-align'] || 'left';
+        } else {
+            dom.className = 'rich-placeholder';
+            dom.textContent = '[' + (attrs.alt || 'Local image') + ']';
+        }
+        return true;
+    }
+    update(node);
+    if (url) {
+        dom.onerror = () => { dom.alt = 'Image unavailable. Remove it or reload to check access.'; };
+        dom.src = url;
+    }
+    if (images) dom.onclick = () => editor.commands.setNodeSelection(getPos());
+    return { dom, update };
 }
 
 function imageControls(editor) {
@@ -57,7 +67,8 @@ function imageControls(editor) {
         width.value = node.attrs.width || editor.view.nodeDOM(from)?.clientWidth || 320;
         align.value = node.attrs['data-align'] || 'left';
     });
-    const set = attrs => editor.commands.updateAttributes('localImage', attrs);
+    const set = attrs => editor.chain().updateAttributes('localImage', attrs)
+        .setNodeSelection(editor.state.selection.from).run();
     alt.oninput = () => set({ alt: alt.value });
     width.oninput = () => set({ width: width.value });
     align.onchange = () => set({ 'data-align': align.value });
