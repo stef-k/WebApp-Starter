@@ -147,11 +147,17 @@ If any file fails, the whole record update rolls back. Staged files expire.
 - Pass a Flask file from `request.files` to `save_upload(file, draft=draft)`.
   The limit is 10 MiB per file. Accept JPEG (`.jpeg`, `.jpg`), PNG or WebP
   single still images up to 25 million pixels, PDF, DOCX, XLSX or UTF-8 CSV.
-  The server checks actual content. Format checks do not certify a file free
+  The server decodes the image, checks PDF headers and cross-reference
+  offsets, and checks Office package structure without extracting files.
+  For Office files the manifest and root relationships are limited to
+  1 MiB each and the main XML part to 64 MiB uncompressed. CSV must
+  contain UTF-8 text without binary control characters.
+  Format checks do not certify a file free
   of malware. Apply narrower business limits and an overall request limit
   appropriate to the number of files you expect.
 - The result has `id`, `name`, `mime`, `size`, `state`, `entity_type` and
-  `entity_id`. The filename is for display. Storage uses generated names
+  `entity_id`, plus `uploader` (username) and `created_at` (UTC Unix seconds).
+  The filename is for display. Storage uses generated names
   under the private `uploads/` directory, separate from trusted `documents/`.
   Reserve `starter_uploads` and `starter_upload_deletions` for the framework.
   Startup prepares them before numbered app migrations when uploads are on.
