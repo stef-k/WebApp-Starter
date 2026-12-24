@@ -159,3 +159,35 @@ def report(item_id):
         draft = ""
     return render_template("report.html", item=item, revision=revision, description=description,
                            draft=draft, previews=previews, saved=saved, error=error, cancel="/"), status
+
+
+@routes.get("/items/<int:item_id>/report.docx", defaults={"use_template": False})
+@routes.get("/items/<int:item_id>/report-template.docx", defaults={"use_template": True})
+@roles_required("admin", "editor")
+@scopes_required("equipment")
+def export_report(item_id, use_template):
+    """Export the saved revision. See docs/word-templates.md for the optional layout."""
+    from core.uploads import read_image
+    from core.word import (WordExportError, add_richtext, create_document,
+                           download_document, render_docx, richtext_to_docx)
+
+    item = _item(item_id)
+
+    def resolve_image(uid):
+        # The viewer can read this report. Only serve its own committed images.
+        return read_image(uid) if _owned(item_id, uid) else None
+
+    try:
+        if use_template:
+            document = render_docx("report.docx", {
+                "tag": item["tag"],
+                "findings": richtext_to_docx(item["description"], resolve_image=resolve_image),
+            })
+        else:
+            document = create_document()
+            document.add_heading(item["tag"], level=1)
+            add_richtext(document, item["description"], resolve_image=resolve_image)
+        return download_document(document, "report.docx")
+    except WordExportError:
+        current_app.logger.warning("Report export failed. Check the template and saved images.")
+        abort(500, description="Could not create the report.")

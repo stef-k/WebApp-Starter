@@ -52,6 +52,21 @@ def check_documents(project, opener, origin, data):
         assert len(report.tables[0].rows) == 2
         assert report.tables[0].cell(1, 0).text == "00123"
 
+    template = Document()
+    template.sections[0].header.paragraphs[0].text = "Inspection"
+    template.add_heading("{{ tag }}", level=1)
+    template.add_paragraph("{{p findings }}")
+    template.add_paragraph("Signature")
+    template.save(path.with_name("report.docx"))
+    for name in ("report", "report-template"):
+        with opener.open(origin + f"/items/2/{name}.docx", timeout=10) as response:
+            report = Document(BytesIO(response.read()))
+        assert report.paragraphs[1].text == "Γραφείο"
+        assert len(report.inline_shapes) == 1
+        if name == "report-template":
+            assert report.sections[0].header.paragraphs[0].text == "Inspection"
+            assert report.paragraphs[-1].text == "Signature"
+
 
 def main():
     with tempfile.TemporaryDirectory() as work:
