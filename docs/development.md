@@ -131,7 +131,7 @@ This validates the packages, renames the copies in place and writes
 
 ## An independent example: equipment inventory
 
-The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](development.md#an-independent-example-equipment-inventory) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
+The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples.md#one-administrator-and-read-only-visitors) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
 
 For optional change history, follow the [transactional audit example](audit-history.md) in a copy of the inventory source.
 
