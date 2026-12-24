@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_mutually_exclusive_group()
     commands.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
     commands.add_argument("--set-password", action="store_true", help="Set or rotate the password locally while the server is stopped")
-    commands.add_argument("--backup", action="store_true", help="Create a verified SQLite snapshot without starting server")
+    commands.add_argument("--backup", action="store_true", help="Back up enabled SQLite stores and committed business attachments")
     args = parser.parse_args(argv)
     if args.username is not None and not args.set_password:
         parser.error("--username requires --set-password")

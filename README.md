@@ -184,6 +184,21 @@ First use creates a database from app/migrations/0001_name.sql, etc. in order, w
 
 Run the binary or launcher with --backup to make a uniquely named, integrity-checked snapshot in the data directory's backups/ folder using SQLite's online backup API (includes committed WAL changes). No existing file is overwritten. To restore, keep the working installation and verify a copy of the snapshot in a separate test data directory first. Stop every writer and preserve the original database and sidecars before an administrator performs an intentional restore. Restoring an older snapshot discards changes made afterward.
 
+### Optional attachments
+
+For apps with attachment routes, set `uploads = true` alongside `database = true`
+under `[features]` and restart. Staging requires a signed-in session. See the
+[developer example](docs/uploads.md) for role and record checks. Stock apps
+have no upload endpoints. Turning uploads off preserves the data.
+
+After uploads have been enabled, keep each business snapshot together with
+its matching `.uploads/` directory, even if uploads are now disabled. Require
+a successful command and a `COMPLETE` file in that directory. Restore its
+data files into an empty private `uploads/` directory beside the restored
+database. Check the [recovery procedure](docs/backups.md#attachment-backups)
+before using the restored instance. When the business database is disabled,
+preserve the database and uploads together separately while stopped.
+
 ## An independent example: equipment inventory
 
 The base template defaults to a public static/dynamic demonstration with auth and the business database disabled. The separate [inventory app](examples/inventory/README.md) uses the same core; only its application defaults, schema, routes, logic and templates differ. It requires both optional services, keeps data and exports private by default, and demonstrates validation, Unicode-aware search, sorting, pagination, optimistic edit/delete checks and a native packaged application. Duplicate equipment names are permitted; inventory tags must be unique. Changing page size, server settings or access mode in settings.toml needs only a restart.
@@ -204,7 +219,8 @@ All persistent state lives on the **host**, not on the users' browser PCs. A dep
 | `.starter-accounts.sqlite` | Named account identities, hashes, roles, status and revisions. |
 | `app.sqlite` / configured database filename | Application-owned records, independent of accounts. |
 | `documents/` | Optional trusted Word templates. Back up and restore separately from SQLite and uploads. |
-| `backups/` | Checked business snapshots; account snapshots under `backups/accounts/`. |
+| `uploads/` | Private attachments and staged files when enabled. |
+| `backups/` | Business snapshots with matching attachment directories when applicable, plus account snapshots under `backups/accounts/`. |
 
 The host service account needs appropriate access to the data directory. Restrict its permissions to that account and authorized administrators. Neither the database nor this directory should be exposed as static assets or a network share. Default directories are per-user; a service running under a different Windows account has a different default directory, so choose an explicit absolute path.
 
