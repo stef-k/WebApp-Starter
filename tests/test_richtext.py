@@ -27,6 +27,10 @@ def test_round_trip_and_local_images(render):
     assert editor_html(clean) == sanitize_html(clean) == clean
     assert image_ids(clean) == [FIRST, SECOND]
     assert render(value=source, url=None) == body + "A &amp; BA &amp; B"
+    def unavailable(uid):
+        raise OSError("private lookup failed")
+
+    assert render(value=IMAGE, url=unavailable) == "A &amp; B"
     assert render(value=source, url=lambda uid: "//outside.test") == body + "A &amp; BA &amp; B"
     output = render(value=source, url=lambda uid: "/photo?a=1&b=2" if uid == FIRST else None)
     assert output.count('src="/photo?a=1&amp;b=2"') == 2 and SECOND not in output

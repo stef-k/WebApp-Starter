@@ -1,6 +1,7 @@
 """One fixed HTML policy for explicit rich fields, independent of the editor."""
 from html import escape
 from html.parser import HTMLParser
+import logging
 import re
 from urllib.parse import urlsplit
 
@@ -125,7 +126,12 @@ class _Fragment(_Limits):
         self.ids[uid] = None
         fields = {"data-upload-id": uid}
         if self.display:
-            url = self.image_url(uid) if self.image_url else None
+            try:
+                url = self.image_url(uid) if self.image_url else None
+            except Exception:
+                # A failed application lookup must not expose diagnostics or interrupt the page.
+                logging.getLogger(__name__).warning("Could not resolve a rich text image")
+                return alt
             if not _local(url):
                 return alt
             fields = {"src": url}

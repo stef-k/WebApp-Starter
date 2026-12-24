@@ -1,4 +1,4 @@
-"""Build the documented Word routes in a disposable inventory copy only."""
+"""Build the documented rich text and Word routes in a disposable inventory copy only."""
 import subprocess
 import sys
 import tempfile
@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_documents(project, opener, origin, data):
+    with opener.open(origin + "/formatted", timeout=6) as response:
+        assert response.read().decode() == '<div class="richtext"><p><strong>Έλεγχος</strong></p></div>'
     url = origin + "/inspection.docx"
     with urllib.request.urlopen(url, timeout=6) as denied:
         assert denied.geturl().endswith("/login")
@@ -56,7 +58,9 @@ def main():
         guide = (project / "docs/development.md").read_text(encoding="utf-8")
         example = guide.split("## Word documents\n", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
         templates = (project / "docs/word-templates.md").read_text(encoding="utf-8")
+        richtext = (project / "docs/richtext.md").read_text(encoding="utf-8").split("## Display in an HTML body", 1)[1]
         with (project / "examples/inventory/app/routes.py").open("a", encoding="utf-8") as routes:
+            routes.write("\n" + richtext.split("```python\n", 1)[1].split("```", 1)[0])
             routes.write("\n" + example)
             routes.write("\n" + templates.split("```python\n", 1)[1].split("```", 1)[0])
         subprocess.run([sys.executable, "scripts/build.py", "--example", "inventory"], cwd=project, check=True)
