@@ -1,5 +1,8 @@
 """Create and download editable Word documents without writing output files."""
+from copy import deepcopy
+from dataclasses import dataclass
 from io import BytesIO
+from typing import Callable
 import unicodedata
 
 from flask import current_app, send_file
@@ -37,15 +40,59 @@ def download_document(document, filename):
                      mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 
+def add_richtext(document, html: str, *, resolve_image=None) -> None:
+    """Append sanitized report content. Discard the document if conversion fails."""
+    from .word_content import append_content
+
+    try:
+        append_content(document, html, resolve_image)
+    except Exception as exc:
+        raise WordExportError("Could not export the formatted content or its images.") from exc
+
+
+@dataclass(frozen=True)
+class _RichText:
+    html: str
+    resolve_image: Callable[[str], bytes | None] | None
+
+
+def richtext_to_docx(html: str, *, resolve_image=None) -> _RichText:
+    """Defer conversion for a dedicated {{p field }} in a trusted DOCX template."""
+    return _RichText(html, resolve_image)
+
+
+def _subdocument(template, value):
+    from docx.document import Document
+    from docx.oxml import OxmlElement
+    from markupsafe import Markup
+
+    # A separate body shares the template's styles, links and image relationships.
+    # Copy the page geometry for sizing, but never insert a new section break.
+    master = template.get_docx()
+    root = OxmlElement("w:document")
+    body = OxmlElement("w:body")
+    root.append(body)
+    section = master.element.body.sectPr
+    if section is not None:
+        body.append(deepcopy(section))
+    else:
+        body.get_or_add_sectPr()
+    add_richtext(Document(root, master.part), value.html, resolve_image=value.resolve_image)
+    body.remove(body.sectPr)
+    # Only python-docx output crosses the XML boundary. Protect literal docxtpl escapes.
+    xml = "".join(template.xml_to_string(block) for block in body)
+    return Markup(xml.replace("{_", "{&#95;").replace("}_", "}&#95;").replace("%_", "%&#95;"))
+
+
 def _plain_data(value):
     if type(value) is dict:
         return all(type(k) is str and _plain_data(v) for k, v in value.items())
     if type(value) is list:
         return all(_plain_data(item) for item in value)
-    return type(value) in (str, bool, int, float)
+    return type(value) in (str, bool, int, float, _RichText)
 
 
-def _template_environment():
+def _template_environment(template):
     from jinja2 import Environment, StrictUndefined
     from markupsafe import Markup, escape
 
@@ -62,6 +109,8 @@ def _template_environment():
             return super().getattr(obj, attribute)
 
     def literal(value):
+        if type(value) is _RichText:
+            return _subdocument(template, value)
         # docxtpl otherwise interprets escape markers like {_{ in inserted text.
         if type(value) is str and "_" in value:
             return escape(value).replace("_", Markup("&#95;"))
@@ -74,7 +123,7 @@ def _template_environment():
 
 
 def render_docx(filename, context):
-    """Fill a trusted documents/ template with plain fields in the current app."""
+    """Fill a trusted documents/ template with plain fields and explicit rich paragraphs."""
     from docxtpl import DocxTemplate
 
     _validate_filename(filename)
@@ -86,7 +135,7 @@ def render_docx(filename, context):
         if type(context) is not dict or not _plain_data(context):
             raise ValueError("Pass a dictionary of plain fields")
         template = DocxTemplate(path)
-        template.render(context, jinja_env=_template_environment())
+        template.render(context, jinja_env=_template_environment(template))
         return template.docx
     except Exception as exc:
         # Keep template paths, XML parser errors and field details out of responses.
