@@ -44,8 +44,8 @@ def main():
     release.mkdir(exist_ok=True)
     for name in ("README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
         shutil.copy2(ROOT / name, package / name)
-    # Keep the setup guides linked from the README available offline.
-    for name in ("running.md", "configuration.md"):
+    # Keep the setup guides and README screenshots available offline.
+    for name in ("running.md", "configuration.md", "inventory.png", "report.png"):
         guide = ROOT / "docs" / name
         if guide.is_file():
             (package / "docs").mkdir(exist_ok=True)
