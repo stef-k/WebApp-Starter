@@ -56,13 +56,17 @@ Preserve the application ID, existing database settings and credentials.
 [server]
 # Only NGINX on this host should reach the backend.
 host = "127.0.0.1"
+# Choose an unused integer port from 1 to 65535.
 port = 5003
+# true opens a browser on the host. Use false for unattended operation.
 open_browser = false
 
 [authentication]
 # Keep the existing named-account mode and require HTTPS session cookies.
 mode = "accounts"
+# true requires login. false permits anonymous reading of open pages.
 require_login = true
+# Use true behind HTTPS. Use false for local HTTP.
 secure_cookie = true
 ```
 
@@ -101,7 +105,7 @@ containing credentials or cookies.
 
 1. Open the HTTPS root. Confirm certificate trust, a 302 to `/login`
    and a styled login page. Check that Bootstrap CSS and JavaScript,
-   `starter.css` and `theme.js` load locally under `/_starter/` before login.
+   `starter.css`, `theme.js` and `editor-loader.js` load under `/_starter/` before login.
 2. Sign in as an Editor or Admin. Check the protected inventory list and
    the session cookie's [Secure, HttpOnly and SameSite=Lax attributes](https://flask.palletsprojects.com/en/stable/web-security/#set-cookie-options).
 3. In a test deployment, save a disposable equipment record using the form
@@ -111,21 +115,6 @@ containing credentials or cookies.
 4. From that client, request `http://10.0.2.15:5003/` without credentials.
    Expect no HTTP response. Even a login redirect indicates direct access.
    Recheck the bind address and firewall before use.
-
-### Verified setup
-
-The packaged inventory app ran in a Debian 12.15 QEMU guest with NGINX
-1.22.1-9+deb12u12. Chrome 159.0.8154.112 on the Linux Mint 22.3 host
-used an isolated NSS trust store with the test CA. A browser hostname
-mapping sent the HTTPS connection to host `127.0.0.1:26482`, forwarded to
-guest `10.0.2.15:443`. This exercised a virtual LAN between separate OS
-instances. Physical office routing and firewall rules still need local checks.
-
-TLS 1.3 succeeded with certificate validation enabled. All four login assets,
-named login, protected list, CSRF edit/save, logout, login after a subsequent
-protected GET, relative redirects and cookie attributes passed. The equivalent
-forward to the guest interface on port 5003 returned no HTTP response and
-`ss` confirmed the loopback binding.
 
 ## Renewal and rollback
 

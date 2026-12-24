@@ -26,7 +26,9 @@ The inventory example requires the business database and authentication. The tru
 
 ```toml
 [authentication]
+# Use "password" for one administrator or "accounts" for named users.
 mode = "password"
+# true requires login. false permits anonymous reading of open pages.
 require_login = false
 ```
 
@@ -34,7 +36,9 @@ Set `require_login = true` to require the shared password for every page (the de
 
 ```toml
 [authentication]
+# Use "password" for one administrator or "accounts" for named users.
 mode = "accounts"
+# true requires login. false permits anonymous reading of open pages.
 require_login = true
 ```
 

@@ -1,0 +1,37 @@
+# Each section has a title and an ordered list of guide links.
+# Use site-relative URLs without the repository prefix.
+sections:
+  - title: Start here
+    items:
+      - title: Worked examples
+        url: /examples.html
+      - title: Run and upgrade
+        url: /running.html
+      - title: Configuration
+        url: /configuration.html
+  - title: Build an app
+    items:
+      - title: Development and exports
+        url: /development.html
+      - title: Accounts and permissions
+        url: /access.html
+      - title: Layout and themes
+        url: /presentation.html
+      - title: Audit history
+        url: /audit-history.html
+      - title: Private attachments
+        url: /uploads.html
+      - title: Rich text and images
+        url: /richtext.html
+      - title: Word templates
+        url: /word-templates.html
+  - title: Operate a server
+    items:
+      - title: Deployment
+        url: /deployment.html
+      - title: LAN HTTPS
+        url: /https.html
+      - title: Backup and recovery
+        url: /backups.html
+      - title: Diagnostics
+        url: /diagnostics.html

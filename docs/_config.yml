@@ -1,0 +1,29 @@
+# Shared project theme, in owner/repository@ref form.
+remote_theme: stef-k/.github@main
+# Load the shared theme and translate local Markdown links for Pages.
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-seo-tag
+
+# Site name shown above the guide.
+title: WebApp-Starter
+# Short summary for search results.
+description: Build and run local websites and small office applications with Flask and SQLite.
+# Publishing origin without a trailing slash.
+url: https://stef-k.github.io
+# Project URL prefix, beginning with a slash.
+baseurl: /WebApp-Starter
+# GitHub owner and repository for source metadata.
+repository: stef-k/WebApp-Starter
+
+# Apply the shared sidebar layout to all guide pages.
+defaults:
+  - scope:
+      # An empty path matches the entire documentation tree.
+      path: ""
+    values:
+      # The shared theme provides _layouts/default.html.
+      layout: default

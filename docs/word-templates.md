@@ -1,5 +1,7 @@
 # Editable Word templates
 
+<!-- {% raw %} -->
+
 A developer chooses the fields and adds a route once. A trusted author can
 then change headings, letterheads, table designs and wording in Word. The
 server reads the saved DOCX for each export. No Office installation, network
@@ -12,12 +14,13 @@ connection or restart is required on the server.
    administrator and editor roles, search, ordering and 10,000-record limit.
    Set a smaller limit in your application if the report needs it. Each
    simultaneous download holds its document and serialized bytes in memory.
-2. [Build the inventory example](../examples/inventory/README.md#developer),
+2. [Build the inventory example](development.md#an-independent-example-equipment-inventory),
    extract it and complete first-run setup in a separate test data directory.
    Leave the existing settings and credentials there.
 3. Create `documents/` in that **data directory** (the absolute
    `--data-dir` if supplied). Copy
-   [inventory.docx](../examples/inventory/inventory.docx) there as
+   [the sample file](https://github.com/stef-k/WebApp-Starter/blob/main/examples/inventory/inventory.docx)
+   from `examples/inventory/inventory.docx` there as
    `documents/inventory.docx`. Nothing installs or seeds it automatically.
 4. Sign in, add a few records and open `/export.docx`. Try
    `/export.docx?q=Office&sort=tag&direction=asc` to check a filtered report.
@@ -113,7 +116,7 @@ display literal text.
 
 After authorizing the viewer and loading the saved record, choose either
 path below. Both return control to your route for further edits and
-`download_document`. The [working route](../examples/inventory/images/reports.py)
+`download_document`. The `examples/inventory/images/reports.py`
 shows the role, scope and attachment checks.
 
 ```python
@@ -152,3 +155,5 @@ required image.
   incompatible JPEGs convert in memory. Phone photos use their saved
   display orientation. The DOCX embeds the pictures, so
   offline viewing leaves the original files untouched.
+
+<!-- {% endraw %} -->

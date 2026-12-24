@@ -1,4 +1,5 @@
 [Unit]
+# Human-readable unit name. Replace WebApp with your service name.
 Description=Schedule daily WebApp backups
 
 [Timer]

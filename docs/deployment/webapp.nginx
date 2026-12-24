@@ -1,15 +1,22 @@
 # Debian site file for one private IPv4 listener. Adapt the address, DNS
 # name, certificate paths and permitted client network together.
 server {
+    # Private server IPv4 and HTTPS port. Replace the example address.
     listen 10.0.2.15:443 ssl default_server;
+    # Local DNS name matching the certificate and the host check below.
     server_name inventory.office.test;
+    # Absolute PEM certificate chain path.
     ssl_certificate /etc/nginx/webapp.crt;
+    # Absolute private key path readable by nginx.
     ssl_certificate_key /etc/nginx/webapp.key;
+    # Space-separated TLS versions supported by your clients.
     ssl_protocols TLSv1.2 TLSv1.3;
 
     # Match the configured name only. Check the actual connecting peer.
     if ($host != inventory.office.test) { return 421; }
+    # Allowed client network in CIDR notation.
     allow 10.0.2.0/24;
+    # Reject all other clients. Keep this after the allow rule.
     deny all;
 
     # Whole request budget for two 25 MiB files plus form overhead.
@@ -19,11 +26,17 @@ server {
     location / {
         # Keep path, query and form body. Forward only the headers needed
         # by inventory so no client forwarding metadata reaches Waitress.
+        # Loopback origin URL. Match server.port.
         proxy_pass http://127.0.0.1:5003;
+        # Keep off to forward only explicitly selected headers.
         proxy_pass_request_headers off;
+        # Use the same DNS name as server_name.
         proxy_set_header Host inventory.office.test;
+        # Forward the browser session to the local app.
         proxy_set_header Cookie $http_cookie;
+        # Preserve form encoding and multipart boundaries.
         proxy_set_header Content-Type $http_content_type;
+        # Forward the token used by editor image uploads.
         proxy_set_header X-CSRF-Token $http_x_csrf_token;
 
         # Preserve the app's host-relative redirects, including /login.

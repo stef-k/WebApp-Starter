@@ -1,5 +1,7 @@
 # Rich text in application forms
 
+<!-- {% raw %} -->
+
 Use these helpers only for fields that accept formatted content. Ordinary
 Jinja values and account notes keep their usual escaping. The packaged
 server includes the HTML sanitizer and requires no network connection.
@@ -14,7 +16,7 @@ new settings are required to develop or package an app.
 
 For a working preview, append this route to `examples/inventory/app/routes.py`
 and create `examples/inventory/app/templates/report_preview.html` with
-the second block. [Build the inventory example](../examples/inventory/README.md#developer),
+the second block. [Build the inventory example](development.md#an-independent-example-equipment-inventory),
 sign in and visit `/report-preview`. The example validates on the server
 and shows the result without saving a business record.
 
@@ -80,17 +82,17 @@ a separate test data directory.
    Add `equipment = "Equipment files"` under `[app.scopes]`, creating that
    table if necessary. Administrators have access. Assign the scope to
    editors who need it.
-2. Copy the following files from [the image example](../examples/inventory/images/)
+2. Copy the following files from `examples/inventory/images/`
    into `examples/inventory/app/` using the destinations below.
 
    | Source | Destination |
    | --- | --- |
-   | [0002_reports.sql](../examples/inventory/images/0002_reports.sql) | `migrations/0002_reports.sql` |
-   | [reports.py](../examples/inventory/images/reports.py) | `reports.py` |
-   | [report.html](../examples/inventory/images/report.html) | `templates/report.html` |
+   | `examples/inventory/images/0002_reports.sql` | `migrations/0002_reports.sql` |
+   | `examples/inventory/images/reports.py` | `reports.py` |
+   | `examples/inventory/images/report.html` | `templates/report.html` |
 
 3. Append `from . import reports` to the **end** of the inventory app's
-   `routes.py`, after the blueprint is defined. [Build and launch inventory](../examples/inventory/README.md#developer).
+   `routes.py`, after the blueprint is defined. [Build and launch inventory](development.md#an-independent-example-equipment-inventory).
    Use the next available migration number if your app already has a second migration.
 4. Sign in, create the first item and visit `/items/1/report`. Substitute
    the actual item ID for an existing record. Use **Insert image**, paste
@@ -237,30 +239,4 @@ protected root-relative URL for a permitted image or `None` if unavailable.
 Recheck permission in the image delivery route. The filter never fetches a
 URL. Preview addresses and draft credentials do not belong in saved HTML.
 
-## Refresh the editor distribution
-
-Only starter maintainers need Node.js and npm for this step. The starter
-repository contains `scripts/editor/` with pinned Tiptap 3.35.3, esbuild
-0.28.2 and a lockfile. A generated app receives the ready-to-use files
-under `core/ui/`. Keep `tiptap-LICENSES.txt` beside `tiptap.min.js` when
-redistributing. It contains the notices for Tiptap, ProseMirror and other
-bundled libraries.
-
-The base page loads a roughly 0.6 KB detector. The first marked field loads
-another 464 KB of uncompressed JavaScript shared by all fields on the page.
-The scripts and notices add about 148 KB compressed.
-
-From a starter checkout, update the exact Tiptap versions together and
-refresh the lockfile with `npm install --ignore-scripts` when changing pins.
-To reproduce the checked-in assets with the current lockfile, run these commands.
-
-```sh
-cd scripts/editor
-npm ci --ignore-scripts
-node build.mjs
-```
-
-Review the generated module and notices. Build both native apps, run the
-packaged smoke checks and repeat the preview above offline in light and
-dark themes at phone and desktop widths. Check pasted formatting, table
-edits, keyboard focus, validation and reopening with image placeholders.
+<!-- {% endraw %} -->

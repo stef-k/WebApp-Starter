@@ -7,7 +7,7 @@ Reviewed [30abe91](https://github.com/stef-k/WebApp-Starter/tree/30abe912e783f32
 > opt-in collection, [#19](https://github.com/stef-k/WebApp-Starter/issues/19)
 > added hosted Ubuntu ARM64 qualification, and
 > [#16](https://github.com/stef-k/WebApp-Starter/issues/16) closed as unplanned.
-> See the [guide index](index.md) for the current feature set.
+> See the [guide index](../docs/index.md) for the current feature set.
 
 ## Combined cost and order
 

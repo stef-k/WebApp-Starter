@@ -72,7 +72,7 @@ New-Item -ItemType Directory -Path 'C:\Office\WebApp', 'C:\OfficeData\WebApp'
    `settings.toml` in the data directory. Preserve any existing settings.
    On Linux ensure the copy belongs to `webapp:webapp` with mode `0600`.
    Set `host = "127.0.0.1"`, `port = 5003` and `open_browser = false` under
-   `[server]`. Select the [authentication mode](../README.md#optional-authentication).
+   `[server]`. Select the [authentication mode](running.md#optional-authentication).
    Keep the package's required features enabled.
 4. Before enabling automatic start, initialize new credentials locally.
    Run the appropriate command below in an interactive terminal. Skip this
@@ -242,7 +242,7 @@ Pause users and other writers first. On Linux run
 `Stop-ScheduledTask -TaskName WebApp` in elevated PowerShell. Confirm the
 process is gone before replacing files.
 
-For an upgrade, follow the [backup and cutover steps](../README.md#upgrade-without-moving-data).
+For an upgrade, follow the [backup and cutover steps](running.md#upgrade-without-moving-data).
 Update both program and working paths if they changed. Keep the existing
 data directory. On Linux reload units and enable as above. On Windows run
 `Enable-ScheduledTask -TaskName WebApp` then `Start-ScheduledTask -TaskName WebApp`.

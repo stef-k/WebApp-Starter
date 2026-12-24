@@ -1,5 +1,7 @@
 # Attach private files to records
 
+<!-- {% raw %} -->
+
 Uploads are off by default. Enable `database`, `authentication` and `uploads`
 in the existing `[features]` section of your app and restart. Use a private
 data directory writable only by the server account. The application chooses
@@ -13,6 +15,7 @@ In a development copy, edit `examples/inventory/app/defaults.toml`. Add
 
 ```toml
 [app.scopes]
+# Nonblank scope label. Keep the key stable.
 equipment = "Equipment files"
 ```
 
@@ -136,7 +139,7 @@ example refuses a record deletion with attachments while uploads are off.
                 delete_upload(conn, file["id"])
 ```
 
-[Build and start the inventory app](../examples/inventory/README.md#developer)
+[Build and start the inventory app](development.md#an-independent-example-equipment-inventory)
 with a fresh data directory. Sign in, add a record and open `/items/1/files`
 for the first item. Select two files, save and download them. Increasing the
 record revision prevents another open form from silently overwriting changes.
@@ -149,6 +152,7 @@ Omitting the setting uses the default shown here. No rebuild is needed.
 
 ```toml
 [uploads]
+# Whole MiB per new file, from 1 to 100.
 max_file_size_mb = 25
 ```
 
@@ -253,3 +257,5 @@ problem and check the server logs. Interrupted writes stay private. Cleanup
 retries failed removals on later passes. Avoid manually removing files or
 metadata. Follow the [backup and recovery guide](backups.md) to restore
 the matching database and attachments together.
+
+<!-- {% endraw %} -->

@@ -1,0 +1,79 @@
+# Which settings file should I edit?
+
+**Running an installed app?** Edit `settings.toml` in the data folder printed
+at startup and restart the app. You only need the values you want to change.
+For example, to change the listening port without affecting login or storage,
+add the following table or edit the port in the existing table.
+
+```toml
+[server]
+# Choose an unused integer port from 1 to 65535.
+port = 5010
+```
+
+Open the printed URL after restarting. To revert, remove just the override
+and restart. Keep the file even when empty. Deleting it from an established
+installation stops startup to prevent an unintended reset.
+
+## Find the active folder
+
+Pass the same absolute path to every launch and maintenance command. For
+example, after setting up the app, stop it and check the edited settings.
+
+```sh
+./run.sh --data-dir /srv/orders/data --check-config
+```
+
+```powershell
+.\run.cmd --data-dir C:\Orders\Data --check-config
+```
+
+This checks configuration and route registration. It cannot replace a test
+launch, a database migration or first-time password setup. Without an explicit
+folder, see [per-user locations](running.md#package-selection-and-settings).
+Give each application its own data folder, including on shared hosts.
+
+## How defaults reach a deployment
+
+At startup the app loads three files in order. **The last value supplied
+for each key wins.** Other keys in the same section keep their earlier values.
+
+1. `core/defaults.toml` supplies the framework defaults.
+2. `app/defaults.toml` overrides them for this application.
+3. `settings.toml` in the data folder overrides them for this installation.
+
+For example, if the core sets port 5003 and the app sets 5004, the local
+override above selects 5010. Removing that one line restores 5004. The
+thread count stays unchanged throughout. Restart after local edits. To ship
+changed source defaults, rebuild the executable. Existing overrides still win.
+
+The merged settings must pass validation. For example, `app.id` cannot be
+changed locally and an application can require a feature to remain enabled.
+
+## Files you may encounter
+
+| File | Who edits it | What it does |
+| --- | --- | --- |
+| `core/defaults.toml` | Framework maintainer | Supplies the base values and expected types. |
+| `app/defaults.toml` | App developer | Sets identity, features, business defaults and available scope keys before building. |
+| `settings.toml` | Operator | Overrides selected values on this installation. |
+| `app/settings-help.toml` | App developer | Optional descriptions for custom settings. It supplies no runtime values. |
+| `settings.example.toml` | Generated | Shows documented defaults. Editing a reference copy has no effect. |
+
+For example, the core disables SQLite, inventory enables it and the operator
+can change the port without repeating either database setting. Inventory
+rejects an override that disables its required database. Identity stays fixed
+in the app. An operator can translate existing scope labels.
+
+## Keep the reference useful
+
+For a new setting, put a comment with the type and allowed values above its
+default, [supply operator help](development.md#document-app-specific-settings)
+and validate it in your app. Build again and refresh the source reference
+from `dist/webapp/settings.example.toml`. A package includes its own reference.
+At startup a missing data-folder reference is generated from bundled defaults.
+To refresh that copy, remove only `settings.example.toml` and restart.
+
+Keep assets in `app/static` and templates in `app/templates` for native builds.
+Changing these paths at runtime cannot add files to an existing executable.
+Test the extracted package before distributing it.

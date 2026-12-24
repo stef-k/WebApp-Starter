@@ -1,7 +1,14 @@
-# Generated reference: core defaults + application defaults.
-# This is not active configuration. Copy changed values to settings.toml.
-# Omitted settings inherit defaults; active settings are never rewritten.
-# Delete only this reference to regenerate it. Never delete active settings.
+# SETTINGS REFERENCE | For operators and developers
+# This generated file lists defaults. Editing it has no effect on the app.
+# Startup order, with later files overriding individual keys
+#   1. core/defaults.toml
+#   2. app/defaults.toml
+#   3. settings.toml in the data folder printed at startup
+#
+# The values below combine steps 1 and 2. Copy only the sections and keys
+# you want to change into settings.toml, then restart. No rebuild needed.
+# To refresh the data-folder copy, remove only settings.example.toml and restart.
+# See docs/configuration.md in the source project.
 
 [app]
 # Stable developer-chosen ID (1–64 letters, digits, underscores or hyphens; starts with a letter/digit). Set in app/defaults.toml, not in local settings.toml.
@@ -26,7 +33,7 @@ open_browser = false
 [features]
 # true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.
 database = false
-# Enable private local attachments. Requires database = true. Disabling preserves existing files and metadata.
+# true enables private local attachments and requires database = true. false preserves existing files and metadata.
 uploads = false
 # true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.
 authentication = false
@@ -38,7 +45,7 @@ max_file_size_mb = 25
 [authentication]
 # "password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.
 mode = "password"
-# true requires login on all pages/assets except login; false allows anonymous access to otherwise open views. Route-specific role checks still apply.
+# true requires login for ordinary pages and assets; false allows anonymous access to otherwise open views. Route-specific role checks still apply.
 require_login = true
 # Signed-in session lifetime, integer 1–1440 minutes. Named-account sessions also expire on server restart and account changes.
 session_minutes = 30
