@@ -74,3 +74,8 @@ individual keys. See the [configuration guide](docs/configuration.md) for exampl
 Add the [report editor](docs/richtext.md#add-images-to-an-equipment-report)
 and [Word exports](docs/word-templates.md#formatted-reports-and-photographs)
 to inventory using the source guides.
+
+## License
+
+WebApp-Starter uses the [MIT License](LICENSE). Generated projects and native
+packages include a copy. Bundled third-party components retain their own licenses.

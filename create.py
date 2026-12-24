@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 
 # Copy known sources only, including when a checkout also contains local data.
 FILES = {
-    ".": (".gitattributes .gitignore README.md main.py requirements.txt requirements-build.txt "
+    ".": (".gitattributes .gitignore LICENSE README.md main.py requirements.txt requirements-build.txt "
           "settings.example.toml run.sh run.cmd build.sh build.ps1"),
     "scripts": "build.py build_example.py prepare_release.py app-release.yml guides.txt",
     "app": "__init__.py defaults.toml routes.py settings-help.toml",

@@ -34,7 +34,7 @@ def validate_package(path: Path, app_id: str) -> None:
     """Check PyInstaller's onedir layout and reference without extracting files."""
     import tomllib
 
-    required = {"README.md", "settings.example.toml", "_internal/base_library.zip",
+    required = {"LICENSE", "README.md", "settings.example.toml", "_internal/base_library.zip",
                 "_internal/core/defaults.toml", "_internal/app/defaults.toml"}
     if path.suffix == ".zip":
         required.update(("webapp.exe", "run.cmd", "_internal/python312.dll"))
