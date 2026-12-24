@@ -183,16 +183,21 @@ class Database:
             os.close(fd)
             temp = Path(filename)
             try:
+                from .upload_store import snapshot_uploads
+
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                target = directory / f"{self.path.stem}-{stamp}-{uuid.uuid4().hex[:8]}.sqlite"
                 dest = sqlite3.connect(temp)
                 try:
                     source.backup(dest)
+                    sidecar = snapshot_uploads(dest, self.settings.data_dir, target)
                     if dest.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                         raise ConfigError("Backup integrity verification failed")
                 finally:
                     dest.close()
-                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                target = directory / f"{self.path.stem}-{stamp}-{uuid.uuid4().hex[:8]}.sqlite"
                 os.link(temp, target)
+                if sidecar is not None:
+                    (sidecar / "COMPLETE").touch(exist_ok=False)
                 return target
             finally:
                 temp.unlink(missing_ok=True)

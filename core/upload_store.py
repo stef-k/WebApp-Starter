@@ -38,3 +38,37 @@ def prepare_upload_store(conn, data_dir):
             conn.execute(statement)
         conn.execute("CREATE INDEX starter_upload_owner ON starter_uploads(entity_type, entity_id, created_at)")
         conn.execute("CREATE INDEX starter_upload_age ON starter_uploads(state, created_at)")
+
+
+def snapshot_uploads(conn, data_dir, target):
+    """Copy only files committed in this private SQLite snapshot, even after opt-out."""
+    import hashlib
+    import shutil
+
+    from .upload_files import UploadError, upload_path
+
+    if not has_upload_store(conn):
+        return None
+
+    # A restore starts with no usable drafts and no work from the live deletion queue.
+    conn.execute("PRAGMA foreign_keys=ON")
+    with conn:
+        conn.execute("DELETE FROM starter_uploads WHERE state != 'committed'")
+        conn.execute("DELETE FROM starter_upload_deletions")
+
+    sidecar = target.with_suffix(".uploads")
+    try:
+        sidecar.mkdir(mode=0o700)
+        for name, size, digest in conn.execute("SELECT path, size, sha256 FROM starter_uploads"):
+            source = upload_path(data_dir, name)
+            destination = sidecar / name
+            if source.stat().st_size != size:
+                raise ConfigError("Upload backup incomplete. Check the original file sizes.")
+            shutil.copyfile(source, destination)
+            for path in (source, destination):
+                with path.open("rb") as stream:
+                    if path.stat().st_size != size or hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                        raise ConfigError("Upload backup incomplete. File verification failed.")
+    except (OSError, UploadError) as exc:
+        raise ConfigError("Upload backup incomplete. Check private files and backup storage.") from exc
+    return sidecar
