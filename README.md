@@ -2,7 +2,7 @@
 
 A small, reusable cross-platform Python web application starter built around Flask, Jinja and Waitress. Suitable for static websites, dynamic applications and internal line-of-business utilities, without requiring a separate database server, frontend build tools, container runtime or installer.
 
-**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). CI builds and tests preview packages for Windows x86-64, Linux x86-64 and Linux ARM64. The starter provides configuration, web serving, optional authentication, SQLite, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
+**Downloads:** [Releases](https://github.com/stef-k/WebApp-Starter/releases). CI builds and tests preview packages for Windows x86-64, Linux x86-64 and Linux ARM64. The starter provides configuration, web serving, optional authentication, SQLite, Word, Excel and CSV exports and an inventory example. It is a starter for your own application, not an automatic CRUD generator.
 
 **Guide:** [Run a package](#quick-start-for-users-and-administrators) · [Build from source](#develop-and-build-from-source) · [Authentication](#optional-authentication) · [Database and backups](#optional-sqlite-and-backup) · [Deployment and upgrades](#deployment-upgrading-and-releases) · [All guides](docs/index.md)
 

@@ -23,7 +23,7 @@ that matches your package for scripts and examples.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
-- [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
+- [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
 
 ## Maintain the starter
 

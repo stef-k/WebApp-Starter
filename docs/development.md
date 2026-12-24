@@ -252,6 +252,42 @@ with get_database().write() as conn:
 
 The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
 
+## Word documents
+
+Add this example to `app/routes.py` on an existing `routes` blueprint with
+[authentication enabled](access.md). The route permits administrators and
+editors. Apply any record-level access checks before populating the document.
+
+```python
+from core.security import roles_required
+from core.word import create_document, download_document
+
+@routes.get("/inspection.docx")
+@roles_required("admin", "editor")
+def inspection():
+    document = create_document()
+    document.add_heading("Inspection", level=1)
+    document.add_paragraph("Λογιστήριο & Office <A>")
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Equipment"
+    table.cell(0, 1).text = "00123"
+    return download_document(document, "inspection.docx")
+```
+
+`create_document()` returns a fresh native `python-docx` document and works
+outside Flask. Use the library directly for formatting and handle its editing
+errors in your app. No Office installation or network service is required.
+
+In a Flask request, `download_document(document, filename)` returns a DOCX
+attachment. Choose a plain filename such as `Έλεγχος 1.docx` in your code.
+The extension is case insensitive. Paths, control characters and missing
+stems are rejected. Catch `core.word.WordExportError` for invalid filenames
+or failed saves and show a generic message. Log the cause privately.
+
+Limit records, text and image sizes before starting. The document and its
+serialized bytes both occupy memory for each simultaneous export. The helper
+saves no application output files.
+
 ## Excel utility
 
 Use this within an authorized Flask download handler.
@@ -315,6 +351,7 @@ core/
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
+  word.py                 Editable Word documents and DOCX downloads
   excel.py                Safe XLSX export
   csv_export.py           UTF-8 CSV interchange
   templates/              Default layout and account views
