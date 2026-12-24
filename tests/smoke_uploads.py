@@ -7,7 +7,8 @@ import urllib.request
 
 from PIL import Image
 import tomli_w
-from werkzeug.test import EnvironBuilder
+from werkzeug.datastructures import FileStorage
+from werkzeug.test import encode_multipart
 
 
 def install_example(project):
@@ -42,10 +43,9 @@ def check_uploads(opener, origin):
     photo = BytesIO()
     Image.new("RGB", (4, 3)).save(photo, format="PNG")
     files = {"equipment.png": photo.getvalue(), "register.csv": b"tag,name\n00123,Desk\n"}
-    data = {"revision": "1", "files": [(BytesIO(content), name) for name, content in files.items()]}
-    with EnvironBuilder(method="POST", data=data) as builder:
-        env = builder.get_environ()
-        request = urllib.request.Request(url, env["wsgi.input"].read(), {"Content-Type": env["CONTENT_TYPE"]})
+    uploads = [FileStorage(BytesIO(content), name) for name, content in files.items()]
+    boundary, body = encode_multipart({"revision": "1", "files": uploads})
+    request = urllib.request.Request(url, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
     rejected(opener, request, 400)
     request.add_header("X-CSRF-Token", token)
     with opener.open(request, timeout=10) as response:
