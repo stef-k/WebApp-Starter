@@ -20,7 +20,7 @@ def test_append_structured_report():
     add_richtext(document, (
         '<h2 data-align="center">Έλεγχος &amp; &lt;A&gt;</h2>'
         '<blockquote><p><font color="red">A  <b><i><u><s>B</s></u></i></b></font><br>Γ</p></blockquote>'
-        '<ol><li><p>First</p><ul><li>Part</li></ul></li><li>Next</li></ol>'
+        '<ol start="4"><li>\n<p>First</p>\n<ul><li>Part</li></ul></li><li>Next</li></ol>'
         '<ol><li>Restart</li></ol>'
         '<table><tr><th>Tag</th></tr><tr><td><p>00123</p></td></tr></table>'
     ))
@@ -35,7 +35,7 @@ def test_append_structured_report():
     mark = quote.runs[1]
     assert mark.bold and mark.italic and mark.underline and mark.font.strike
     assert [p.text for p in (first, nested, second, restart)] == [
-        "1. First", "• Part", "2. Next", "1. Restart"
+        "4. First", "• Part", "5. Next", "1. Restart"
     ]
     assert nested.paragraph_format.left_indent > first.paragraph_format.left_indent
     assert report.tables[0].cell(0, 0).paragraphs[0].runs[0].bold

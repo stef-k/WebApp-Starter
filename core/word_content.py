@@ -59,6 +59,10 @@ class _Writer:
         self.depth = 0
         self.label = ""
 
+    @property
+    def indent(self):
+        return min(Inches(0.25 * self.depth), self.width // 2)
+
     def paragraph(self):
         if self.current is None:
             self.current = self.first or self.target.add_paragraph()
@@ -67,14 +71,15 @@ class _Writer:
                 self.current.style = self.style
             self.current.alignment = self.align
             if self.depth:
-                self.current.paragraph_format.left_indent = Inches(0.25 * self.depth)
+                self.current.paragraph_format.left_indent = self.indent
             if self.label:
                 self.current.add_run(self.label)
                 self.label = ""
         return self.current
 
     def text(self, value, marks, href):
-        if not value or (not self.current and not value.strip() and not self.label):
+        # Ignore source indentation between blocks, but keep nonbreaking spaces.
+        if not value or (self.current is None and not value.strip(" \n\t\r")):
             return
         paragraph = self.paragraph()
         run = paragraph.add_run(value)
@@ -104,7 +109,7 @@ class _Writer:
         tag = node.tag
         if tag == "img":
             # A separate paragraph confines image alignment to the picture.
-            _picture(self.paragraph(), node, self.resolve_image, self.width - Inches(0.25 * self.depth))
+            _picture(self.paragraph(), node, self.resolve_image, self.width - self.indent)
         elif tag in ("ol", "ul"):
             self.list_items(node, marks, href)
         elif tag == "table":
@@ -121,6 +126,8 @@ class _Writer:
         self.current = None
 
     def list_items(self, node, marks, href):
+        if self.label:  # Parent item starts directly with a nested list.
+            self.paragraph()
         self.depth += 1
         for number, item in enumerate(node.findall("li"), int(node.get("start", "1"))):
             self.current = None
