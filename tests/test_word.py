@@ -161,3 +161,27 @@ def test_deferred_report_is_bound_to_each_template(documents):
     assert [p.text for p in empty.paragraphs] == [title, "Signature"]
     with pytest.raises(WordExportError):
         render_docx(path.name, {"title": title, "findings": richtext_to_docx(html, resolve_image=lambda _: None)})
+
+
+def test_rich_paragraph_spacing_and_marker(documents):
+    from core.word import add_richtext, render_docx, richtext_to_docx
+
+    html = "<p> </p><p><em>   </em></p>\n  <p>  <strong>Note</strong></p>"
+    direct = Document()
+    add_richtext(direct, html)
+    path = documents / "notes.docx"
+    template = Document()
+    field = template.add_paragraph("{{p findings }}")
+    template.save(path)
+    context = {"findings": richtext_to_docx(html)}
+    for result in (direct, render_docx(path.name, context)):
+        output = BytesIO()
+        result.save(output)
+        paragraphs = Document(output).paragraphs
+        assert [p.text for p in paragraphs] == [" ", "   ", "  Note"]
+        assert paragraphs[1].runs[0].italic and paragraphs[2].runs[-1].bold
+
+    field.text = "{{ findings }}"
+    template.save(path)
+    with pytest.raises(WordExportError):
+        render_docx(path.name, context)

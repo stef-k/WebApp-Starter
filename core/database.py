@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import current_app
-from .config import ConfigError, Settings, _write_once
+from .config import ConfigError, Settings, _write_once, read_utf8
 
 def _statements(sql: str):
     part = ""
@@ -50,7 +50,7 @@ class Database:
         if self.path.is_symlink() or self.marker.is_symlink():
             raise ConfigError("Database and initialization marker cannot be symbolic links")
         if self.marker.exists():
-            if self.marker.read_text(encoding="utf-8").strip() != self.path.name:
+            if read_utf8(self.marker).strip() != self.path.name:
                 raise ConfigError("Configured database filename differs from established database; intentional migration is required")
             if not self.path.is_file():
                 raise ConfigError(f"Configured database missing: {self.path}. Restore it; no empty database will be created.")
@@ -97,7 +97,7 @@ class Database:
                     return sqlite3.SQLITE_OK
                 conn.set_authorizer(authorize)
                 try:
-                    for statement in _statements(path.read_text(encoding="utf-8")):
+                    for statement in _statements(read_utf8(path)):
                         conn.execute(statement)
                 finally:
                     conn.set_authorizer(None)

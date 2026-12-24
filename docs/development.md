@@ -211,7 +211,7 @@ The help file supplies descriptions only. Validate those constraints in `registe
 
 ## Database transactions
 
-Use consecutive migration filenames under `app/migrations/`, starting with
+Save SQL migrations as UTF-8. Use consecutive filenames under `app/migrations/`, starting with
 `0001_initial.sql`. Add a new file for each change. Never edit a migration
 already applied. Back up the data before upgrading. The server applies pending
 SQL in a transaction and checks foreign keys before committing. Keep transaction
@@ -300,6 +300,13 @@ such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
 `ExcelExportError` when used as rows. Use a valid worksheet title of at most
 31 characters without XML control characters. Pass large identifiers as strings. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
+Typed dates and timezone-free datetimes support 1900-03-01 through 9999-12-31.
+Earlier dates can display differently across spreadsheet applications.
+Timestamps are truncated to milliseconds to keep the original calendar day.
+Pass `value.isoformat()` as text for earlier dates, timezone offsets or exact
+microseconds. Earlier dates and timezone-aware values raise `ExcelExportError`
+when passed directly.
+
 In inventory, the export includes all matching pages, in the chosen order.
 
 ## CSV utility

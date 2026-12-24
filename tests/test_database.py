@@ -45,6 +45,41 @@ def test_fresh_migration_and_transactions(project):
             conn.execute("DELETE FROM items")
     db.prepare()  # idempotent on a populated database
 
+def test_unreadable_store_files_report_utf8_and_allow_retry(project, monkeypatch, capsys):
+    from core.accounts import Accounts
+    from main import main
+
+    root, data = project
+    monkeypatch.setattr("core.config.resources", lambda: root)
+    db = database(project)
+    db.prepare()
+    with db.write() as conn:
+        conn.execute("INSERT INTO items(name) VALUES ('preserved')")
+    (data / "settings.toml").write_text('[features]\nauthentication=true\n[authentication]\nmode="accounts"\n')
+    accounts = Accounts(load_settings(data_dir=data))
+    accounts.setup("admin", "Synthetic-password-for-tests")
+    for store in (accounts, db):
+        if store is db:
+            (data / "settings.toml").write_text("[features]\ndatabase=true\n")
+        original = store.marker.read_bytes()
+        store.marker.write_bytes(b"\xff")
+        assert main(["--backup", "--data-dir", str(data)]) == 2
+        error = capsys.readouterr().err
+        assert store.marker.name in error and "UTF-8" in error
+        assert store.marker.read_bytes() == b"\xff"
+        store.marker.write_bytes(original)
+        assert store.backup().exists()
+    (db.migrations_dir / "0002_change.sql").write_text("UPDATE items SET name='updated';")
+    pending = db.migrations_dir / "0003_change.sql"
+    pending.write_bytes(b"\xff")
+    with pytest.raises(ConfigError, match="UTF-8.*0003_change"):
+        database(project).prepare()
+    with db.read() as conn:
+        assert conn.execute("SELECT name FROM items").fetchone()[0] == "preserved"
+    pending.write_text("SELECT 1;")
+    database(project).prepare()
+
+
 def test_factory_does_not_create_db(project):
     root, data = project
     settings = load_settings(root=root, data_dir=data)

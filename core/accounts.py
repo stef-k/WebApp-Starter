@@ -14,7 +14,7 @@ from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .config import ConfigError, Settings, _write_once, initialize
+from .config import ConfigError, Settings, _write_once, read_utf8, initialize
 
 ROLES = ("admin", "editor", "viewer")
 _UNSET = object()
@@ -68,7 +68,7 @@ class Accounts:
     def _check_path(self):
         if self.path.is_symlink() or self.marker.is_symlink():
             raise ConfigError("Account storage cannot be a symbolic link")
-        if self.marker.exists() and self.marker.read_text(encoding="utf-8").strip() != self.app_id:
+        if self.marker.exists() and read_utf8(self.marker).strip() != self.app_id:
             raise ConfigError("Account storage belongs to another application")
         if self.path.exists() and not self.path.is_file():
             raise ConfigError("Account storage is not a file")

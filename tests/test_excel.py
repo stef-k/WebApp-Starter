@@ -58,3 +58,17 @@ def test_worksheet_title_respects_case():
         assert workbook.sheetnames == ["sheet"]
     finally:
         workbook.close()
+
+
+def test_calendar_boundaries():
+    from datetime import datetime
+    values = [date(1900, 3, 1), datetime(2026, 12, 31, 23, 59, 59, 999999), datetime.max]
+    wb = load_workbook(to_xlsx(["Date"], [[value] for value in values]))
+    try:
+        assert [row[0].value for row in list(wb.active.rows)[1:]] == [
+            datetime(1900, 3, 1), datetime(2026, 12, 31, 23, 59, 59, 999000),
+            datetime(9999, 12, 31, 23, 59, 59, 999000)]
+    finally:
+        wb.close()
+    with pytest.raises(ExcelExportError, match="ISO"):
+        to_xlsx(["Date"], [[date(1899, 12, 31)]])

@@ -272,8 +272,13 @@ def test_v1_account_snapshot_upgrades_only_at_startup(tmp_path):
             first_run_auth(settings, allow_prompt=False)
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
         assert "notes" not in {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}
+    from core.server import run
     shutil.copyfile(snapshot, store.path)
-    first_run_auth(settings, allow_prompt=False)
+    with patch("core.server.create_server", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
+        run(settings, allow_prompt=False)
+    assert store.path.read_bytes() == snapshot.read_bytes()
+    with patch("core.server.create_server"):
+        run(settings, allow_prompt=False)
     assert store.authenticate("admin", PWD) == actor
     assert actor["display_name"] == "admin"
     target = store.get_user(actor, actor["id"])
