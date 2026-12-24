@@ -1,4 +1,5 @@
 """Test the executable from the extracted archive, independent of source CWD."""
+import re
 import socket
 import subprocess
 import sys
@@ -59,6 +60,11 @@ def extract(archive, package):
         with tarfile.open(archive) as z:
             z.extractall(package, filter="data")
 
+    for guide in [package / "README.md", *(package / "docs").glob("*.md")]:
+        for link in re.findall(r"\]\(([^)#]+)", guide.read_text(encoding="utf-8")):
+            if "://" not in link:
+                assert (guide.parent / link).is_file(), (guide, link)
+
 
 def check_custom_paths():
     """Build the generated project with both resource roots under a custom parent."""
@@ -66,6 +72,7 @@ def check_custom_paths():
         root = Path(work)
         project = root / "Atlas"
         subprocess.run([sys.executable, ROOT / "create.py", project], check=True)
+        (project / "docs/private.md").write_text("Local notes")
         app = project / "app"
         (app / "ui").mkdir()
         (app / "static").rename(app / "ui/public")
@@ -82,6 +89,7 @@ def check_custom_paths():
         archive, = (project / "release").iterdir()
         package = root / "package"
         extract(archive, package)
+        assert not (package / "docs/private.md").exists()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         exercise_server([binary, "--data-dir", root / "data"], root, 5003,
                         b"Custom About", homepage=b"custom homepage")

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 FILES = {
     ".": (".gitattributes .gitignore README.md main.py requirements.txt requirements-build.txt "
           "settings.example.toml run.sh run.cmd build.sh build.ps1"),
-    "scripts": "build.py build_example.py prepare_release.py app-release.yml",
+    "scripts": "build.py build_example.py prepare_release.py app-release.yml guides.txt",
     "app": "__init__.py defaults.toml routes.py settings-help.toml",
     "app/migrations": "0001_initial.sql",
     "app/static": "index.html style.css",
@@ -33,10 +33,7 @@ FILES = {
                        "starter_user_form.html starter_user_password.html starter_user_reset.html "
                        "starter_users.html welcome.html"),
     "core/templates/components": "pagination.html",
-    "docs": ("inventory.png report.png helpers.md access.md configuration.md examples.md audit-history.md backups.md deployment.md development.md "
-             "diagnostics.md running.md https.md index.md presentation.md richtext.md uploads.md word-templates.md"),
-    "docs/deployment": ("capture.ps1 capture.sh webapp-backup.service webapp-backup.timer "
-                        "webapp.nginx webapp.service"),
+    "docs": (ROOT / "scripts/guides.txt").read_text(encoding="utf-8"),
     "examples/inventory": "README.md inventory.docx",
     "examples/inventory/images": "0002_reports.sql reports.py report.html",
     "examples/inventory/app": "__init__.py defaults.toml logic.py routes.py settings-help.toml",
@@ -53,7 +50,7 @@ def source_files():
             raise ValueError(f"Expected a starter directory without links: {folder}")
         for name in names.split():
             path = folder / name
-            if path.is_symlink() or not path.is_file():
+            if not path.is_relative_to(folder) or path.resolve(strict=True) != path or not path.is_file():
                 raise ValueError(f"Expected a regular starter file: {path}")
             yield path.relative_to(ROOT)
 

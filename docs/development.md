@@ -104,6 +104,12 @@ and run the packaged launcher with a disposable absolute `--data-dir`.
 Verify the app name on the home and About pages before replacing the
 starter routes. Add your own tests for custom behavior.
 
+The starter and generated applications include offline guides in the archive’s
+`docs/` folder. Edit `scripts/guides.txt` to choose which guides, screenshots
+and deployment examples to ship. Use one whitespace-free path relative to `docs/` per line
+and check local links after changing the list. The standalone inventory
+example ships its own README.
+
 ### Optional releases for generated projects
 
 Projects created with `create.py` include one manual workflow. Omit
