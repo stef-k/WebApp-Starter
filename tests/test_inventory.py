@@ -10,6 +10,7 @@ from openpyxl import load_workbook
 from core.bootstrap import create_app
 from core.config import load_settings, initialize, ConfigError
 from core.database import Database
+from core.helpers import get_data_dir, get_settings
 from core.security import set_password
 from examples.inventory.app import register
 
@@ -43,6 +44,9 @@ def add(client, csrf, tag="001", name="Desk", location="", status="available"):
 
 def test_inventory_uses_overridden_index_and_auth(inventory):
     app, settings = inventory
+    with app.app_context():
+        assert get_settings()["app"]["settings"]["page_size"] == 2
+        assert get_data_dir() == settings.data_dir
     c = app.test_client()
     assert c.get("/").status_code == 302
     assert c.get("/export").status_code == 302

@@ -1,7 +1,8 @@
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from core.csv_export import CsvExportError, to_csv
 from core.excel import ExcelExportError, to_xlsx
+from core.helpers import download_file, get_settings
 from core.security import roles_required
 from . import logic
 
@@ -14,7 +15,7 @@ def _search():
 def index():
     q, sort, direction = _search()
     page = request.args.get("page", 1, type=int)
-    size = current_app.config["STARTER_SETTINGS"]["app"]["settings"]["page_size"]
+    size = get_settings()["app"]["settings"]["page_size"]
     rows, count, pages, page = logic.list_records(q, sort, direction, page, size)
     return render_template("inventory_list.html", rows=rows, total=count, pages=pages, page=page, q=q, sort=sort, direction=direction, statuses=logic.STATUSES)
 
@@ -80,7 +81,7 @@ def export():
         stream = to_xlsx(EXPORT_HEADERS, rows, sheet_name="Inventory")
     except (logic.InvalidRecord, ExcelExportError) as exc:
         abort(400, description=str(exc))
-    return send_file(stream, as_attachment=True, download_name="inventory.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return download_file(stream, "inventory.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @routes.get("/export.csv")
 @roles_required("admin", "editor")
@@ -89,4 +90,4 @@ def export_csv():
         stream = to_csv(EXPORT_HEADERS, logic.export_records(*_search()))
     except (logic.InvalidRecord, CsvExportError) as exc:
         abort(400, description=str(exc))
-    return send_file(stream, as_attachment=True, download_name="inventory.csv", mimetype="text/csv")
+    return download_file(stream, "inventory.csv", mimetype="text/csv")
