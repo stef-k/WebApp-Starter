@@ -168,6 +168,14 @@ export function imageIntegration(field) {
             config.add(input.files);
             input.value = '';
         };
+        // Bootstrap forms may skip native validation with novalidate or formnovalidate.
+        field.form.addEventListener('submit', event => {
+            if (jobs.childElementCount) {
+                event.preventDefault();
+                sync();
+                editor.commands.focus();
+            }
+        }, true);
         field.form.addEventListener('reset', () => {
             for (const remove of jobs.querySelectorAll('button:last-child')) remove.click();
         });
