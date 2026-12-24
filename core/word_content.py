@@ -91,9 +91,9 @@ class _Writer:
                 self.label = ""
         return self.current
 
-    def text(self, value, marks, href):
+    def text(self, value, marks, href, inline):
         # Ignore source indentation between blocks, but keep nonbreaking spaces.
-        if not value or (self.current is None and not value.strip(" \n\t\r")):
+        if not value or (self.current is None and not inline and not value.strip(" \n\t\r")):
             return
         paragraph = self.paragraph()
         run = paragraph.add_run(value)
@@ -104,7 +104,8 @@ class _Writer:
 
     def contents(self, node, marks=frozenset(), href=None):
         number = int(node.get("start", "1")) if node.tag == "ol" else None
-        self.text(node.text, marks, href)
+        inline = node.tag in ("p", "a") or node.tag in _HEADINGS or node.tag in _MARKS
+        self.text(node.text, marks, href, inline)
         for child in node:
             tag = child.tag
             if tag == "li":
@@ -124,7 +125,7 @@ class _Writer:
                 self.paragraph().add_run().add_break()
             else:
                 self.block(child, marks, href)
-            self.text(child.tail, marks, href)
+            self.text(child.tail, marks, href, inline)
 
     def block(self, node, marks, href):
         self.current = None
@@ -143,9 +144,7 @@ class _Writer:
                 self.style = "Quote"
             elif tag in _HEADINGS:
                 self.style = _HEADINGS[tag]
-            if (tag == "p" or tag in _HEADINGS) and node.text:
-                self.paragraph()
-            elif not len(node) and not node.text:
+            if not len(node) and not node.text:
                 self.paragraph()
             self.contents(node, marks, href)
         self.style, self.align = style, align
