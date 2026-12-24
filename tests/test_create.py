@@ -6,7 +6,9 @@ import shutil
 import subprocess
 import sys
 
-from core.config import example_text, load_settings
+import pytest
+
+from core.config import ConfigError, example_text, initialize, load_settings
 from create import source_files
 
 
@@ -37,6 +39,13 @@ def test_offline_copy_has_its_own_identity(tmp_path):
     first = load_settings(root=project)
     second = load_settings(root=tmp_path / "Second")
     assert first.data_dir != second.data_dir
+    shared = tmp_path / "deployment"
+    initialize(load_settings(root=project, data_dir=shared))
+    before = {f.name: f.read_bytes() for f in shared.iterdir()}
+    with pytest.raises(ConfigError, match="another application"):
+        load_settings(root=second.resource_dir, data_dir=shared)
+    initialize(load_settings(root=project, data_dir=shared))
+    assert {f.name: f.read_bytes() for f in shared.iterdir()} == before
     assert first.values["app"]["name"] == name
     assert (project / "settings.example.toml").read_text(encoding="utf-8") == example_text(first.defaults, root=project)
     index = (project / "app/static/index.html").read_text(encoding="utf-8")

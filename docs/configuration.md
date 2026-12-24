@@ -32,6 +32,10 @@ This checks configuration and route registration. It cannot replace a test
 launch, a database migration or first-time password setup. Without an explicit
 folder, see [per-user locations](running.md#package-selection-and-settings).
 Give each application its own data folder, including on shared hosts.
+The hidden `.initialized` file records the app ID. If startup reports that
+the folder belongs to another application, check the launcher's `--data-dir`
+and the ID used to build the app. Keep the marker and original data intact.
+For a separate application, choose a new empty folder.
 
 ## How defaults reach a deployment
 
