@@ -45,3 +45,84 @@ def test_invalid_downloads_fail_before_response(monkeypatch):
         with pytest.raises(WordExportError) as exc:
             download_document(document, "report.docx")
         assert exc.value.__cause__ is error
+
+
+@pytest.fixture
+def documents(tmp_path):
+    from core.bootstrap import create_app
+    from core.config import load_settings
+
+    app = create_app(load_settings(data_dir=tmp_path / "data"))
+    folder = tmp_path / "data" / "documents"
+    folder.mkdir(parents=True)
+    with app.app_context():
+        yield folder
+
+
+@pytest.mark.parametrize("count", [0, 1, 3])
+def test_inventory_template(documents, count):
+    from pathlib import Path
+    from core.word import render_docx
+
+    original = (Path(__file__).resolve().parents[1] / "examples/inventory/inventory.docx").read_bytes()
+    path = documents / "inventory.docx"
+    path.write_bytes(original)
+    title = "Λογιστήριο & <Office> {{ title }} {_{"
+    rows = [dict(tag=f"{i:05}", name="Desk", location="", status="Available") for i in range(count)]
+    document = render_docx(path.name, dict(title=title, equipment=rows, show_note=bool(rows)))
+    output = BytesIO()
+    document.save(output)
+    report = Document(output)
+    assert path.read_bytes() == original
+    note = ["Check equipment tags against the register."] if count else []
+    assert [p.text for p in report.paragraphs] == [title, *note]
+    table = report.tables[0]
+    assert table.style.name == "Light Shading Accent 1"
+    assert [[cell.text for cell in row.cells] for row in table.rows] == [
+        ["Tag", "Name", "Location", "Status"], *[list(row.values()) for row in rows]]
+    if count:
+        assert table.cell(1, 0).paragraphs[0].runs[0].bold
+
+
+def test_template_requires_plain_data_and_defined_fields(documents):
+    from core.word import render_docx
+
+    path = documents / "data.docx"
+    for content in (None, b"invalid"):
+        if content:
+            path.write_bytes(content)
+        with pytest.raises(WordExportError):
+            render_docx(path.name, {})
+    template = Document()
+    field = template.add_paragraph("{{ report.items }}")
+    template.save(path)
+    report = render_docx(path.name, {"report": {"items": "A&B"}})
+    assert report.paragraphs[0].text == "A&B"
+    for value in ({}, {"items": object()}):
+        with pytest.raises(WordExportError):
+            render_docx(path.name, {"report": value})
+    for marker in ("{% if broken %}", "{{ range }}"):
+        field.text = marker
+        template.save(path)
+        with pytest.raises(WordExportError) as error:
+            render_docx(path.name, {})
+        assert error.value.__cause__
+
+
+def test_templates_stay_in_documents(documents):
+    from core.word import render_docx
+
+    outside = documents.parent.parent / "outside.docx"
+    Document().save(outside)
+    with pytest.raises(WordExportError):
+        render_docx("../../outside.docx", {})
+    try:
+        (documents / outside.name).symlink_to(outside)
+    except OSError:
+        pytest.skip("Creating symlinks requires additional permissions")
+    with pytest.raises(WordExportError):
+        render_docx(outside.name, {})
+    documents.rename(documents.parent / "old")
+    documents.symlink_to(documents.parent.parent, target_is_directory=True)
+    with pytest.raises(WordExportError):
+        render_docx(outside.name, {})

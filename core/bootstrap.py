@@ -36,6 +36,7 @@ def _check_routes(app: Flask) -> None:
 def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
     app = StarterApp("webapp_starter", static_folder=None, template_folder=None)
     app.config["STARTER_SETTINGS"] = settings.values
+    app.config["STARTER_DATA_DIR"] = settings.data_dir
     app.jinja_loader = ChoiceLoader([
         FileSystemLoader(str(settings.template_dir)),
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),

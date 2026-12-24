@@ -27,6 +27,10 @@ the original data, including account hashes and notes. Copy each complete
 set off the host to protected storage. Monitor free space for full snapshots,
 temporary files and future runs. These examples never prune old backups.
 
+SQLite snapshots omit optional Word templates. Copy the complete private
+`documents/` directory while authors are not editing it. Store these trusted
+files separately from untrusted uploads, even in installations without SQLite.
+
 ## Linux systemd
 
 Review [webapp-backup.service](deployment/webapp-backup.service) and
@@ -139,6 +143,8 @@ Never replace a live backup directory.
 1. On a private test host, use the matching executable and a **new empty**
    data directory. Apply the [same private permissions](deployment.md#install-and-initialize)
    as the original. Copy the saved settings and applicable `auth.json` there.
+   Restore any saved `documents/` under the test data directory. Restrict changes
+   to trusted authors and verify a sample export before going live.
 2. Copy the selected business snapshot under the configured `database.filename`
    (inventory uses `inventory.sqlite`). Copy the named account snapshot as
    `.starter-accounts.sqlite`. Skip disabled stores. Confirm every required

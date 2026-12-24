@@ -31,10 +31,10 @@ FILES = {
                        "starter_user_form.html starter_user_password.html starter_user_reset.html "
                        "starter_users.html welcome.html"),
     "docs": ("access.md admission-v0.2.1.md audit-history.md backups.md deployment.md development.md "
-             "diagnostics.md feature-admission.md https.md index.md presentation.md"),
+             "diagnostics.md feature-admission.md https.md index.md presentation.md word-templates.md"),
     "docs/deployment": ("capture.ps1 capture.sh webapp-backup.service webapp-backup.timer "
                         "webapp.nginx webapp.service"),
-    "examples/inventory": "README.md",
+    "examples/inventory": "README.md inventory.docx",
     "examples/inventory/app": "__init__.py defaults.toml logic.py routes.py settings-help.toml",
     "examples/inventory/app/migrations": "0001_inventory.sql",
     "examples/inventory/app/templates": ("inventory_conflict.html inventory_delete.html "

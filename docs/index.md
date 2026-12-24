@@ -24,6 +24,7 @@ that matches your package for scripts and examples.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
 - [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
+- [Editable Word templates](word-templates.md) include an inventory form and placement guide.
 
 ## Maintain the starter
 

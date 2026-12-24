@@ -16,7 +16,7 @@ def check_word_support(binary):
     from PyInstaller.archive.readers import CArchiveReader
 
     modules = CArchiveReader(str(binary)).open_embedded_archive("PYZ.pyz").toc
-    assert "core.word" in modules and "docx" in modules
+    assert "core.word" in modules and "docx" in modules and "docxtpl" in modules
     assert (binary.parent / "_internal/docx/templates/default.docx").is_file()
 
 
