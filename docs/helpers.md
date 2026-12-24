@@ -67,7 +67,9 @@ See [transactions](development.md#database-transactions) and
 
 ## Paginate a filtered list
 
-Try this additional route in the [inventory application](examples.md).
+Append this route to `examples/inventory/app/routes.py` in a fresh source project.
+Build the [inventory application](development.md#an-independent-example-equipment-inventory)
+after adding both files.
 The count and rows share a snapshot and identical filters. For scoped lists,
 include the same permission restrictions in both queries.
 

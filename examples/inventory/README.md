@@ -106,14 +106,13 @@ See the [guide index](https://github.com/stef-k/WebApp-Starter/blob/main/docs/in
 
 For an optional Word export, see the [editable inventory template and route](https://github.com/stef-k/WebApp-Starter/blob/main/docs/word-templates.md).
 
-The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; see [access scopes and record checks](https://github.com/stef-k/WebApp-Starter/blob/main/docs/access.md) for finer control. It calls the existing services through core.security.roles_required and has_role, core.database.get_database, core.excel.to_xlsx and core.csv_export.to_csv. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
+The example owns its defaults, schema, routes, validation, UI and business rules.
+See [access scopes and record checks](https://github.com/stef-k/WebApp-Starter/blob/main/docs/access.md)
+for finer control. The [helper reference](https://github.com/stef-k/WebApp-Starter/blob/main/docs/helpers.md)
+shows how to reuse the list navigation and downloads.
 
-Build a demonstration archive from the original starter checkout using:
-
-    sh build.sh --example inventory
-    # or Windows PowerShell:
-    .\build.ps1 --example inventory
-    # or the underlying cross-platform command:
-    python scripts/build_example.py
-
-This builds the example in a fresh temporary source directory with the same core and native build pipeline. Windows produces a ZIP; Linux produces a tar.gz retaining executable permissions. No user data or credentials are bundled.
+To use inventory as a starting point, work in a fresh source project.
+Move its demonstration `app/` aside and copy `examples/inventory/app/` into
+its place. Combining the folders leaves two migrations numbered 0001.
+Set your own application ID and name in the copied defaults before first
+run. Keep the ID stable after deployment and append new numbered migrations.
