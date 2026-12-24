@@ -58,9 +58,25 @@ function serialize(editor) {
     return template.innerHTML;
 }
 
-function references(html) {
-    return Array.from(fragment(html).content.querySelectorAll('img[data-upload-id]'),
+function references(root) {
+    return Array.from(root.querySelectorAll('img[data-upload-id]'),
         img => img.dataset.uploadId).join(',');
+}
+
+// Keep oversized edits available for correction. The server validates every submission.
+function validationError(html, original) {
+    if (new TextEncoder().encode(html).length > 256 * 1024) return 'Use at most 256 KiB of UTF-8 rich text.';
+    const root = fragment(html).content;
+    const elements = root.querySelectorAll('*');
+    if (elements.length > 5000) return 'Reduce formatting to 5,000 elements.';
+    for (const element of elements) {
+        let depth = 1;
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            if (++depth > 32) return 'Reduce formatting to 32 nesting levels.';
+        }
+    }
+    if (references(root) !== original) return 'Keep existing images while uploads are disabled. Use Undo to restore them.';
+    return '';
 }
 
 function editLink(editor) {
@@ -168,7 +184,7 @@ function editorOptions(field, element) {
 }
 
 export function enhance(field) {
-    const original = references(field.value);
+    const original = references(fragment(field.value).content);
     const container = document.createElement('div');
     container.className = 'rich-editor border rounded bg-body';
     const surface = document.createElement('div');
@@ -180,7 +196,7 @@ export function enhance(field) {
     container.append(toolbar(editor), surface, error);
     function sync() {
         const html = serialize(editor);
-        const message = references(html) !== original ? 'Keep existing images while uploads are disabled. Use Undo to restore them.' : '';
+        const message = validationError(html, original);
         field.value = html;
         field.setCustomValidity(message);
         error.textContent = message;

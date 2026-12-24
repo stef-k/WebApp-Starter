@@ -142,7 +142,8 @@ def formatted():
 
 ## Supported content and limits
 
-- Each field accepts up to 256 KiB of UTF-8 before and after sanitation,
+- The editor keeps oversize edits available for correction. The server checks
+  each field against 256 KiB of UTF-8 before and after sanitation,
   5,000 elements and 32 nesting levels. Normal Flask request limits still
   apply. Violations raise `RichTextError`.
 - Use `p br h1` through `h6`, `strong em u s`, `blockquote`, nested `ol ul li`
