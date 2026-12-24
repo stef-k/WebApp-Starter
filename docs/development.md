@@ -211,7 +211,7 @@ The help file supplies descriptions only. Validate those constraints in `registe
 
 ## Database transactions
 
-Use consecutive migration filenames under `app/migrations/`, starting with
+Save SQL migrations as UTF-8. Use consecutive filenames under `app/migrations/`, starting with
 `0001_initial.sql`. Add a new file for each change. Never edit a migration
 already applied. Back up the data before upgrading. The server applies pending
 SQL in a transaction and checks foreign keys before committing. Keep transaction

@@ -16,6 +16,13 @@ import tomli_w
 class ConfigError(ValueError):
     """Invalid or unsafe startup configuration."""
 
+def read_utf8(path: Path) -> str:
+    """Read installation text with a diagnostic suitable for the command line."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"Expected UTF-8 text in {path}") from exc
+
 def resources() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])).resolve()
 

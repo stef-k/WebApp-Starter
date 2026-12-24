@@ -217,7 +217,8 @@ filename = "app.sqlite"
 
 On first launch the starter creates an empty items table. Keep the database
 on local disk and leave the filename unchanged after initialization. The app
-applies migrations in order. A missing established database or an incompatible
+reserves the configured port before upgrading either SQLite store. It starts
+serving requests after preparation succeeds. Business migrations run in order. A missing established database or an incompatible
 version stops startup.
 
 Use `--backup` to create a checked snapshot under `backups/`. Keep a second
