@@ -100,6 +100,8 @@ See the [guide index](https://github.com/stef-k/WebApp-Starter/blob/main/docs/in
 
 ## Developer
 
+For an optional Word export, see the [editable inventory template and route](https://github.com/stef-k/WebApp-Starter/blob/main/docs/word-templates.md).
+
 The example app owns its defaults, schema, routes, validation, queries, UI and business rules. It uses broad roles from the core; see [access scopes and record checks](https://github.com/stef-k/WebApp-Starter/blob/main/docs/access.md) for finer control. It calls the existing services through core.security.roles_required and has_role, core.database.get_database, core.excel.to_xlsx and core.csv_export.to_csv. The core is not an inventory-specific framework. Copy app/ into an independent starter checkout to make an app of your own; replace the demonstration tests with tests for your app. Keep app.id stable once deployed and append new numbered migrations rather than rewriting the existing ones.
 
 Build a demonstration archive from the original starter checkout using:

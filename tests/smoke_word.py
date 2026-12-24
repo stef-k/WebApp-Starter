@@ -1,8 +1,10 @@
-"""Build the documented Word route in a disposable inventory copy only."""
+"""Build the documented Word routes in a disposable inventory copy only."""
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 
@@ -13,7 +15,7 @@ import smoke_inventory
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_documents(opener, origin, data):
+def check_documents(project, opener, origin, data):
     url = origin + "/inspection.docx"
     with urllib.request.urlopen(url, timeout=6) as denied:
         assert denied.geturl().endswith("/login")
@@ -23,6 +25,29 @@ def check_documents(opener, origin, data):
     assert [p.text for p in report.paragraphs] == ["Inspection", "Λογιστήριο & Office <A>"]
     assert [c.text for c in report.tables[0].rows[0].cells] == ["Equipment", "00123"]
 
+    url = origin + "/export.docx?q=00123"
+    with urllib.request.urlopen(url, timeout=6) as denied:
+        assert denied.geturl().endswith("/login")
+    try:
+        opener.open(url, timeout=10)
+        raise AssertionError("Missing template should prevent download")
+    except urllib.error.HTTPError as error:
+        assert error.code == 500 and "Content-Disposition" not in error.headers
+        assert str(data).encode() not in error.read()
+    path = data / "documents/inventory.docx"
+    path.parent.mkdir()
+    path.write_bytes((project / "examples/inventory/inventory.docx").read_bytes())
+    for title in ("Inventory", "Updated Inventory"):
+        if title.startswith("Updated"):
+            template = Document(path)
+            template.paragraphs[0].text = "Updated {{ title }}"
+            template.save(path)
+        with opener.open(url, timeout=10) as response:
+            report = Document(BytesIO(response.read()))
+        assert report.paragraphs[0].text == title
+        assert len(report.tables[0].rows) == 2
+        assert report.tables[0].cell(1, 0).text == "00123"
+
 
 def main():
     with tempfile.TemporaryDirectory() as work:
@@ -30,10 +55,12 @@ def main():
         subprocess.run([sys.executable, ROOT / "create.py", project], check=True)
         guide = (project / "docs/development.md").read_text(encoding="utf-8")
         example = guide.split("## Word documents\n", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
+        templates = (project / "docs/word-templates.md").read_text(encoding="utf-8")
         with (project / "examples/inventory/app/routes.py").open("a", encoding="utf-8") as routes:
             routes.write("\n" + example)
+            routes.write("\n" + templates.split("```python\n", 1)[1].split("```", 1)[0])
         subprocess.run([sys.executable, "scripts/build.py", "--example", "inventory"], cwd=project, check=True)
-        smoke_inventory.main(project, check_documents)
+        smoke_inventory.main(project, partial(check_documents, project))
     print("Extracted Word example passed, including anonymous denial and authenticated download.")
 
 

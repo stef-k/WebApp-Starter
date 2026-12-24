@@ -288,6 +288,9 @@ Limit records, text and image sizes before starting. The document and its
 serialized bytes both occupy memory for each simultaneous export. The helper
 saves no application output files.
 
+For forms maintained by trusted staff, see [external Word templates](word-templates.md)
+for a working inventory report with repeating rows and a conditional note.
+
 ## Excel utility
 
 Use this within an authorized Flask download handler.

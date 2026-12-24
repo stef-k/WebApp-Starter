@@ -203,6 +203,7 @@ All persistent state lives on the **host**, not on the users' browser PCs. A dep
 | `auth.json` | Shared-password hash and session signing key. |
 | `.starter-accounts.sqlite` | Named account identities, hashes, roles, status and revisions. |
 | `app.sqlite` / configured database filename | Application-owned records, independent of accounts. |
+| `documents/` | Optional trusted Word templates. Back up and restore separately from SQLite and uploads. |
 | `backups/` | Checked business snapshots; account snapshots under `backups/accounts/`. |
 
 The host service account needs appropriate access to the data directory. Restrict its permissions to that account and authorized administrators. Neither the database nor this directory should be exposed as static assets or a network share. Default directories are per-user; a service running under a different Windows account has a different default directory, so choose an explicit absolute path.
@@ -242,7 +243,7 @@ For a systemd service use that command as ExecStart, run under a dedicated non-r
 
 ### Upgrade without moving data
 
-1. Use --backup for a verified SQLite snapshot. Also preserve the small private settings/credential files and the original program package. If neither the business database nor named accounts is enabled, there is no active SQLite store to snapshot. Back up active settings and any retained credential state separately.
+1. Use --backup for a verified SQLite snapshot. Also preserve any trusted `documents/` templates, the small private settings/credential files and the original program package. If neither the business database nor named accounts is enabled, there is no active SQLite store to snapshot. Back up active settings and any retained credential state separately.
 2. Stop the old application and every database writer. Verify that it has shut down. Never run old and new application versions side by side against live data during cutover.
 3. Extract the new package into a separate program directory. Keep the **same** absolute --data-dir and application id; do not copy old configuration into the public static directory.
 4. Run the new program once interactively. It validates existing data and applies ordered SQL migrations transactionally. A missing configured database or incompatible version stops startup. Existing settings and credentials are not overwritten.

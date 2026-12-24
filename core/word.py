@@ -67,7 +67,10 @@ def _template_environment():
             return escape(value).replace("_", Markup("&#95;"))
         return value
 
-    return Fields(autoescape=True, undefined=StrictUndefined, finalize=literal)
+    environment = Fields(autoescape=True, undefined=StrictUndefined, finalize=literal)
+    # Names like "range" must come from the supplied data too.
+    environment.globals.clear()
+    return environment
 
 
 def render_docx(filename, context):

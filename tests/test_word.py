@@ -101,11 +101,12 @@ def test_template_requires_plain_data_and_defined_fields(documents):
     for value in ({}, {"items": object()}):
         with pytest.raises(WordExportError):
             render_docx(path.name, {"report": value})
-    field.text = "{% if broken %}"
-    template.save(path)
-    with pytest.raises(WordExportError) as error:
-        render_docx(path.name, {})
-    assert error.value.__cause__
+    for marker in ("{% if broken %}", "{{ range }}"):
+        field.text = marker
+        template.save(path)
+        with pytest.raises(WordExportError) as error:
+            render_docx(path.name, {})
+        assert error.value.__cause__
 
 
 def test_templates_stay_in_documents(documents):
