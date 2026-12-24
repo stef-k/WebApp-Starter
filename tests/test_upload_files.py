@@ -13,10 +13,10 @@ from core.upload_files import UploadError, upload_path, validate_upload
 
 
 def submit(name, data):
-    return validate_upload(FileStorage(BytesIO(data), name, content_type="text/plain", content_length=1))
+    return validate_upload(FileStorage(BytesIO(data), name, content_type="text/plain"), max_file_size_mb=1)
 
 
-def test_filename_and_size_use_actual_bytes():
+def test_filename_and_csv_content():
     text = "όνομα,τιμή\r\nα,1".encode()
     assert submit("Στοιχεία.CSV", text) == ("Στοιχεία.CSV", "text/csv", text)
     for name in ("", "../x.csv", "x\\file.csv", "C:x.csv", "x\r.csv", ".csv", "x.exe"):
@@ -25,11 +25,6 @@ def test_filename_and_size_use_actual_bytes():
     for invalid in (b"", b"bad\x00data", b"non-utf8\xff"):
         with pytest.raises(UploadError):
             submit("x.csv", invalid)
-    limit = b"a,b\n" * (10 * 1024 * 1024 // 4)
-    assert submit("x.csv", limit)[2] == limit
-    with pytest.raises(UploadError) as error:
-        submit("x.csv", limit + b"x")
-    assert error.value.status == 413
 
 
 def test_still_images_and_pdf_must_match():

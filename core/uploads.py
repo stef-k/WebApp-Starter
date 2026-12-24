@@ -83,7 +83,8 @@ def save_upload(file, *, draft) -> Upload:
     binding = _binding(draft)
     if not binding:
         raise UploadError("Sign in and start a new draft.", 409)
-    name, mime, content = validate_upload(file)
+    limit = current_app.config["STARTER_SETTINGS"]["uploads"]["max_file_size_mb"]
+    name, mime, content = validate_upload(file, max_file_size_mb=limit)
     db = get_database()
     uid = uuid4().hex
     path = upload_path(db.settings.data_dir, uid)

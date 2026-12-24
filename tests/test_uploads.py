@@ -25,9 +25,30 @@ def app(tmp_path):
         yield app
 
 
-def stage(name="invoice.csv"):
-    file = FileStorage(BytesIO(b"a,b\n1,2"), filename=name)
+def stage(name="invoice.csv", data=b"a,b\n1,2"):
+    file = FileStorage(BytesIO(data), filename=name, content_length=1)
     return uploads.save_upload(file, draft="one")
+
+
+def test_lower_limit_only_applies_to_new_uploads(app, tmp_path):
+    assert app.config["STARTER_SETTINGS"]["uploads"]["max_file_size_mb"] == 25
+    data = b"x" * (1024 * 1024 + 1)
+    item = stage(data=data)
+    with get_database().write() as conn:
+        uploads.commit_upload(conn, item.id, draft="one", entity_type="order", entity_id=8)
+
+    with (tmp_path / "settings.toml").open("a") as settings:
+        settings.write("[uploads]\nmax_file_size_mb=1\n")
+    restarted = create_app(load_settings(data_dir=tmp_path))
+    with restarted.test_request_context():
+        session["admin"] = True
+        assert stage(data=data[:-1]).size == len(data) - 1
+        with pytest.raises(uploads.UploadError, match="1 MiB") as error:
+            stage(data=data)
+        assert error.value.status == 413
+        assert b"".join(uploads.download_upload(item.id).response) == data
+        backup = get_database().backup()
+        assert (backup.with_suffix(".uploads") / item.id).read_bytes() == data
 
 
 def test_bound_staging_and_atomic_attachments(app):
