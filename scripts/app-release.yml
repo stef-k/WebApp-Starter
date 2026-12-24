@@ -78,7 +78,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          head=$(git ls-remote --refs origin "$GITHUB_REF")
+          branch=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          head=$(git ls-remote --refs origin "refs/heads/$branch")
           if [[ "$head" != "$GITHUB_SHA"$'\t'"$GITHUB_REF" ]]; then
             echo "::error::The branch changed. Run again from its current head."
             exit 1

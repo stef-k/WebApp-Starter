@@ -72,7 +72,7 @@ def test_generated_release_requires_app_named_native_packages(tmp_path):
         (directory / f"webapp-starter-{target}").write_bytes(b"broken")
     wrong_id = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
     assert wrong_id.returncode and app_id in wrong_id.stderr
-    for archive in directory.iterdir():
+    for archive in list(directory.iterdir()):
         archive.rename(directory / archive.name.replace("webapp-starter", app_id))
     invalid = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
     assert invalid.returncode and not (directory / "SHA256SUMS").exists()
