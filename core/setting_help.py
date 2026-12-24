@@ -8,6 +8,7 @@ CORE_HELP = {
     ("server", "threads"): "Number of Waitress worker threads, integer 1–64.",
     ("server", "open_browser"): "true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.",
     ("features", "database"): "true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.",
+    ("features", "uploads"): "Enable private local attachments. Requires database = true. Disabling preserves existing files and metadata.",
     ("features", "authentication"): "true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.",
     ("authentication", "mode"): '"password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.',
     ("authentication", "require_login"): "true requires login on all pages/assets except login; false allows anonymous access to otherwise open views. Route-specific role checks still apply.",

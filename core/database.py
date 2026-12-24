@@ -83,6 +83,9 @@ class Database:
                 version = 0
             else:
                 version = self._version(conn)
+            if self.settings.values["features"]["uploads"]:
+                from .upload_store import prepare_upload_store
+                prepare_upload_store(conn, self.settings.data_dir)
             for number, path in self.migrations[version:]:
                 # App migrations must be plain SQL; prevent transaction control,
                 # attaching external DBs and modifications of core version metadata.

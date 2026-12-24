@@ -34,6 +34,10 @@ def _check_routes(app: Flask) -> None:
                 raise ConfigError(f"Conflicting route: {method} {rule.rule}")
             seen.add(key)
 
+def _without_images(value, *, image_url=None):
+    """Disabled installations never invoke an application image resolver."""
+    return richtext(value)
+
 def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
     app = StarterApp("webapp_starter", static_folder=None, template_folder=None)
     app.config["STARTER_SETTINGS"] = settings.values
@@ -43,7 +47,8 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
         FileSystemLoader(str(settings.resource_dir / "core" / "templates")),
     ])
     app.jinja_env.globals["starter_name"] = settings.values["app"]["name"]
-    app.jinja_env.filters["richtext"] = richtext
+    uploads = settings.values["features"]["uploads"]
+    app.jinja_env.filters["richtext"] = richtext if uploads else _without_images
     from .security import accounts_mode, current_account, has_role, has_scope, is_authenticated, init_auth
     app.jinja_env.globals.update(accounts_mode=accounts_mode, current_account=current_account,
                                  has_role=has_role, has_scope=has_scope, is_authenticated=is_authenticated)
@@ -52,6 +57,9 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
     if settings.values["features"]["database"]:
         from .database import Database
         app.extensions["starter_database"] = Database(settings)
+        if uploads:
+            from .uploads import init_cleanup
+            init_cleanup(app, app.extensions["starter_database"])
     # Explicit import only at the composition boundary; no arbitrary import from TOML.
     if register is None:
         from app import register

@@ -13,8 +13,16 @@ IMAGE = f'<img data-upload-id="{FIRST}" width="320" alt="A &amp; B" data-align="
 
 @pytest.fixture
 def render(tmp_path):
-    app = create_app(load_settings(data_dir=tmp_path / "data"))
+    settings = load_settings(data_dir=tmp_path / "data")
+    settings.values["features"].update(database=True, uploads=True)
+    app = create_app(settings)
     return app.jinja_env.from_string("{{ value|richtext(image_url=url) }}{{ ordinary }}").render
+
+
+def test_disabled_uploads_skip_image_lookup(tmp_path):
+    app = create_app(load_settings(data_dir=tmp_path / "data"))
+    template = app.jinja_env.from_string("{{ value|richtext(image_url=url) }}")
+    assert template.render(value=IMAGE, url=lambda uid: pytest.fail("disabled")) == "A &amp; B"
 
 
 def test_round_trip_and_local_images(render):

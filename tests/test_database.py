@@ -140,3 +140,39 @@ def test_failing_initial_migration_leaves_no_database(project):
     assert not db.path.exists()
     assert not db.marker.exists()
 
+
+
+def test_enable_uploads_on_existing_store(project):
+    root, data = project
+    db = database(project)
+    db.prepare()
+    with db.read() as conn:
+        assert not conn.execute("PRAGMA table_info(starter_uploads)").fetchall()
+    settings = data / "settings.toml"
+    settings.write_text("[features]\nuploads=true\n")
+    with pytest.raises(ConfigError, match="database"):
+        database(project)
+    settings.write_text("[features]\ndatabase=true\nuploads=true\n")
+    enabled = database(project)
+    create_app(enabled.settings)
+    assert not (data / "uploads").exists()
+    enabled.backup()  # Pre-upgrade backup must not require the new schema.
+    enabled.prepare()
+    assert (data / "uploads").is_dir()
+    with enabled.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM starter_uploads").fetchone()[0] == 0
+
+
+def test_upload_schema_precedes_app_migrations_and_detects_collisions(project):
+    root, data = project
+    (data / "settings.toml").write_text("[features]\ndatabase=true\nuploads=true\n")
+    migration = root / "app/migrations/0002_links.sql"
+    migration.write_text("CREATE TABLE links(file TEXT REFERENCES starter_uploads(id));\n"
+                         "INSERT INTO links SELECT id FROM starter_uploads;")
+    db = database(project)
+    db.prepare()
+    with db.write() as conn:
+        conn.execute("ALTER TABLE starter_uploads RENAME COLUMN mime TO incompatible")
+    with pytest.raises(ConfigError, match="starter_uploads"):
+        db.prepare()
