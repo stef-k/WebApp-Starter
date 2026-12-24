@@ -92,3 +92,18 @@ Review the generated module and notices. Build both native apps, run the
 packaged smoke checks and repeat the [editor preview](../docs/richtext.md) offline in light and
 dark themes at phone and desktop widths. Check pasted formatting, table
 edits, keyboard focus, validation and reopening with image placeholders.
+
+## HTTPS verification environment
+
+The packaged inventory app ran in a Debian 12.15 QEMU guest with NGINX
+1.22.1-9+deb12u12. Chrome 159.0.8154.112 on the Linux Mint 22.3 host
+used an isolated NSS trust store with the test CA. A browser hostname
+mapping sent the HTTPS connection to host `127.0.0.1:26482`, forwarded to
+guest `10.0.2.15:443`. This exercised a virtual LAN between separate OS
+instances. Physical office routing and firewall rules still need local checks.
+
+TLS 1.3 succeeded with certificate validation enabled. All four login assets,
+named login, protected list, CSRF edit/save, logout, login after a subsequent
+protected GET, relative redirects and cookie attributes passed. The equivalent
+forward to the guest interface on port 5003 returned no HTTP response and
+`ss` confirmed the loopback binding.

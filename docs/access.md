@@ -99,46 +99,56 @@ An empty collection clears grants. Omission preserves grants on an ordinary edit
 and creates no explicit grants for a new account. Assignment changes revoke the
 edited account's sessions.
 
-The application owns the data rules. This example assumes an app table
-`items(id, location, name)` with a location key per record. Apply the same
-filter to exports and read or edit forms. Check the actual stored source and
-the requested destination within the write transaction.
+### Move a desk between offices
+
+Append this route to the [office register](examples.md#limit-editors-to-assigned-offices).
+A role and one office assignment allow the request to reach the handler.
+The update still needs permission for **both** offices. Checking the source,
+ID and revision in the same statement also detects changes since the form opened.
 
 ```python
-from flask import abort, request
-from core.database import get_database
-from core.security import current_account, has_scope, roles_required, scopes_required
+from core.security import scopes_required
 
-@routes.get("/items")
-@roles_required("admin", "editor", "viewer")
-@scopes_required("north", "south")
-def items():
-    keys = current_account()["scopes"]
-    placeholders = ",".join("?" for _ in keys)
-    with get_database().read() as conn:
-        rows = conn.execute(
-            f"SELECT id, name FROM items WHERE location IN ({placeholders})", keys
-        ).fetchall()
-    return [dict(row) for row in rows]
-
-@routes.post("/items/<int:item_id>/move")
+@routes.post("/office/<office>/move")
 @roles_required("admin", "editor")
 @scopes_required("north", "south")
-def move(item_id):
-    destination = request.form.get("location", "")
-    with get_database().write() as conn:
-        item = conn.execute("SELECT location FROM items WHERE id = ?", (item_id,)).fetchone()
-        if item is None:
-            abort(404)
-        if not has_scope(item["location"]) or not has_scope(destination):
-            abort(403)
-        conn.execute("UPDATE items SET location = ? WHERE id = ?", (destination, item_id))
-    return "", 204
+def move(office):
+    destination = request.form["destination"]
+    allowed = offices()
+    if office not in allowed or destination not in allowed:
+        abort(403)
+    if destination == office:
+        abort(400)
+    with get_database().write() as db:
+        result = db.execute(
+            "UPDATE desks SET office=?, revision=revision+1 WHERE office=? AND id=? AND revision=?",
+            (destination, office, request.form["id"], request.form["revision"]))
+        if result.rowcount != 1:
+            abort(409)
+    return redirect(url_for("offices.index", office=destination))
 ```
 
-Use the existing CSRF token for POST forms and check record revisions when
-applicable. If the app also declares unrelated scopes, restrict the allowed
-location keys to the app's location set. For more complex policies, such as
+In `desks.html`, insert the following **after** the edit form's closing
+`</form>` inside the row loop. The example has exactly two offices.
+
+```jinja
+{% if offices|length == 2 %}
+  {% set other = 'south' if office == 'north' else 'north' %}
+  <form method="post" action="{{ url_for('offices.move', office=office) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ row.id }}">
+    <input type="hidden" name="revision" value="{{ row.revision }}">
+    <button name="destination" value="{{ other }}">Move to {{ offices[other] }}</button>
+  </form>
+{% endif %}
+```
+
+Restart and assign both offices to an Editor. Move a North desk to South.
+It should disappear from North and appear in South. With only one office
+assigned, the button disappears. The route itself rejects moves outside
+the assignment. Apply the same office filter to any exports you add.
+
+For more complex policies, such as
 different roles per project, keep app-owned assignment tables keyed by the
 stable named account ID. Clean up deleted account references and coordinate
 restores of both stores. Shared-password sessions have no named account ID.

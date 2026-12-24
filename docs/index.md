@@ -1,8 +1,15 @@
 # WebApp-Starter guides
 
+Run a single app on your computer or serve several people from one office host.
 Start with the [package quick start](running.md#quick-start-for-users-and-administrators)
 or [create your own application](development.md). Use the source revision
 that matches your package for scripts and examples.
+
+[Source and sample files](https://github.com/stef-k/WebApp-Starter) ·
+[Release downloads](https://github.com/stef-k/WebApp-Starter/releases)
+
+The executable includes its own runtime. Choose source if you plan to change
+business rules, add pages or build an executable of your own.
 
 **Learning by example?** Follow the [worked examples](examples.md) from a static site to separate office teams. For settings, see [which file to edit](configuration.md).
 

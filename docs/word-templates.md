@@ -19,7 +19,8 @@ connection or restart is required on the server.
    Leave the existing settings and credentials there.
 3. Create `documents/` in that **data directory** (the absolute
    `--data-dir` if supplied). Copy
-   `examples/inventory/inventory.docx` there as
+   [the sample file](https://github.com/stef-k/WebApp-Starter/blob/main/examples/inventory/inventory.docx)
+   from `examples/inventory/inventory.docx` there as
    `documents/inventory.docx`. Nothing installs or seeds it automatically.
 4. Sign in, add a few records and open `/export.docx`. Try
    `/export.docx?q=Office&sort=tag&direction=asc` to check a filtered report.

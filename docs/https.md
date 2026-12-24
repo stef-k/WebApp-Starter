@@ -112,21 +112,6 @@ containing credentials or cookies.
    Expect no HTTP response. Even a login redirect indicates direct access.
    Recheck the bind address and firewall before use.
 
-### Verified setup
-
-The packaged inventory app ran in a Debian 12.15 QEMU guest with NGINX
-1.22.1-9+deb12u12. Chrome 159.0.8154.112 on the Linux Mint 22.3 host
-used an isolated NSS trust store with the test CA. A browser hostname
-mapping sent the HTTPS connection to host `127.0.0.1:26482`, forwarded to
-guest `10.0.2.15:443`. This exercised a virtual LAN between separate OS
-instances. Physical office routing and firewall rules still need local checks.
-
-TLS 1.3 succeeded with certificate validation enabled. All four login assets,
-named login, protected list, CSRF edit/save, logout, login after a subsequent
-protected GET, relative redirects and cookie attributes passed. The equivalent
-forward to the guest interface on port 5003 returned no HTTP response and
-`ss` confirmed the loopback binding.
-
 ## Renewal and rollback
 
 Schedule renewal before expiry with the issuing CA. Replace the chain and

@@ -272,15 +272,22 @@ See [formatted reports](word-templates.md#formatted-reports-and-photographs) for
 Use this within an authorized Flask download handler.
 
 ```python
-from flask import send_file
-from core.excel import to_xlsx
+from flask import abort, send_file
+from core.excel import ExcelExportError, to_xlsx
 
-data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
+try:
+    data = to_xlsx(["Tag", "Name"], [("00123", "Desk")], sheet_name="Inventory")
+except ExcelExportError as exc:
+    abort(400, description=str(exc))
 return send_file(data, as_attachment=True, download_name="inventory.xlsx",
                  mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 ```
 
-The utility accepts explicit headers and rows (up to 64 columns and 10,000 rows). All strings are literal Excel text, including values beginning with =, +, - or @; leading-zero identifiers remain strings. It rejects unsupported or lossy values rather than silently truncating them. It does not choose which records or users may export; the app must authorize those choices. The inventory export covers all matching rows, including pages beyond the current one.
+Pass explicit column labels and tuples of values, up to 64 columns and
+10,000 rows. Convert mappings to tuples in the intended column order.
+Use a fixed worksheet title. Pass large identifiers as strings. Strings
+retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
+In inventory, the export includes all matching pages, in the chosen order.
 
 ## CSV utility
 
@@ -314,7 +321,7 @@ text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 ## Architecture and extension points
 
-See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and updating the pinned Bootstrap assets.
+See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and styling pages with the bundled Bootstrap assets.
 
 The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
 
@@ -354,7 +361,8 @@ build.ps1 / build.sh      Native build wrappers
 scripts/                  Build helpers and release tooling
 ```
 
-Effective configuration is merged in order: **core defaults → app defaults → administrator settings.toml**. Missing individual settings inherit defaults. Put app-specific settings under `[app.settings]`; do not change app identity after deployment. The runtime regenerates a missing reference file with comments, not active settings. Existing reference files are preserved until deliberately deleted, so older deployments can delete just the reference to get the new descriptions. Missing established data or credentials is an explicit error, never a new blank installation.
+See [configuration](configuration.md) for the order of overrides and how
+to refresh a generated reference after changing application defaults.
 
 For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. The shared layout uses locally bundled Bootstrap 5. You can replace it with ordinary Flask templates and your own CSS and JS. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
 
