@@ -86,7 +86,11 @@ def _check_content(data, ext):
             raise ValueError
     elif ext == "pdf":
         end = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*\Z", data[-1024:])
-        if not re.match(rb"%PDF-\d\.\d[\r\n]", data) or not end or int(end[1]) >= len(data):
+        if not re.match(rb"%PDF-\d\.\d[\r\n]", data) or not end:
+            raise ValueError
+        # The final offset points to an xref table or a cross-reference stream object.
+        offset = int(end[1])
+        if not re.match(rb"(?:xref|\d+\s+\d+\s+obj)\b", data[offset:offset + 64]):
             raise ValueError
     elif ext in ("docx", "xlsx"):
         _check_office(data, ext)

@@ -44,6 +44,8 @@ def test_still_images_and_pdf_must_match():
             submit("photo." + ext, data[:len(data) // 2])
         with pytest.raises(UploadError):
             submit("photo.png" if ext == "jpg" else "photo.jpeg", data)
+    with pytest.raises(UploadError):
+        submit("bad.pdf", b"%PDF-1.7\nstartxref\n0\n%%EOF")
     animation = BytesIO()
     image.save(animation, format="PNG", save_all=True, append_images=[Image.new("RGB", (4, 4), "red")])
     with pytest.raises(UploadError):
