@@ -84,3 +84,71 @@ and booleans. Format amounts and dates before passing them. Use plain field
 markers for literal text, including blank strings. Missing required fields,
 invalid data, missing files and template errors raise `WordExportError`.
 Keep the underlying exception in private diagnostics.
+
+## Formatted reports and photographs
+
+Follow [Add images to an equipment report](richtext.md#add-images-to-an-equipment-report)
+and save a report with a numbered list, a table and a photograph. Choose
+**Download saved report (Word)** to export the saved version immediately.
+Unsaved edits stay in the browser.
+
+For a staff-designed layout, create `documents/report.docx` beside the
+inventory template. Start with a blank DOCX or save a separate copy of
+`inventory.docx` and replace its body. Add a header and type these three
+paragraphs, pressing Enter after each of the first two.
+
+```text
+Equipment {{ tag }}
+{{p findings }}
+Signature ____________________
+```
+
+Keep the rich marker alone in a body paragraph, with consistent formatting
+throughout the marker. Visit `/items/1/report-template.docx` while signed in,
+using the saved item's ID. The header and signature stay in place. Empty
+findings remove the marker paragraph. Ordinary fields such as `tag` always
+display literal text.
+
+### Use in another app
+
+After authorizing the viewer and loading the saved record, choose either
+path below. Both return control to your route for further edits and
+`download_document`. The [working route](../examples/inventory/images/reports.py)
+shows the role, scope and attachment checks.
+
+```python
+from core.word import add_richtext, create_document, render_docx, richtext_to_docx
+
+# Append to a native document in place.
+document = create_document()
+add_richtext(document, html, resolve_image=resolve_image)
+
+# Or defer conversion until the chosen template is loaded.
+formatted = render_docx("report.docx", {
+    "tag": tag,
+    "findings": richtext_to_docx(html, resolve_image=resolve_image),
+})
+```
+
+Pass saved HTML directly. Both paths apply the [fixed editor policy](richtext.md#supported-content-and-limits).
+For text-only content omit `resolve_image`. Otherwise the callback receives
+an upload ID. Check that the committed image belongs to this record and
+that the current viewer may read it, then return `core.uploads.read_image(uid)`
+or return `None` to deny access. Never resolve a URL or filesystem path.
+Missing, denied or invalid images and conversion errors raise
+`WordExportError`. Discard the unfinished document and show a generic
+error before starting a download. Display fallback text cannot replace a
+required image.
+
+- Headings, paragraphs, breaks, alignment, quotes, combined bold, italic,
+  underline and strike marks, and approved hyperlinks carry over. Existing
+  Word styles determine the appearance. Decorative CSS is ignored.
+- Nested lists use indented text labels to preserve order and restarts.
+  Editing the list in Word requires updating the labels manually.
+- Basic tables preserve cell text including leading zeros. Short rows gain
+  empty cells. A table exceeding 5,000 cells after padding fails export.
+- Pictures occupy separate paragraphs to keep alignment local. Widths use
+  96 pixels per inch and shrink to fit the available width. WebP and
+  incompatible JPEGs convert in memory. Phone photos use their saved
+  display orientation. The DOCX embeds the pictures, so
+  offline viewing leaves the original files untouched.

@@ -292,6 +292,7 @@ saves no application output files.
 
 For forms maintained by trusted staff, see [external Word templates](word-templates.md)
 for a working inventory report with repeating rows and a conditional note.
+See [formatted reports](word-templates.md#formatted-reports-and-photographs) for editor content and local images.
 
 ## Excel utility
 
@@ -359,6 +360,7 @@ core/
   uploads.py              Optional private record attachments
   richtext.py             Rich field validation and Jinja body filter
   word.py                 Editable Word documents and DOCX downloads
+  word_content.py         Shared rich text conversion for Word
   excel.py                Safe XLSX export
   csv_export.py           UTF-8 CSV interchange
   templates/              Default layout and account views

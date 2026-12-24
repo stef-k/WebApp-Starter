@@ -126,3 +126,38 @@ def test_templates_stay_in_documents(documents):
     documents.symlink_to(documents.parent.parent, target_is_directory=True)
     with pytest.raises(WordExportError):
         render_docx(outside.name, {})
+
+
+def test_deferred_report_is_bound_to_each_template(documents):
+    from PIL import Image
+    from core.word import render_docx, richtext_to_docx
+
+    uid = "21a2d8abf4194e3ba8ff7000072fdec2"
+    source = BytesIO()
+    Image.new("RGB", (80, 40), "green").save(source, "WEBP")
+    html = f'<p>Α &amp; &lt;B&gt; {{_{{<img data-upload-id="{uid}" width="96"></p>'
+    findings = richtext_to_docx(html, resolve_image=lambda key: source.getvalue() if key == uid else None)
+    template = Document()
+    template.add_paragraph("{{ title }}")
+    template.add_paragraph("{{p findings }}")
+    template.add_paragraph("Signature")
+    title = "<b>Α & Β</b>"
+    for header in ("First", "Second"):
+        template.sections[0].header.paragraphs[0].text = header
+        path = documents / "report.docx"
+        template.save(path)
+        original = path.read_bytes()
+        result = render_docx(path.name, {"title": title, "findings": findings})
+        output = BytesIO()
+        result.save(output)
+        report = Document(output)
+        assert path.read_bytes() == original
+        assert report.sections[0].header.paragraphs[0].text == header
+        assert [p.text for p in report.paragraphs] == [title, "Α & <B> {_{", "", "Signature"]
+        assert len(report.inline_shapes) == 1
+        assert any(part.content_type == "image/png" for part in report.part.related_parts.values())
+
+    empty = render_docx(path.name, {"title": title, "findings": richtext_to_docx("")})
+    assert [p.text for p in empty.paragraphs] == [title, "Signature"]
+    with pytest.raises(WordExportError):
+        render_docx(path.name, {"title": title, "findings": richtext_to_docx(html, resolve_image=lambda _: None)})

@@ -3,6 +3,7 @@ waitress==3.0.2
 tomli-w==1.2.0
 openpyxl==3.1.5
 python-docx==1.2.0
+lxml==6.2.1
 docxtpl==0.20.2
 nh3==0.3.8
 Pillow==13.0.0

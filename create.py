@@ -24,7 +24,7 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml excel.py presentation.py richtext.py security.py server.py setting_help.py word.py "
+             "defaults.toml excel.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
     "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js "
                 "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),

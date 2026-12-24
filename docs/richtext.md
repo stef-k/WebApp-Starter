@@ -97,6 +97,7 @@ a separate test data directory.
    an image file or drop it into the editor. Select it to change the width,
    alignment or alternative text. Choose **Save** and reopen the report to
    check the saved view. **Cancel** leaves the record unchanged.
+5. Try [Word exports](word-templates.md#formatted-reports-and-photographs) with the saved report.
 
 ### How to integrate another form
 

@@ -4,6 +4,7 @@
   <article class="mb-3">
     <h2 class="h5">Saved report</h2>
     <div class="richtext">{{ item.description | richtext(image_url=saved.get) }}</div>
+    <a href="{{ url_for('inventory.export_report', item_id=item.id, use_template=False) }}">Download saved report (Word)</a>
   </article>
 {% endblock %}
 {% block fields %}
