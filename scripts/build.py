@@ -27,6 +27,7 @@ def main():
     command = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
         "--onedir", "--name", "webapp", "--paths", str(ROOT),
+        "--hidden-import", "core.word", "--collect-data", "docx",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "freeze"),
         "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
     ]
