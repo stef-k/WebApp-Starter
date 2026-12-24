@@ -70,7 +70,8 @@ h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .rich-editor .tiptap { min-height: 10rem; padding: .8rem; white-space: pre-wrap; }
 .rich-editor .tiptap:focus { outline: 3px solid var(--accent); outline-offset: -3px; }
 .rich-editor .tiptap > :last-child { margin-bottom: 0; }
-.rich-editor [aria-pressed="true"], .rich-editor .selectedCell {
+.rich-editor .btn { color: var(--bs-emphasis-color); }
+.rich-editor .btn:is(:hover, :focus-visible, :active, [aria-pressed="true"]), .rich-editor .selectedCell {
     background: var(--tint); color: var(--accent);
 }
 .rich-editor [aria-label="Bold"] { font-weight: bold; }
@@ -79,3 +80,7 @@ h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .rich-editor [aria-label="Strikethrough"] { text-decoration: line-through; }
 .rich-placeholder { color: var(--accent); background: var(--tint); }
 .richtext blockquote { border-inline-start: .25rem solid var(--accent); padding-inline-start: 1rem; }
+.rich-editor .tiptap table { width: 100%; table-layout: fixed; }
+.rich-editor .tiptap img.ProseMirror-separator {
+    display: inline !important; height: 0 !important; width: 0 !important; margin: 0 !important;
+}

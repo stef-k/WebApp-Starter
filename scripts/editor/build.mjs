@@ -8,6 +8,7 @@ const result = await build({
         resolveDir: process.cwd(),
         contents: `
           export { Editor, Node } from "@tiptap/core";
+          export { Slice } from "@tiptap/pm/model";
           export { StarterKit } from "@tiptap/starter-kit";
           export { TableKit } from "@tiptap/extension-table";
           export { TextAlign } from "@tiptap/extension-text-align";

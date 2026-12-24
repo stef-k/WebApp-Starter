@@ -1,4 +1,4 @@
-import { Editor, Node, StarterKit, TableKit, TextAlign } from './tiptap.min.js';
+import { Editor, Node, Slice, StarterKit, TableKit, TextAlign } from './tiptap.min.js';
 
 function localOrWeb(url) {
     if (!url || /[\\\s\x00-\x1f\x7f]/.test(url)) return false;
@@ -142,7 +142,21 @@ function editorOptions(field, element) {
                 'aria-label': field.getAttribute('aria-label') || field.labels[0]?.textContent.trim() || field.name,
             },
             transformPastedHTML: html => prepare(html, true),
+            // Keep the first block's formatting instead of merging it into the cursor paragraph.
+            transformPasted(slice) {
+                const first = slice.content.firstChild;
+                if (first?.attrs.textAlign || first?.type.name === 'heading') {
+                    return new Slice(slice.content, 0, 0);
+                }
+                return slice;
+            },
             handleDOMEvents: {
+                paste: (_, event) => {
+                    const data = event.clipboardData;
+                    if (!data.files.length || data.getData('text/html') || data.getData('text/plain')) return false;
+                    event.preventDefault();
+                    return true;
+                },
                 drop: (_, event) => {
                     if (!event.dataTransfer.files.length) return false;
                     event.preventDefault();
