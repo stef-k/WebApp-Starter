@@ -30,6 +30,7 @@ or build an executable of your own.
 
 ## Develop an application
 
+- [Developer helper reference](helpers.md) lists Python imports, Jinja components and working examples.
 - [Build, test and package](development.md) covers project identity, configuration and source layout.
 - [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.

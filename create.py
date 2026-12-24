@@ -24,7 +24,7 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml excel.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
+             "defaults.toml excel.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
     "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js "
                 "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),
@@ -32,7 +32,8 @@ FILES = {
                        "starter_login.html starter_password_fields.html starter_user_delete.html "
                        "starter_user_form.html starter_user_password.html starter_user_reset.html "
                        "starter_users.html welcome.html"),
-    "docs": ("inventory.png report.png access.md configuration.md examples.md audit-history.md backups.md deployment.md development.md "
+    "core/templates/components": "pagination.html",
+    "docs": ("inventory.png report.png helpers.md access.md configuration.md examples.md audit-history.md backups.md deployment.md development.md "
              "diagnostics.md running.md https.md index.md presentation.md richtext.md uploads.md word-templates.md"),
     "docs/deployment": ("capture.ps1 capture.sh webapp-backup.service webapp-backup.timer "
                         "webapp.nginx webapp.service"),

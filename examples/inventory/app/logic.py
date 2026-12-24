@@ -6,6 +6,7 @@ import unicodedata
 
 from core.database import get_database
 from core.excel import MAX_DATA_ROWS
+from core.pagination import paginate
 
 STATUSES = {"available": "Available", "in_use": "In use", "retired": "Retired"}
 SORT_COLUMNS = {"tag": "tag", "name": "name", "location": "location", "status": "status"}
@@ -68,10 +69,10 @@ def list_records(q, sort, direction, page, size):
     with get_database().read() as conn:
         _configure(conn)
         count = conn.execute(f"SELECT COUNT(*) FROM equipment {where}", params).fetchone()[0]
-        pages = max(1, (count + size - 1) // size)
-        page = min(max(1, page), pages)
-        rows = conn.execute(f"SELECT * FROM equipment {where} {order} LIMIT ? OFFSET ?", (*params, size, (page - 1) * size)).fetchall()
-    return rows, count, pages, page
+        pagination = paginate(count, page, size)
+        rows = conn.execute(f"SELECT * FROM equipment {where} {order} LIMIT ? OFFSET ?",
+                            (*params, pagination.limit, pagination.offset)).fetchall()
+    return rows, pagination
 
 def export_records(q, sort, direction):
     where, params, order = _query(q, sort, direction)

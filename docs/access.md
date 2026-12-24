@@ -94,7 +94,7 @@ import it from `core.security`. `@scopes_required("north", "south")` requires
 disabled authentication follow `roles_required` behavior. Empty decorator
 arguments raise `ValueError`. No permissions are inferred from URLs.
 
-`current_app.config["STARTER_SETTINGS"]["app"].get("scopes", {})` gives the
+Import `get_settings` from `core.helpers`. `get_settings()["app"].get("scopes", {})` gives the
 effective key-to-label mapping. For signed-in users, `current_account()["scopes"]`
 is a sorted tuple of effective keys. Both `Accounts.create` and `Accounts.update`
 accept `scopes=["north"]` as a keyword. Lists, tuples, sets and frozensets are

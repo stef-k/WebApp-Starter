@@ -1,11 +1,12 @@
-from flask import Blueprint, current_app, render_template
+from flask import Blueprint, render_template
+from core.helpers import get_settings
 from core.security import roles_required
 
 routes = Blueprint("application", __name__)
 
 @routes.get("/about")
 def about():
-    app_settings = current_app.config["STARTER_SETTINGS"]["app"]
+    app_settings = get_settings()["app"]
     return render_template("about.html", name=app_settings["name"], about_text=app_settings["settings"]["about_text"])
 
 @routes.get("/admin")
