@@ -252,6 +252,8 @@ with get_database().write() as conn:
 
 The write context commits on success and rolls back on error; both close connections. Do not manually commit or issue transaction-control statements inside a context. State-changing views also need appropriate authorization and validation; this utility does not expose a generic database web API. Business-level stale edit/version checks belong to the application.
 
+See [private attachments](uploads.md) for staging files and linking them inside the same record transaction.
+
 ## Word documents
 
 Add this example to `app/routes.py` on an existing `routes` blueprint with
@@ -354,6 +356,7 @@ core/
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
+  uploads.py              Optional private record attachments
   richtext.py             Rich field validation and Jinja body filter
   word.py                 Editable Word documents and DOCX downloads
   excel.py                Safe XLSX export
