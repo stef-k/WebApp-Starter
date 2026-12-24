@@ -6,6 +6,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import tempfile
 import tarfile
 import zipfile
 from pathlib import Path
@@ -22,7 +23,9 @@ def main():
         from build_example import main as build_example
         build_example()
         return
-    settings = load_settings(root=ROOT, data_dir=(ROOT / "build" / "_config-validation"))
+    # Validate exactly the defaults we package, independent of any local overrides.
+    with tempfile.TemporaryDirectory() as empty:
+        settings = load_settings(root=ROOT, data_dir=Path(empty).resolve())
     app_id = settings.defaults["app"]["id"]
     command = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
@@ -33,11 +36,15 @@ def main():
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "freeze"),
         "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
     ]
-    for relative in ("core/defaults.toml", "core/templates", "core/ui", "app/defaults.toml", "app/settings-help.toml", "app/templates", "app/static", "app/migrations"):
+    paths = settings.defaults["paths"]
+    resources = ("core/defaults.toml", "core/templates", "core/ui", "app/defaults.toml",
+                 "app/settings-help.toml", "app/migrations",
+                 Path("app") / paths["static"], Path("app") / paths["templates"])
+    for relative in resources:
         source = ROOT / relative
         if source.exists():
-            destination = str(Path(relative).parent if source.is_file() else Path(relative)).replace("\\", "/")
-            command += ["--add-data", f"{source}:{destination}"]
+            destination = Path(relative).parent if source.is_file() else Path(relative)
+            command += ["--add-data", f"{source}:{destination.as_posix()}"]
     subprocess.run(command, cwd=ROOT, check=True)
     package = ROOT / "dist" / "webapp"
     release = ROOT / "release"
