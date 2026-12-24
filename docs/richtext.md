@@ -4,6 +4,70 @@ Use these helpers only for fields that accept formatted content. Ordinary
 Jinja values and account notes keep their usual escaping. The packaged
 server includes the HTML sanitizer and requires no network connection.
 
+## Opt in to offline editing
+
+Add `data-rich-editor` to an editable textarea on a page extending
+`base.html`. Use a separate label and unique ID per field. For a custom
+layout include the starter styles and the same module script as the base
+template. Unmarked fields stay plain. No frontend tools, network access or
+new settings are required to develop or package an app.
+
+For a working preview, append this route to `examples/inventory/app/routes.py`
+and create `examples/inventory/app/templates/report_preview.html` with
+the second block. [Build the inventory example](../examples/inventory/README.md#developer),
+sign in and visit `/report-preview`. The example validates on the server
+and shows the result without saving a business record.
+
+```python
+from core.richtext import RichTextError, image_ids, sanitize_html
+
+@routes.route("/report-preview", methods=["GET", "POST"])
+@roles_required("admin", "editor")
+def report_preview():
+    title = request.form.get("title", "").strip()
+    description = ""
+    error = None
+    if request.method == "POST":
+        try:
+            description = sanitize_html(request.form["description"])
+            if image_ids(description):
+                raise RichTextError("New reports cannot contain images.")
+            if not title:
+                error = "Enter a title to preview the report."
+        except RichTextError as exc:
+            description = ""
+            error = str(exc)
+    return render_template("report_preview.html", title=title, description=description,
+                           error=error, cancel="/", submit="Preview"), 400 if error else 200
+```
+
+```html
+{% extends "starter_form.html" %}
+{% block title %}Report preview{% endblock %}
+{% block fields %}
+  <label for="title">Report title</label>
+  <input id="title" class="form-control" name="title" value="{{ title }}">
+  <label for="description">Description</label>
+  <textarea id="description" name="description" data-rich-editor>{{ description }}</textarea>
+  {% if title and not error %}
+    <article><h2>{{ title }}</h2><div class="richtext">{{ description|richtext }}</div></article>
+  {% endif %}
+{% endblock %}
+```
+
+Type a paragraph, select text to format it and use **Link** to enter a web
+address or local path. Leave the address blank to remove a link. **Table**
+creates a two-column table with a header. Place the cursor in a cell to
+change rows or columns. Tab through the controls and press Enter or Space
+to activate a button. Try submitting without a title, then correct it and
+check that the formatting survives. Pasting uses supported HTML formatting
+from Word. Font choices, colors and images are discarded.
+
+The editor does not upload files. Existing local references appear as
+placeholders. Use Undo if an edit removes one. Refuse changes to existing
+image IDs on the server as shown below. If the editor cannot start, the
+original HTML remains in the field with an error message.
+
 ## Save and reopen
 
 Call this function inside an authorized, CSRF-protected form handler after
@@ -47,7 +111,7 @@ failure and retain the prior safe value. Never mark the textarea content safe.
 
 ```html
 <label for="description">Description</label>
-<textarea id="description" name="description">{{ description }}</textarea>
+<textarea id="description" name="description" data-rich-editor>{{ description }}</textarea>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 ```
 
@@ -78,7 +142,8 @@ def formatted():
 
 ## Supported content and limits
 
-- Each field accepts up to 256 KiB of UTF-8 before and after sanitation,
+- The editor keeps oversize edits available for correction. The server checks
+  each field against 256 KiB of UTF-8 before and after sanitation,
   5,000 elements and 32 nesting levels. Normal Flask request limits still
   apply. Violations raise `RichTextError`.
 - Use `p br h1` through `h6`, `strong em u s`, `blockquote`, nested `ol ul li`
@@ -107,3 +172,31 @@ Bind the callback to the current viewer and record. Given one ID, return a
 protected root-relative URL for a permitted image or `None` if unavailable.
 Recheck permission in the image delivery route. The filter never fetches a
 URL. Preview addresses and draft credentials do not belong in saved HTML.
+
+## Refresh the editor distribution
+
+Only starter maintainers need Node.js and npm for this step. The starter
+repository contains `scripts/editor/` with pinned Tiptap 3.35.3, esbuild
+0.28.2 and a lockfile. A generated app receives the ready-to-use files
+under `core/ui/`. Keep `tiptap-LICENSES.txt` beside `tiptap.min.js` when
+redistributing. It contains the notices for Tiptap, ProseMirror and other
+bundled libraries.
+
+The base page loads a roughly 0.6 KB detector. The first marked field loads
+another 456 KB of uncompressed JavaScript shared by all fields on the page.
+The scripts and notices add about 146 KB compressed.
+
+From a starter checkout, update the exact Tiptap versions together and
+refresh the lockfile with `npm install --ignore-scripts` when changing pins.
+To reproduce the checked-in assets with the current lockfile, run these commands.
+
+```sh
+cd scripts/editor
+npm ci --ignore-scripts
+node build.mjs
+```
+
+Review the generated module and notices. Build both native apps, run the
+packaged smoke checks and repeat the preview above offline in light and
+dark themes at phone and desktop widths. Check pasted formatting, table
+edits, keyboard focus, validation and reopening with image placeholders.

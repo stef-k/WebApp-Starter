@@ -22,3 +22,4 @@ data/
 
 
 .accounts-initialized
+/scripts/editor/node_modules/

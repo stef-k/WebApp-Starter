@@ -22,7 +22,7 @@ that matches your package for scripts and examples.
 - [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
-- [Rich text](richtext.md) covers storage, editing, authorized images and HTML display.
+- [Rich text](richtext.md) covers the offline editor, storage, authorized images and HTML display.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
 - [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
 - [Editable Word templates](word-templates.md) include an inventory form and placement guide.

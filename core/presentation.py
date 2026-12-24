@@ -28,5 +28,6 @@ def register_assets(app: Flask, root: Path) -> None:
     def serve_asset(filename):
         return send_file(root / filename, conditional=True)
 
-    for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js"):
+    for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js",
+                 "editor-loader.js", "editor.js", "tiptap.min.js"):
         app.add_url_rule(f"/_starter/{name}", "starter_ui", serve_asset, defaults={"filename": name})

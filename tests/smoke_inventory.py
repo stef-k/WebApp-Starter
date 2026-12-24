@@ -52,6 +52,14 @@ def check_xlsx(opener, origin):
             workbook.close()
 
 
+def check_ui_assets(get, login):
+    base = ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js", "editor-loader.js")
+    for name in (*base, "editor.js", "tiptap.min.js"):
+        path = f"/_starter/{name}"
+        assert (path in login) == (name in base)
+        assert get(path) == (ROOT / "core/ui" / name).read_bytes().decode()
+
+
 def main(project=ROOT, check_documents=None):
     archives = list((project / "release").glob("inventory-example-*.zip" if sys.platform == "win32" else "inventory-example-*.tar.gz"))
     assert len(archives) == 1, archives
@@ -97,10 +105,7 @@ def main(project=ROOT, check_documents=None):
             else:
                 raise AssertionError("Inventory server did not start")
             assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled
-            for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js"):
-                path = f"/_starter/{name}"
-                assert path in login
-                assert get(path) == (ROOT / "core/ui" / name).read_bytes().decode()
+            check_ui_assets(get, login)
             home = post("/login", {"password":PASSWORD,"_csrf":token(login)})
             assert "No matching equipment" in home
             t = token(home)
