@@ -5,4 +5,5 @@ openpyxl==3.1.5
 python-docx==1.2.0
 docxtpl==0.20.2
 nh3==0.3.8
+Pillow==13.0.0
 
