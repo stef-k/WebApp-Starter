@@ -169,6 +169,7 @@ def test_reference_has_every_core_setting_and_app_help(project, tmp_path):
 
 
 def test_help_validation_precedes_installation(project, tmp_path, monkeypatch, capsys):
+    from core.accounts import Accounts
     from main import main
 
     monkeypatch.setattr("core.config.resources", lambda: project)
@@ -182,6 +183,18 @@ def test_help_validation_precedes_installation(project, tmp_path, monkeypatch, c
     help_file.unlink()
     assert main(["--check-config", "--data-dir", str(data)]) == 0
     assert not data.exists()
+
+    # A restored account snapshot may have no installation marker yet.
+    data.mkdir()
+    active = data / "settings.toml"
+    original = b'[features]\nauthentication=true\n[authentication]\nmode="accounts"\n'
+    active.write_bytes(original)
+    store = Accounts(load_settings(root=project, data_dir=data))
+    store.setup("admin", "Test-only-password-123")
+    store.marker.unlink()
+    help_file.write_text("[app.settings]\nabout_text = 10\n", encoding="utf-8")
+    assert main(["--non-interactive", "--data-dir", str(data)]) == 2
+    assert not store.marker.exists() and active.read_bytes() == original
 
 
 def test_custom_reference_comments_do_not_change_complex_values(project, tmp_path):

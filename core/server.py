@@ -2,13 +2,15 @@ import webbrowser
 from waitress import create_server
 
 from .bootstrap import create_app
-from .config import Settings, initialize
+from .config import Settings, example_text, initialize
 from .security import first_run_auth
 
 def run(settings: Settings, *, allow_prompt: bool = True) -> None:
+    # Account preparation can write to a restored installation. Validate help first.
+    reference = example_text(settings.defaults, root=settings.resource_dir)
     first_run_auth(settings, allow_prompt=allow_prompt)
     app = create_app(settings)
-    initialize(settings)
+    initialize(settings, reference=reference)
     server = settings.values["server"]
     instance = create_server(app, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
     host = server["host"]

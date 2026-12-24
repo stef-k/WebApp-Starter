@@ -255,8 +255,9 @@ def _write_once(path: Path, text: str) -> None:
     finally:
         tmp.unlink(missing_ok=True)
 
-def initialize(settings: Settings) -> None:
-    reference = example_text(settings.defaults, root=settings.resource_dir)
+def initialize(settings: Settings, *, reference: str | None = None) -> None:
+    if reference is None:
+        reference = example_text(settings.defaults, root=settings.resource_dir)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     active = settings.data_dir / "settings.toml"
     if settings.fresh:
