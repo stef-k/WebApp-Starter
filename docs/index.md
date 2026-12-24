@@ -23,7 +23,7 @@ that matches your package for scripts and examples.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
 - [Private attachments](uploads.md) covers local uploads, record ownership and automatic cleanup.
-- [Rich text](richtext.md) covers the offline editor, storage, authorized images and HTML display.
+- [Rich text](richtext.md) covers the offline editor, storage, [equipment reports with photos](richtext.md#add-images-to-an-equipment-report) and HTML display.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
 - [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
 - [Editable Word templates](word-templates.md) include an inventory form and placement guide.
