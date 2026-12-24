@@ -30,9 +30,17 @@ _PARAMETER = re.compile(r"<(\w+(?:\(.*?\))?:)?\w+>")
 
 
 def _check_routes(app: Flask) -> None:
+    converters = app.url_map.converters
+
+    def parameter(match):
+        spec = match.group(1) or "default:"
+        if spec == "string:" and converters["string"] is converters["default"]:
+            spec = "default:"
+        return f"<{spec}>"
+
     seen = {}
     for rule in app.url_map.iter_rules():
-        pattern = _PARAMETER.sub(r"<\1>", rule.rule)
+        pattern = _PARAMETER.sub(parameter, rule.rule)
         for method in sorted(rule.methods or ()):
             if method == "OPTIONS":
                 continue

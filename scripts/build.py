@@ -15,6 +15,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core.config import example_text, load_settings  # noqa: E402
 
+def copy_guides(package: Path) -> None:
+    """Include only the documented offline files shared with the initializer."""
+    # The standalone inventory build has its own README and no guide directory.
+    if (ROOT / "docs").is_dir():
+        for name in (ROOT / "scripts/guides.txt").read_text(encoding="utf-8").split():
+            guide = ROOT / "docs" / name
+            if not guide.is_relative_to(ROOT / "docs") or guide.resolve(strict=True) != guide or not guide.is_file():
+                raise ValueError(f"Expected a regular guide file: {guide}")
+            target = package / "docs" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(guide, target)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build a native web app package")
     parser.add_argument("--example", choices=["inventory"], help="Build an independent demonstration from the starter")
@@ -51,12 +64,7 @@ def main():
     release.mkdir(exist_ok=True)
     for name in ("README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
         shutil.copy2(ROOT / name, package / name)
-    # Keep the setup guides and README screenshots available offline.
-    for name in ("running.md", "configuration.md", "inventory.png", "report.png"):
-        guide = ROOT / "docs" / name
-        if guide.is_file():
-            (package / "docs").mkdir(exist_ok=True)
-            shutil.copy2(guide, package / "docs")
+    copy_guides(package)
     if sys.platform != "win32":
         (package / "run.sh").chmod(0o755)
     (package / "settings.example.toml").write_text(example_text(settings.defaults, root=ROOT), encoding="utf-8", newline="\n")

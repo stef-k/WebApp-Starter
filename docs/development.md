@@ -104,6 +104,12 @@ and run the packaged launcher with a disposable absolute `--data-dir`.
 Verify the app name on the home and About pages before replacing the
 starter routes. Add your own tests for custom behavior.
 
+The starter and generated applications include offline guides in the archive’s
+`docs/` folder. Edit `scripts/guides.txt` to choose which guides, screenshots
+and deployment examples to ship. Use one whitespace-free path relative to `docs/` per line
+and check local links after changing the list. The standalone inventory
+example ships its own README.
+
 ### Optional releases for generated projects
 
 Projects created with `create.py` include one manual workflow. Omit
@@ -298,7 +304,8 @@ and 10,000 rows. Select mapping values in column order, for example
 `(item["tag"], item["name"])`. A single text field needs a one-element tuple
 such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
 `ExcelExportError` when used as rows. Use a valid worksheet title of at most
-31 characters without XML control characters. Pass large identifiers as strings. Strings
+31 characters without XML control characters. Pass large identifiers as strings. Numbers that overflow when written to the workbook
+raise `ExcelExportError`. Pass them as text to preserve their digits. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
 Typed dates and timezone-free datetimes support 1900-03-01 through 9999-12-31.
 Earlier dates can display differently across spreadsheet applications.
@@ -347,7 +354,7 @@ text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and styling pages with the bundled Bootstrap assets.
 
-The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts. For the same HTTP method, changing only a path parameter name does not create a distinct route. For example, `/orders/<int:id>` and `/orders/<int:order_id>` conflict.
+The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts. For the same HTTP method, changing only a path parameter name does not create a distinct route. For example, `/orders/<int:id>` and `/orders/<int:order_id>` conflict. The default `<key>` and `<string:key>` also match the same route with the standard Flask converters.
 
 ```text
 main.py                   CLI and startup

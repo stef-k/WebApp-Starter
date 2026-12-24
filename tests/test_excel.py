@@ -1,11 +1,12 @@
 import math
+import sys
 from datetime import date
 import pytest
 from openpyxl import load_workbook
 from core.excel import ExcelExportError, to_xlsx, MAX_DATA_ROWS
 
 def test_strings_are_literal_even_if_formula():
-    rows = [("00123", "=1+1", "Αθήνα"), ("+123", "-10", "@foo"), ("", date(2026,1,1), True)]
+    rows = [("00123", "=1+1", "Αθήνα"), ("+123", "-10", "@foo"), (100.25, date(2026,1,1), True)]
     stream = to_xlsx(iter(("Tag", "Name", "Other")), (iter(row) for row in rows), sheet_name="Αθήνα")
     wb = load_workbook(stream)
     try:
@@ -14,13 +15,14 @@ def test_strings_are_literal_even_if_formula():
         for address, expected in {"A2":"00123", "B2":"=1+1", "C2":"Αθήνα", "A3":"+123", "B3":"-10", "C3":"@foo"}.items():
             assert ws[address].value == expected
             assert ws[address].data_type == "s"
+        assert ws["A4"].value == 100.25
         assert ws["C4"].value is True
         assert ws.freeze_panes == "A2"
         assert ws.auto_filter.ref == "A1:C4"
     finally:
         wb.close()
 
-@pytest.mark.parametrize("value", ["a\x00b", "x"*32768, 10**16, math.inf, object()])
+@pytest.mark.parametrize("value", ["a\x00b", "x"*32768, 10**16, math.inf, sys.float_info.max, -sys.float_info.max, object()])
 def test_refuses_lossy_or_unsafe_values(value):
     with pytest.raises(ExcelExportError):
         to_xlsx(["A"], [[value]])

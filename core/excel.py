@@ -28,8 +28,9 @@ def _cell_value(cell, value):
             raise ExcelExportError("Large integer would lose Excel precision; pass it as text")
         cell.value = value
     elif isinstance(value, float):
-        if not math.isfinite(value):
-            raise ExcelExportError("A numeric cell is not finite")
+        # openpyxl writes 16 significant digits. Rounding can overflow a finite float.
+        if not math.isfinite(float(format(value, ".16g"))):
+            raise ExcelExportError("Number outside the finite spreadsheet range. Pass it as text.")
         cell.value = value
     elif isinstance(value, (date, datetime)):
         # Spreadsheet readers disagree on serial dates before Excel's fictitious leap day.
