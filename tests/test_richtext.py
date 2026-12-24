@@ -1,0 +1,65 @@
+"""Rich fields cross the server boundary independently of editor controls."""
+import pytest
+
+from core.bootstrap import create_app
+from core.config import load_settings
+from core.richtext import RichTextError, editor_html, image_ids, sanitize_html
+
+
+FIRST = "21a2d8abf4194e3ba8ff7000072fdec2"
+SECOND = "c174ccb0c9784164b3b40b04a87df9c1"
+IMAGE = f'<img data-upload-id="{FIRST}" width="320" alt="A &amp; B" data-align="right">'
+
+
+@pytest.fixture
+def render(tmp_path):
+    app = create_app(load_settings(data_dir=tmp_path / "data"))
+    return app.jinja_env.from_string("{{ value|richtext(image_url=url) }}{{ ordinary }}").render
+
+
+def test_round_trip_and_local_images(render):
+    body = ('<h2 data-align="center">Έλεγχος  A</h2><blockquote><p><strong>A <em>B</em></strong>'
+            '<br><u>Motor</u> <s>old</s></p></blockquote><ol start="3"><li><ul><li>x</li></ul></li></ol>'
+            '<table><tbody><tr><td><a href="/detail">Link</a></td></tr></tbody></table>')
+    source = body + IMAGE + f'<img data-upload-id="{SECOND}">' + IMAGE
+    clean = sanitize_html(source)
+    assert type(clean) is str and clean == source
+    assert editor_html(clean) == sanitize_html(clean) == clean
+    assert image_ids(clean) == [FIRST, SECOND]
+    assert render(value=source, url=None) == body + "A &amp; BA &amp; B"
+    assert render(value=source, url=lambda uid: "//outside.test") == body + "A &amp; BA &amp; B"
+    output = render(value=source, url=lambda uid: "/photo?a=1&b=2" if uid == FIRST else None)
+    assert output.count('src="/photo?a=1&amp;b=2"') == 2 and SECOND not in output
+
+
+def test_direct_input_and_legacy_records(render):
+    raw = ('<font color="red"><b>α</b><i>β</i><strike>γ</strike></font><script>hidden</script>'
+           '<p style="color:red" onclick="run()" data-align="other"><a href="mailto:x">text</a></p>'
+           '<ol start="0"><li><a href="https://example.org">site</a></li></ol>')
+    clean = sanitize_html(raw)
+    assert clean == ('<strong>α</strong><em>β</em><s>γ</s><p><a>text</a></p>'
+                     '<ol><li><a href="https://example.org">site</a></li></ol>')
+    assert render(value=raw, url=None) == clean
+    assert render(value=None, url=None) == sanitize_html("") == ""
+    assert render(ordinary="<b>") == "&lt;b&gt;"
+    for attrs in ('src="https://example.org/photo"', 'src="data:image/png;base64,abc"',
+                  'data-upload-id="not-an-id"', f'data-upload-id="{FIRST}" src="/old"'):
+        saved = "before"
+        value = f'caption<img {attrs} alt="&lt;image&gt;">'
+        with pytest.raises(RichTextError):
+            saved = sanitize_html(value)
+        assert saved == "before"
+        assert editor_html(value) == render(value=value, url=None) == "caption&lt;image&gt;"
+
+
+def test_limits_before_and_after_normalization(render):
+    for allowed, excess in [
+        ("π" * 131072, "π" * 131073),
+        ("<blockquote>" * 32 + "</blockquote>" * 32, "<blockquote>" * 33),
+        ("<br>" * 5000, "<br>" * 5001),
+        ("&" * 52428, "&" * 52429),
+    ]:
+        assert sanitize_html(allowed)
+        with pytest.raises(RichTextError):
+            sanitize_html(excess)
+        assert render(value=excess, url=None) == ""
