@@ -116,3 +116,15 @@ Move its demonstration `app/` aside and copy `examples/inventory/app/` into
 its place. Combining the folders leaves two migrations numbered 0001.
 Set your own application ID and name in the copied defaults before first
 run. Keep the ID stable after deployment and append new numbered migrations.
+
+Build a demonstration archive from the source project with one of these commands.
+
+    sh build.sh --example inventory
+    # Windows PowerShell
+    .\build.ps1 --example inventory
+    # Cross-platform Python
+    python scripts/build_example.py
+
+This builds the example in a fresh temporary source directory with the same core
+and native build pipeline. Windows produces a ZIP. Linux produces a tar.gz
+retaining executable permissions. No user data or credentials are bundled.
