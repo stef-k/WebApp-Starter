@@ -33,8 +33,10 @@ On small screens open the navigation menu to find **Theme** and account actions.
 
 ## Develop and build from source
 
-Follow [Build your own application](docs/development.md) to start in a
-named folder, choose an ID, build on Windows or Linux and adapt the tests.
+From the original starter source, run `python create.py ../OfficeOrders`
+with Python 3.12 to create an independent project offline. Follow
+[Build your own application](docs/development.md) to install dependencies,
+start the app and build a native package in that new folder.
 The [documentation index](docs/index.md) links to the developer guides and
 deployment examples in the source repository. This README doubles as the
 offline operating guide for the starter archive.
@@ -43,7 +45,7 @@ offline operating guide for the starter archive.
 
 Both Linux architectures use native GitHub-hosted Ubuntu 22.04 runners with glibc 2.35. Choose `linux-aarch64` for ARM64 or `linux-x86_64` for x86-64. CI exercises the extracted packages over HTTP on the runner's loopback interface. A physical LAN, Raspberry Pi hardware and Raspberry Pi OS remain unverified. Check the package on your target system before deployment.
 
-**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are %LOCALAPPDATA%/webapp-starter on Windows and $XDG_DATA_HOME/webapp-starter (or ~/.local/share/webapp-starter) on Linux. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. At startup the app creates missing reference files in that writable directory. To refresh older descriptions, remove only `settings.example.toml` there and restart. Existing active settings are never rewritten.
+**Runtime settings:** the startup banner shows the persistent settings directory. Defaults are `%LOCALAPPDATA%/<app-id>` on Windows and `$XDG_DATA_HOME/<app-id>` (or `~/.local/share/<app-id>`) on Linux. Use the ID in the packaged `settings.example.toml`. The unmodified starter uses `webapp-starter`. For a deployment specify an absolute --data-dir path on each launch. Both launchers forward CLI arguments. The package's `settings.example.toml` is a complete, commented reference, including accepted core modes, ranges and descriptions for the app's documented settings. Only `settings.toml` in the data directory is active. The active file can stay small: list only the settings you want to override, or copy the reference for a first deployment and edit it. This keeps future defaults available for settings you did not override. At startup the app creates missing reference files in that writable directory. To refresh older descriptions, remove only `settings.example.toml` there and restart. Existing active settings are never rewritten.
 
 For example, edit settings.toml and restart, without recompiling:
 
@@ -261,4 +263,4 @@ If upgrading fails, inspect the reported error. A transactional migration failur
 
 To verify a restore, create a **separate** data directory: copy your saved private settings and any shared-password credential state, then copy the verified business snapshot to the configured database filename and the named-account snapshot (if enabled) to `.starter-accounts.sqlite`. Run the appropriate native version against this test directory (use a different port or stop the live server). Verify records independently before planning a production restore. A restore from an earlier snapshot is not a lossless rollback after additional records have been written.
 
-The release gate includes native upgrade and independent restore exercises. The test data and synthetic migrations used by those exercises are not distributed.
+The original starter’s release gate includes native upgrade and independent restore exercises. The test data and synthetic migrations used by those exercises are not distributed.
