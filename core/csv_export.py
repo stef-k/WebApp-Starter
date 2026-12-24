@@ -1,12 +1,11 @@
 """Bounded CSV interchange for app-selected columns and authorized rows."""
 import csv
 import math
-from collections.abc import Mapping
 from datetime import date, datetime
 from io import BytesIO, StringIO
 from itertools import islice
 
-from .excel import MAX_COLUMNS, MAX_DATA_ROWS
+from .export_data import MAX_COLUMNS, MAX_DATA_ROWS, ordered_items
 
 
 class CsvExportError(ValueError):
@@ -31,28 +30,19 @@ def _cell(value):
     raise CsvExportError("Unsupported CSV value. Supply text, finite numbers, booleans, dates or None.")
 
 
-def _items(values):
-    if isinstance(values, (str, bytes, bytearray, Mapping)):
-        raise CsvExportError("Supply headers and rows as sequences of fields.")
-    try:
-        return iter(values)
-    except TypeError as exc:
-        raise CsvExportError("Supply iterable headers and rows.") from exc
-
-
 def to_csv(headers, rows) -> BytesIO:
     """Return a rewound UTF-8 CSV stream, or raise CsvExportError before delivery."""
-    names = tuple(islice(_items(headers), MAX_COLUMNS + 1))
+    names = tuple(islice(ordered_items(headers, CsvExportError), MAX_COLUMNS + 1))
     if not 1 <= len(names) <= MAX_COLUMNS or not all(isinstance(s, str) and s.strip() for s in names):
         raise CsvExportError("Supply 1–64 nonempty column labels.")
     output = StringIO(newline="")
     writer = csv.writer(output)
     try:
         writer.writerow(_cell(name) for name in names)
-        for index, row in enumerate(_items(rows), 1):
+        for index, row in enumerate(ordered_items(rows, CsvExportError), 1):
             if index > MAX_DATA_ROWS:
                 raise CsvExportError("Export exceeds 10,000 data rows. Narrow the selection.")
-            fields = tuple(islice(_items(row), len(names) + 1))
+            fields = tuple(islice(ordered_items(row, CsvExportError), len(names) + 1))
             if len(fields) != len(names):
                 raise CsvExportError("Each row must match the column count.")
             writer.writerow(_cell(value) for value in fields)

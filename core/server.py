@@ -2,15 +2,15 @@ import webbrowser
 from waitress import create_server
 
 from .bootstrap import create_app
-from .config import Settings, initialize
+from .config import Settings, example_text, initialize
 from .security import first_run_auth
 
 def run(settings: Settings, *, allow_prompt: bool = True) -> None:
+    # Account preparation can write to a restored installation. Validate help first.
+    reference = example_text(settings.defaults, root=settings.resource_dir)
     first_run_auth(settings, allow_prompt=allow_prompt)
     app = create_app(settings)
-    initialize(settings)
-    if settings.values["features"]["database"]:
-        app.extensions["starter_database"].prepare()
+    initialize(settings, reference=reference)
     server = settings.values["server"]
     instance = create_server(app, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
     host = server["host"]
@@ -19,6 +19,9 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
         display_host = f"[{display_host}]"
     url = f"http://{display_host}:{server['port']}/"
     try:
+        # Reserve the listener before upgrading the database. Only run() serves requests.
+        if settings.values["features"]["database"]:
+            app.extensions["starter_database"].prepare()
         accounts = app.extensions.get("starter_accounts")
         if accounts is not None:
             accounts.retire_removed_scopes()

@@ -66,6 +66,17 @@ def test_duplicate_routes_fail(project, tmp_path):
     with pytest.raises(ConfigError, match="Conflicting route"):
         create_app(settings(project, tmp_path), register=register)
 
+def test_dynamic_route_conflicts_ignore_parameter_names(project, tmp_path):
+    def register(app):
+        app.add_url_rule("/orders/<int:id>", "one", lambda id: "one")
+        app.add_url_rule("/orders/<string:key>", "text", lambda key: "text")
+        app.add_url_rule("/orders/<int:key>", "save", lambda key: "saved", methods=["POST"])
+        app.add_url_rule("/orders/<int:order_id>", "two", lambda order_id: "two")
+
+    with pytest.raises(ConfigError, match="one.*two"):
+        create_app(settings(project, tmp_path), register=register)
+
+
 def test_example_regenerated_without_overwrite(project, tmp_path):
     config = settings(project, tmp_path)
     initialize(config)
@@ -155,6 +166,35 @@ def test_reference_has_every_core_setting_and_app_help(project, tmp_path):
     initialize(config)
     assert config.example_path.read_text(encoding='utf-8') == reference
     assert active.read_bytes() == old_active
+
+
+def test_help_validation_precedes_installation(project, tmp_path, monkeypatch, capsys):
+    from core.accounts import Accounts
+    from main import main
+
+    monkeypatch.setattr("core.config.resources", lambda: project)
+    help_file = project / "app/settings-help.toml"
+    help_file.write_text("[app.settings]\nabout_text = 10\n", encoding="utf-8")
+    data = tmp_path / "fresh"
+    for command in ("--check-config", "--non-interactive"):
+        assert main([command, "--data-dir", str(data)]) == 2
+        assert "settings-help.toml" in capsys.readouterr().err
+        assert not data.exists()
+    help_file.unlink()
+    assert main(["--check-config", "--data-dir", str(data)]) == 0
+    assert not data.exists()
+
+    # A restored account snapshot may have no installation marker yet.
+    data.mkdir()
+    active = data / "settings.toml"
+    original = b'[features]\nauthentication=true\n[authentication]\nmode="accounts"\n'
+    active.write_bytes(original)
+    store = Accounts(load_settings(root=project, data_dir=data))
+    store.setup("admin", "Test-only-password-123")
+    store.marker.unlink()
+    help_file.write_text("[app.settings]\nabout_text = 10\n", encoding="utf-8")
+    assert main(["--non-interactive", "--data-dir", str(data)]) == 2
+    assert not store.marker.exists() and active.read_bytes() == original
 
 
 def test_custom_reference_comments_do_not_change_complex_values(project, tmp_path):

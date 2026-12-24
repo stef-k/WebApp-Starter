@@ -68,7 +68,7 @@ def test_inventory_template(documents, count):
     path = documents / "inventory.docx"
     path.write_bytes(original)
     title = "Λογιστήριο & <Office> {{ title }} {_{"
-    rows = [dict(tag=f"{i:05}", name="Desk", location="", status="Available") for i in range(count)]
+    rows = [dict(tag=f"{i:05}", name="Desk", location="A\r\nB" if i else "", status="Available") for i in range(count)]
     document = render_docx(path.name, dict(title=title, equipment=rows, show_note=bool(rows)))
     output = BytesIO()
     document.save(output)
@@ -79,7 +79,7 @@ def test_inventory_template(documents, count):
     table = report.tables[0]
     assert table.style.name == "Light Shading Accent 1"
     assert [[cell.text for cell in row.cells] for row in table.rows] == [
-        ["Tag", "Name", "Location", "Status"], *[list(row.values()) for row in rows]]
+        ["Tag", "Name", "Location", "Status"], *[[row["tag"], "Desk", "A\nB" if i else "", "Available"] for i, row in enumerate(rows)]]
     if count:
         assert table.cell(1, 0).paragraphs[0].runs[0].bold
 
@@ -98,7 +98,7 @@ def test_template_requires_plain_data_and_defined_fields(documents):
     template.save(path)
     report = render_docx(path.name, {"report": {"items": "A&B"}})
     assert report.paragraphs[0].text == "A&B"
-    for value in ({}, {"items": object()}):
+    for value in ({}, {"items": object()}, {"items": "A\x01B"}, {"items": "A\x00B"}):
         with pytest.raises(WordExportError):
             render_docx(path.name, {"report": value})
     for marker in ("{% if broken %}", "{{ range }}"):

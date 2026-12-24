@@ -75,3 +75,15 @@ def test_limits_before_and_after_normalization(render):
         with pytest.raises(RichTextError):
             sanitize_html(excess)
         assert render(value=excess, url=None) == ""
+
+
+def test_display_urls_have_a_separate_budget(render):
+    body = "x" * (256 * 1024 - len(IMAGE))
+    saved = sanitize_html(body + IMAGE)
+    url = f"/items/1/report/images/{FIRST}"
+    assert render(value=saved, url=lambda uid: url) == body + IMAGE.replace(
+        f'data-upload-id="{FIRST}"', f'src="{url}"')
+    assert render(value=saved, url=lambda uid: "/" + body) == body + "A &amp; B"
+    assert render(value=saved + "x", url=lambda uid: url) == ""
+    many = render(value=IMAGE * 65, url=lambda uid: "/" + "x" * 4095)
+    assert many.count("<img ") == 64 and many.endswith("A &amp; B")

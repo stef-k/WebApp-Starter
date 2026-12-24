@@ -29,3 +29,15 @@ def test_csv_rejects_bad_data_before_delivery():
         to_csv(["A"], [[1, 2]])
     with pytest.raises(CsvExportError, match="10,000"):
         to_csv(["A"], ([i] for i in range(10_001)))
+
+
+def test_ordered_fields_only():
+    for value in ({"tag", "qty"}, memoryview(b"AB")):
+        with pytest.raises(CsvExportError):
+            to_csv(value, [])
+        with pytest.raises(CsvExportError):
+            to_csv(["tag", "qty"], [value])
+    with pytest.raises(CsvExportError):
+        to_csv(["tag", "qty"], {("Desk", 20)})
+    data = to_csv(iter(["tag", "qty"]), (iter(row) for row in [("Desk", 20)]))
+    assert data.read() == b"tag,qty\r\nDesk,20\r\n"

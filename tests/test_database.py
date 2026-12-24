@@ -1,12 +1,14 @@
 from pathlib import Path
 import shutil
 import sqlite3
+from unittest.mock import patch
 
 import pytest
 
 from core.bootstrap import create_app
 from core.config import ConfigError, initialize, load_settings
 from core.database import Database, get_database
+from core.server import run
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,14 +61,22 @@ def test_migration_rollback_and_stale_writer_rejection(project):
     root, _ = project
     migration = root / "app" / "migrations" / "0002_upgrade.sql"
     migration.write_text("ALTER TABLE items ADD COLUMN notes TEXT;\nTHIS IS NOT SQL;", encoding="utf-8")
-    with pytest.raises(sqlite3.Error):
-        database(project).prepare()
+    with patch("core.server.create_server") as listen:
+        with pytest.raises(sqlite3.Error):
+            run(db.settings)
+        listen.return_value.run.assert_not_called()
+        listen.return_value.close.assert_called_once()
     with db.read() as conn:
         assert [r["name"] for r in conn.execute("SELECT name FROM items")] == ["preserved"]
         assert [r["name"] for r in conn.execute("PRAGMA table_info(items)")] == ["id", "name"]
     migration.write_text("ALTER TABLE items ADD COLUMN notes TEXT;", encoding="utf-8")
     updated = database(project)
-    updated.prepare()
+    with patch("core.server.create_server", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
+        run(updated.settings)
+    with db.read() as conn:
+        assert conn.execute("SELECT name FROM items").fetchone()[0] == "preserved"
+    with patch("core.server.create_server"):
+        run(updated.settings)
     with updated.read() as conn:
         assert [r["name"] for r in conn.execute("SELECT name FROM items")] == ["preserved"]
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 2

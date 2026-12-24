@@ -173,7 +173,7 @@ def _help_entries(tree: dict, prefix=()):
         elif isinstance(value, str) and value.strip():
             yield path, value.strip()
         else:
-            raise ConfigError("Settings help must contain non-empty descriptions")
+            raise ConfigError("app/settings-help.toml must contain non-empty descriptions")
 
 
 def _table_path(header: str) -> tuple:
@@ -195,7 +195,7 @@ def example_text(defaults: dict, *, root: Path | None = None) -> str:
     developer_help = read_toml((root or resources()) / "app" / "settings-help.toml", optional=True)
     for path, description in _help_entries(developer_help):
         if path[:2] != ("app", "settings") or len(path) < 3:
-            raise ConfigError("App settings help belongs under [app.settings]")
+            raise ConfigError("app/settings-help.toml descriptions belong under [app.settings]")
         help_text[path] = description
 
     lines = [
@@ -255,7 +255,9 @@ def _write_once(path: Path, text: str) -> None:
     finally:
         tmp.unlink(missing_ok=True)
 
-def initialize(settings: Settings) -> None:
+def initialize(settings: Settings, *, reference: str | None = None) -> None:
+    if reference is None:
+        reference = example_text(settings.defaults, root=settings.resource_dir)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     active = settings.data_dir / "settings.toml"
     if settings.fresh:
@@ -280,5 +282,5 @@ def initialize(settings: Settings) -> None:
     _write_once(settings.data_dir / ".initialized", settings.defaults["app"]["id"] + "\n")
     # Another first launch may have claimed this directory since load_settings.
     _check_identity(settings.data_dir, settings.defaults["app"]["id"])
-    _write_once(settings.example_path, example_text(settings.defaults, root=settings.resource_dir))
+    _write_once(settings.example_path, reference)
 

@@ -85,7 +85,9 @@ native document for [editing or download](development.md#word-documents).
 Select a plain DOCX filename in code. Never use a request parameter. Provide
 a dictionary with string keys, nested dictionaries, lists, strings, numbers
 and booleans. Format amounts and dates before passing them. Use plain field
-markers for literal text, including blank strings. Missing required fields,
+markers for literal text, including blank strings. Each CRLF pair, lone CR
+or LF produces one line break. Characters forbidden in XML, including NUL,
+raise `WordExportError` before download. Missing required fields,
 invalid data, missing files and template errors raise `WordExportError`.
 Keep the underlying exception in private diagnostics.
 

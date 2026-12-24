@@ -321,7 +321,10 @@ return download_file(data, "items.csv", mimetype="text/csv")
 ```
 
 The helper returns a rewound `BytesIO` with UTF-8, no BOM, comma separators,
-standard CSV quoting and CRLF record endings. Supply 1–64 nonblank text headers
+standard CSV quoting and CRLF record endings. Use ordered lists, tuples or
+generators for headers, the row collection and each row. Both CSV and XLSX
+reject mappings, sets, strings and binary buffers as field collections.
+Supply 1–64 nonblank text headers
 and up to 10,000 rows of the same width. Text retains leading zeros, quotes
 and line breaks. `None` becomes an empty field, booleans use `true` or `false`,
 finite integers and floats use locale-independent formatting, and dates and
@@ -337,7 +340,7 @@ text and remove leading zeros. Choose XLSX for typed cells and literal strings.
 
 See the [presentation guide](presentation.md) for extending navigation, forms and tables, replacing the layout, and styling pages with the bundled Bootstrap assets.
 
-The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts.
+The core is platform-neutral. The business application imports a small set of reusable helpers; the core does not import business rules. It loads the application's registration function, registers fallback routes only where the app has not supplied them, and checks for route conflicts. For the same HTTP method, changing only a path parameter name does not create a distinct route. For example, `/orders/<int:id>` and `/orders/<int:order_id>` conflict.
 
 ```text
 main.py                   CLI and startup
@@ -351,10 +354,13 @@ core/
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
+  helpers.py              IDs, settings, storage paths, downloads and formatting
+  pagination.py           Page boundaries for ordered queries
   uploads.py              Optional private record attachments
   richtext.py             Rich field validation and Jinja body filter
   word.py                 Editable Word documents and DOCX downloads
   word_content.py         Shared rich text conversion for Word
+  export_data.py          Shared field ordering, table limits and XML validation
   excel.py                Safe XLSX export
   csv_export.py           UTF-8 CSV interchange
   templates/              Default layout and account views

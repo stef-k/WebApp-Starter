@@ -50,3 +50,11 @@ def test_reject_ambiguous_fields():
 def test_invalid_worksheet_xml():
     with pytest.raises(ExcelExportError):
         to_xlsx(["ID"], [["00123"]], sheet_name="Q1\x01North")
+
+
+def test_worksheet_title_respects_case():
+    workbook = load_workbook(to_xlsx(["Name"], [], sheet_name="sheet"))
+    try:
+        assert workbook.sheetnames == ["sheet"]
+    finally:
+        workbook.close()

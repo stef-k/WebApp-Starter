@@ -239,4 +239,10 @@ protected root-relative URL for a permitted image or `None` if unavailable.
 Recheck permission in the image delivery route. The filter never fetches a
 URL. Preview addresses and draft credentials do not belong in saved HTML.
 
+The 256 KiB content limit applies before resolving images. For display,
+keep each local URL within 4,096 characters. The filter allows a separate
+256 KiB in total for HTML-escaped URLs encoded as UTF-8. An unavailable
+image or a URL that exceeds either limit falls back to its alternative
+text while the rest of the report stays visible.
+
 <!-- {% endraw %} -->

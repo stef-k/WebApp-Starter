@@ -7,6 +7,8 @@ import unicodedata
 
 from flask import current_app, send_file
 
+from .export_data import INVALID_XML
+
 
 class WordExportError(ValueError):
     """The document cannot be exported with the requested name or content."""
@@ -86,10 +88,12 @@ def _subdocument(template, value):
 
 def _plain_data(value):
     if type(value) is dict:
-        return all(type(k) is str and _plain_data(v) for k, v in value.items())
+        return all(type(k) is str and not INVALID_XML.search(k) and _plain_data(v) for k, v in value.items())
     if type(value) is list:
         return all(_plain_data(item) for item in value)
-    return type(value) in (str, bool, int, float, _RichText)
+    if type(value) is str:
+        return not INVALID_XML.search(value)
+    return type(value) in (bool, int, float, _RichText)
 
 
 def _template_environment(template):
@@ -111,9 +115,11 @@ def _template_environment(template):
     def literal(value):
         if type(value) is _RichText:
             return _subdocument(template, value)
-        # docxtpl otherwise interprets escape markers like {_{ in inserted text.
-        if type(value) is str and "_" in value:
-            return escape(value).replace("_", Markup("&#95;"))
+        if type(value) is str:
+            # docxtpl interprets CR and LF separately, and {_{ as an escape.
+            value = value.replace("\r\n", "\n").replace("\r", "\n")
+            if "_" in value:
+                return escape(value).replace("_", Markup("&#95;"))
         return value
 
     environment = Fields(autoescape=True, undefined=StrictUndefined, finalize=literal)
