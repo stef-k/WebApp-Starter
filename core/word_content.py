@@ -1,0 +1,156 @@
+"""Append the fixed, sanitized editor vocabulary to native Word documents."""
+from io import BytesIO
+
+from docx.enum.text import WD_ALIGN_PARAGRAPH as Align
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, RGBColor
+from lxml.html import fromstring
+
+from .richtext import sanitize_html
+
+
+_ALIGN = {"left": Align.LEFT, "right": Align.RIGHT, "center": Align.CENTER, "justify": Align.JUSTIFY}
+_MARKS = {"strong": "bold", "em": "italic", "u": "underline", "s": "strike"}
+_HEADINGS = {f"h{n}": f"Heading {n}" for n in range(1, 7)}
+
+
+def _link(paragraph, run, href):
+    # python-docx reads hyperlinks but does not yet expose a creation method.
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(href, RT.HYPERLINK, is_external=True))
+    run.underline = True
+    run.font.color.rgb = RGBColor.from_string("0563C1")
+    link.append(run._r)
+    paragraph._p.append(link)
+
+
+def _picture(paragraph, node, resolve_image, available):
+    from PIL import Image
+
+    data = resolve_image(node.attrib["data-upload-id"]) if resolve_image else None
+    if not isinstance(data, bytes):
+        raise ValueError("An authorized image is required")
+    with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
+        stream = BytesIO(data)
+        if image.format == "WEBP":
+            stream = BytesIO()
+            image.save(stream, format="PNG")
+        pixels = int(node.get("width", image.width))
+        width = min(Inches(pixels / 96), available)
+        height = round(width * image.height / image.width)
+        shape = paragraph.add_run().add_picture(stream, width, height)
+    if node.get("alt"):
+        shape._inline.docPr.set("descr", node.get("alt"))
+
+
+class _Writer:
+    """Track the open paragraph while walking mixed text, inline marks and blocks."""
+
+    def __init__(self, target, resolve_image, width, *, first=None):
+        self.target = target
+        self.resolve_image = resolve_image
+        self.width = width
+        self.first = first  # Word cells already contain a mandatory paragraph.
+        self.current = None
+        self.style = None
+        self.align = None
+        self.depth = 0
+        self.label = ""
+
+    def paragraph(self):
+        if self.current is None:
+            self.current = self.first or self.target.add_paragraph()
+            self.first = None
+            if self.style and self.style in self.current.part.document.styles:
+                self.current.style = self.style
+            self.current.alignment = self.align
+            if self.depth:
+                self.current.paragraph_format.left_indent = Inches(0.25 * self.depth)
+            if self.label:
+                self.current.add_run(self.label)
+                self.label = ""
+        return self.current
+
+    def text(self, value, marks, href):
+        if not value or (not self.current and not value.strip() and not self.label):
+            return
+        paragraph = self.paragraph()
+        run = paragraph.add_run(value)
+        for mark in marks:
+            setattr(run.font, mark, True)
+        if href:
+            _link(paragraph, run, href)
+
+    def contents(self, node, marks=frozenset(), href=None):
+        self.text(node.text, marks, href)
+        for child in node:
+            tag = child.tag
+            if tag in _MARKS:
+                self.contents(child, marks | {_MARKS[tag]}, href)
+            elif tag == "a":
+                self.contents(child, marks, child.get("href"))
+            elif tag == "br":
+                self.paragraph().add_run().add_break()
+            else:
+                self.block(child, marks, href)
+            self.text(child.tail, marks, href)
+
+    def block(self, node, marks, href):
+        self.current = None
+        style, align = self.style, self.align
+        self.align = _ALIGN.get(node.get("data-align"))
+        tag = node.tag
+        if tag == "img":
+            # A separate paragraph confines image alignment to the picture.
+            _picture(self.paragraph(), node, self.resolve_image, self.width - Inches(0.25 * self.depth))
+        elif tag in ("ol", "ul"):
+            self.list_items(node, marks, href)
+        elif tag == "table":
+            self.table(node)
+        else:
+            if tag == "blockquote":
+                self.style = "Quote"
+            elif tag in _HEADINGS:
+                self.style = _HEADINGS[tag]
+            if not len(node) and not node.text:
+                self.paragraph()
+            self.contents(node, marks, href)
+        self.style, self.align = style, align
+        self.current = None
+
+    def list_items(self, node, marks, href):
+        self.depth += 1
+        for number, item in enumerate(node.findall("li"), int(node.get("start", "1"))):
+            self.current = None
+            self.label = f"{number}. " if node.tag == "ol" else "• "
+            self.contents(item, marks, href)
+            if self.label:
+                self.paragraph()
+        self.depth -= 1
+
+    def table(self, node):
+        rows = [list(row) for row in node.xpath("./tr|./thead/tr|./tbody/tr|./tfoot/tr")]
+        columns = max(map(len, rows), default=0)
+        if not columns:
+            return
+        # A ragged HTML table can expand far beyond the original element count.
+        if len(rows) * columns > 5000:
+            raise ValueError("The rectangular table is too large")
+        table = self.target.add_table(rows=len(rows), cols=columns)
+        if "Table Grid" in table.part.document.styles:
+            table.style = "Table Grid"
+        for row, source in zip(table.rows, rows):
+            for cell, html in zip(row.cells, source):
+                writer = _Writer(cell, self.resolve_image, cell.width or self.width // columns,
+                                 first=cell.paragraphs[0])
+                writer.contents(html, {"bold"} if html.tag == "th" else set())
+
+
+def append_content(document, html, resolve_image):
+    """Render a sanitized fragment using the destination document's own parts."""
+    clean = sanitize_html(html)
+    if clean:
+        root = fromstring("<div>" + clean + "</div>")
+        _Writer(document, resolve_image, document._block_width).contents(root)
