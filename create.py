@@ -24,7 +24,7 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml excel.py presentation.py security.py server.py setting_help.py"),
+             "defaults.toml excel.py presentation.py security.py server.py setting_help.py word.py"),
     "core/ui": "LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js",
     "core/templates": ("base.html starter_account_menu.html starter_error.html starter_form.html "
                        "starter_login.html starter_password_fields.html starter_user_delete.html "

@@ -19,25 +19,45 @@ from pathlib import Path
 from openpyxl import load_workbook
 from werkzeug.security import generate_password_hash
 
+from smoke_package import check_word_support
+
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "Synthetic-Password-For-Test-Only"
 
-def main():
-    archives = list((ROOT / "release").glob("inventory-example-*.zip" if sys.platform == "win32" else "inventory-example-*.tar.gz"))
+def extract_inventory(archive, root):
+    package = root / "Εφαρμογή inventory"
+    package.mkdir()
+    if sys.platform == "win32":
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(package)
+    else:
+        with tarfile.open(archive) as z:
+            z.extractall(package, filter="data")
+    bundled = (package / "settings.example.toml").read_text(encoding="utf-8")
+    assert "Records per page on the inventory list, integer 1–100" in bundled
+    assert '# "password" uses one administrator password; "accounts"' in bundled
+    return package, bundled
+
+
+def check_xlsx(opener, origin):
+    with opener.open(origin + "/export?q=Office", timeout=10) as response:
+        workbook = load_workbook(io.BytesIO(response.read()))
+        try:
+            rows = list(workbook.active.values)
+            assert len(rows) == 3
+            assert {row[0] for row in rows[1:]} == {"00123", "=1+1"}
+            assert any(row[1] == "Edited desk" for row in rows[1:])
+            assert all(cell.data_type == "s" for cell in workbook.active["A"])
+        finally:
+            workbook.close()
+
+
+def main(project=ROOT, check_documents=None):
+    archives = list((project / "release").glob("inventory-example-*.zip" if sys.platform == "win32" else "inventory-example-*.tar.gz"))
     assert len(archives) == 1, archives
     with tempfile.TemporaryDirectory(prefix="inventory-smoke-") as work:
         root = Path(work)
-        package = root / "Εφαρμογή inventory"
-        package.mkdir()
-        if sys.platform == "win32":
-            with zipfile.ZipFile(archives[0]) as z:
-                z.extractall(package)
-        else:
-            with tarfile.open(archives[0]) as z:
-                z.extractall(package, filter="data")
-        bundled = (package / "settings.example.toml").read_text(encoding="utf-8")
-        assert "Records per page on the inventory list, integer 1–100" in bundled
-        assert '# "password" uses one administrator password; "accounts"' in bundled
+        package, bundled = extract_inventory(archives[0], root)
         data = root / "stable data"
         data.mkdir()
         with socket.socket() as sock:
@@ -46,6 +66,7 @@ def main():
         (data / "settings.toml").write_text(f"[server]\nport={port}\n[app.settings]\npage_size=1\n", encoding="utf-8")
         (data / "auth.json").write_text(json.dumps({"password_hash": generate_password_hash(PASSWORD, method="scrypt"), "session_key": secrets.token_hex(32)}), encoding="utf-8")
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
+        check_word_support(binary)
         args = [str(binary), "--data-dir", str(data), "--non-interactive"]
         process = subprocess.Popen(args, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
@@ -92,16 +113,9 @@ def main():
             assert "Equipment updated." in edited
             stale = post("/items/1/delete", {"_csrf":t,"revision":"1"}, expect=409)
             assert "Record has changed" in stale
-            with opener.open(origin + "/export?q=Office", timeout=10) as response:
-                workbook = load_workbook(io.BytesIO(response.read()))
-                try:
-                    rows = list(workbook.active.values)
-                    assert len(rows) == 3
-                    assert {row[0] for row in rows[1:]} == {"00123", "=1+1"}
-                    assert any(row[1] == "Edited desk" for row in rows[1:])
-                    assert all(cell.data_type == "s" for cell in workbook.active["A"])
-                finally:
-                    workbook.close()
+            check_xlsx(opener, origin)
+            if check_documents:
+                check_documents(opener, origin, data)
             assert "Delete equipment?" in get("/items/1/delete")
             assert "2 records" in get("/")
             assert "Equipment deleted." in post("/items/1/delete", {"_csrf":t,"revision":"2"})

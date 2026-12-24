@@ -11,6 +11,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def check_word_support(binary):
+    """Check stock builds where app code never imports the helper."""
+    from PyInstaller.archive.readers import CArchiveReader
+
+    modules = CArchiveReader(str(binary)).open_embedded_archive("PYZ.pyz").toc
+    assert "core.word" in modules and "docx" in modules
+    assert (binary.parent / "_internal/docx/templates/default.docx").is_file()
+
+
 def exercise_server(args, cwd, port, expected):
     process = subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
@@ -61,6 +70,7 @@ def main():
         other = root / "unrelated cwd"
         other.mkdir()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
+        check_word_support(binary)
         if sys.platform == "win32":
             # cmd.exe /s strips the outer quotes. Preserve quotes around each
             # path so a launcher and data directory with spaces work.
