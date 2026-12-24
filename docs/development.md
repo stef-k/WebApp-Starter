@@ -94,6 +94,10 @@ On first run, open the HTTP URL printed by the server (default http://127.0.0.1:
 
 The native executable and run launcher are in dist/webapp; portable archives are in release/ (Windows ZIP, Linux tar.gz). Extract and run the executable or native launcher; Python is not needed for a frozen package. Local builds target the development machine's OS and CPU architecture.
 
+Once build dependencies are installed, repeat `./build.sh` on Linux
+or `.\build.ps1` on Windows. Local builds require no Git checkout,
+GitHub account or version number.
+
 ## Verify your build
 
 After changing the ID, defaults or setting descriptions, build the starter
@@ -106,6 +110,38 @@ Check the archive prefix against your ID. Extract it to a new folder
 and run the packaged launcher with a disposable absolute `--data-dir`.
 Verify the app name on the home and About pages before replacing the
 starter routes. Add your own tests for custom behavior.
+
+### Optional releases for generated projects
+
+Projects created with `create.py` include one manual workflow. Omit
+`.github/workflows/release.yml` to keep builds entirely local.
+
+1. Push the generated sources, including that workflow, to your own
+   repository's default branch. Enable Actions and allow the publication
+   job to write repository contents. Builds use read access. Check hosted
+   runner availability and billing for your account.
+2. Test your changes. The workflow packages your app and leaves custom
+   tests and CI to you. Choose **Actions → Create Release → Run workflow**,
+   select the default branch and enter an unused tag such as `v1.2.3`.
+   Use `vMAJOR.MINOR.PATCH` with an optional suffix such as `-rc.1`.
+   Tags starting with `v0.` or containing a hyphen produce prereleases.
+3. Find the downloads in your repository's **Releases**, with the same
+   visibility as the repository. Native runners build Windows x86-64 ZIP
+   and Linux x86-64 and ARM64 tar.gz archives from one commit. Names use
+   the configured ID, for example `acme-office-orders-linux-aarch64-v1.2.3.tar.gz`.
+   Download the three archives and `SHA256SUMS` together and run
+   `sha256sum --check SHA256SUMS` on Linux.
+
+If the default branch moves during the build, run again at its new head.
+If publication fails after tagging, inspect the tag and any partial
+release. Existing tags cannot be reused.
+
+To check packaging without publishing, put copies of the three unversioned
+app archives built from the same revision in an otherwise empty
+`release-check` directory. From that project's root, run
+`python scripts/prepare_release.py v1.2.3 release-check --app`.
+This validates the packages, renames the copies in place and writes
+`SHA256SUMS`. Run the checksum command inside `release-check`.
 
 ### Framework checks in the original starter only
 
@@ -122,7 +158,7 @@ environment. On Windows substitute `.\.venv\Scripts\python.exe` for
 The smoke checks extract the program, run it from another directory,
 change settings across restarts and exercise authentication and backups.
 
-The upstream workflow, `scripts/prepare_release.py` and
+The upstream workflow, `scripts/prepare_release.py` without `--app` and
 `tests/test_prepare_release.py` expect both original IDs and all three
 platforms. The upstream smoke checks also expect the original archive
 names. Keep these checks in the starter. A local build needs no workflow.

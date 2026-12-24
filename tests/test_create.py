@@ -58,3 +58,22 @@ def test_refuse_existing_destination_and_blank_name(tmp_path):
     assert target.is_dir() and not list(target.iterdir())
     assert create(script, tmp_path, "empty-name", "--name", "   ").returncode != 0
     assert not (tmp_path / "empty-name").exists()
+
+
+def test_generated_release_requires_app_named_native_packages(tmp_path):
+    project = tmp_path / "Orders"
+    assert create(ROOT / "create.py", tmp_path, project).returncode == 0
+    assert list((project / ".github/workflows").iterdir()) == [project / ".github/workflows/release.yml"]
+    app_id = load_settings(root=project).defaults["app"]["id"]
+    directory = tmp_path / "assets"
+    directory.mkdir()
+    command = [sys.executable, project / "scripts/prepare_release.py", "v1.0.0", directory, "--app"]
+    for target in ("windows-x86_64.zip", "linux-x86_64.tar.gz", "linux-aarch64.tar.gz"):
+        (directory / f"webapp-starter-{target}").write_bytes(b"broken")
+    wrong_id = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert wrong_id.returncode and app_id in wrong_id.stderr
+    for archive in list(directory.iterdir()):
+        archive.rename(directory / archive.name.replace("webapp-starter", app_id))
+    invalid = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert invalid.returncode and not (directory / "SHA256SUMS").exists()
+    assert len(list(directory.glob(f"{app_id}-*"))) == 3

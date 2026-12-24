@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 FILES = {
     ".": (".gitattributes .gitignore README.md main.py requirements.txt requirements-build.txt "
           "settings.example.toml run.sh run.cmd build.sh build.ps1"),
-    "scripts": "build.py build_example.py",
+    "scripts": "build.py build_example.py prepare_release.py app-release.yml",
     "app": "__init__.py defaults.toml routes.py settings-help.toml",
     "app/migrations": "0001_initial.sql",
     "app/static": "index.html style.css",
@@ -97,6 +97,8 @@ def create(destination, name):
     try:
         for path in sources:
             output = target / path
+            if path == Path("scripts/app-release.yml"):
+                output = target / ".github/workflows/release.yml"
             output.parent.mkdir(exist_ok=True, parents=True)
             if path in edits:
                 output.write_text(edits[path], encoding="utf-8", newline="\n")

@@ -19,6 +19,7 @@ that matches your package for scripts and examples.
 ## Develop an application
 
 - [Build, test and package](development.md) covers project identity, configuration and source layout.
+- [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
