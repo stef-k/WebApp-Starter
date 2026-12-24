@@ -204,7 +204,9 @@ export function enhance(field) {
         editor.commands.focus();
     });
     field.addEventListener('focus', () => editor.commands.focus());
-    field.form?.addEventListener('reset', () => queueMicrotask(() => {
+    // A click can run microtasks before the browser restores the textarea.
+    field.form?.addEventListener('reset', event => setTimeout(() => {
+        if (event.defaultPrevented) return;
         editor.commands.setContent(prepare(field.value), { parseOptions: { preserveWhitespace: 'full' } });
         sync();
     }));

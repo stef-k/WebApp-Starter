@@ -74,3 +74,21 @@ def test_calendar_boundaries():
         wb.close()
     with pytest.raises(ExcelExportError, match="ISO"):
         to_xlsx(["Date"], [[date(1899, 12, 31)]])
+
+
+def test_literal_office_escapes_remain_distinct():
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    tags = ["A", "_x0041_", "Part A", "Part_x0020_A", "Desk_01"]
+    stream = to_xlsx(["Tag"], [[tag] for tag in tags])
+    wb = load_workbook(stream)
+    try:
+        assert [cell.value for cell in wb.active["A"]] == ["Tag", *tags]
+    finally:
+        wb.close()
+    # Calc decodes escapes within each text run, unlike openpyxl.
+    with ZipFile(stream) as archive:
+        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        for run in sheet.iterfind(".//{*}t"):
+            assert "_x0041_" not in run.text and "_x0020_" not in run.text

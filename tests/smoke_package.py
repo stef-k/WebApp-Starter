@@ -60,6 +60,7 @@ def extract(archive, package):
         with tarfile.open(archive) as z:
             z.extractall(package, filter="data")
 
+    assert (package / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
     for guide in [package / "README.md", *(package / "docs").glob("*.md")]:
         for link in re.findall(r"\]\(([^)#]+)", guide.read_text(encoding="utf-8")):
             if "://" not in link:

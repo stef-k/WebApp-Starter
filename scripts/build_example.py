@@ -19,7 +19,7 @@ def main():
         shutil.copytree(EXAMPLE / "app", stage / "app", ignore=ignore)
         (stage / "scripts").mkdir()
         shutil.copy2(ROOT / "scripts" / "build.py", stage / "scripts" / "build.py")
-        for name in ("main.py", "run.sh", "run.cmd", "build.sh", "build.ps1"):
+        for name in ("LICENSE", "main.py", "run.sh", "run.cmd", "build.sh", "build.ps1"):
             shutil.copy2(ROOT / name, stage / name)
         shutil.copy2(EXAMPLE / "README.md", stage / "README.md")
         subprocess.run([sys.executable, str(stage / "scripts" / "build.py")], cwd=stage, check=True)

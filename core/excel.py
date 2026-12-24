@@ -10,6 +10,10 @@ from io import BytesIO
 from .export_data import INVALID_XML, MAX_COLUMNS, MAX_DATA_ROWS, ordered_items
 
 
+# Split after the underscore so Office readers cannot decode a literal _xHHHH_.
+_ESCAPE_BOUNDARY = re.compile(r"(?<=_)(?=x[0-9a-fA-F]{4}_)")
+
+
 class ExcelExportError(ValueError):
     """The data cannot be represented without loss or exceeds the supported size."""
 
@@ -17,7 +21,11 @@ def _cell_value(cell, value):
     if isinstance(value, str):
         if len(value.encode("utf-16-le", errors="surrogatepass")) // 2 > 32767 or INVALID_XML.search(value):
             raise ExcelExportError("A text cell contains characters or a length unsupported by Excel")
-        cell.value = value
+        if _ESCAPE_BOUNDARY.search(value):
+            from openpyxl.cell.rich_text import CellRichText
+            cell.value = CellRichText(_ESCAPE_BOUNDARY.split(value))
+        else:
+            cell.value = value
         # Treat *all* supplied strings literally, including formulas and
         # leading-zero identifiers; never evaluate user-supplied expressions.
         cell.data_type = "s"

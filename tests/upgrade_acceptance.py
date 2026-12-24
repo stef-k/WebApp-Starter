@@ -66,7 +66,7 @@ def build_candidate(stage):
     defaults.write_text(original.replace("page_size = 25", "page_size = 7"), encoding="utf-8")
     (stage / "scripts").mkdir()
     shutil.copy2(ROOT / "scripts/build.py", stage / "scripts/build.py")
-    for name in ("main.py", "run.sh", "run.cmd", "build.sh", "build.ps1"):
+    for name in ("LICENSE", "main.py", "run.sh", "run.cmd", "build.sh", "build.ps1"):
         shutil.copy2(ROOT / name, stage / name)
     shutil.copy2(ROOT / "examples/inventory/README.md", stage / "README.md")
     subprocess.run([sys.executable, str(stage / "scripts/build.py")], cwd=stage, check=True)

@@ -62,7 +62,7 @@ def main():
     package = ROOT / "dist" / "webapp"
     release = ROOT / "release"
     release.mkdir(exist_ok=True)
-    for name in ("README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
+    for name in ("LICENSE", "README.md", "run.cmd" if sys.platform == "win32" else "run.sh"):
         shutil.copy2(ROOT / name, package / name)
     copy_guides(package)
     if sys.platform != "win32":
