@@ -21,8 +21,13 @@ the new identity and location. The project inherits the trimmed folder
 name unless you give a nonblank `--name`. Its generated ID is stored in
 `app/defaults.toml`, the commented reference and the homepage theme key.
 
-Change into the destination and continue with
-[Develop and build from source](#develop-and-build-from-source).
+For the first example, run `cd ../OfficeOrders`. If you already have a generated
+project, open its folder and skip creation. Follow
+[Develop and build from source](#develop-and-build-from-source) to install
+the dependencies. The first installation needs access to the required Python
+packages, either online or from a local cache. Keep your routes, templates,
+migrations and defaults under `app/`.
+
 The starter stays reusable. Each generated project owns its own tests,
 repository and CI. The starter's Git history, framework qualification
 suite, local data and initializer stay behind.

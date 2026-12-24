@@ -8,8 +8,11 @@ that matches your package for scripts and examples.
 [Source and sample files](https://github.com/stef-k/WebApp-Starter) ·
 [Release downloads](https://github.com/stef-k/WebApp-Starter/releases)
 
-The executable includes its own runtime. Choose source if you plan to change
-business rules, add pages or build an executable of your own.
+WebApp-Starter uses Python, Flask and optional SQLite storage. Native packages
+include the runtime, Bootstrap assets, rich text editor and export libraries.
+The host can run offline without a separate database server, frontend build
+tools or Microsoft Office. Choose source to change business rules, add pages
+or build an executable of your own.
 
 **Learning by example?** Follow the [worked examples](examples.md) from a static site to separate office teams. For settings, see [which file to edit](configuration.md).
 

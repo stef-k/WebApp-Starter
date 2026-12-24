@@ -6,12 +6,17 @@ Use the version matching your installed application.
 
 ## Quick start for users and administrators
 
-Use the package supplied by your application developer. The starter distribution offers two choices.
+Use the package supplied by your application developer or choose a download
+from [WebApp-Starter releases](https://github.com/stef-k/WebApp-Starter/releases).
+Match the archive to the computer running the server. Builds target Windows
+x86-64, Linux x86-64 and Linux ARM64. Visitors only need a browser.
 
 - **webapp-starter:** starts as a public static/dynamic demonstration, with optional database and authentication disabled.
 - **inventory-example:** working equipment catalog with search, CRUD, and both XLSX and CSV exports. It requires the business database and authentication; anonymous browsing is optional. It deliberately refuses to start if either required service is disabled.
 
-Extract the archive into a program directory. Python is not required for the compiled executable. Run `.\run.cmd` on Windows or `./run.sh` on Linux.
+Extract the entire archive into a new program folder. Open a terminal there
+and run `.\run.cmd` on Windows or `./run.sh` on Linux. Inventory asks for
+the first administrator password in that terminal. Python is included.
 
 For a new deployment, choose an empty local data folder. Pass its absolute
 path with `--data-dir` on every launch. To customize the first start,
