@@ -1,0 +1,19 @@
+{% extends "starter_form.html" %}
+{% block title %}Report for {{ item.tag }}{% endblock %}
+{% block introduction %}
+  <article class="mb-3">
+    <h2 class="h5">Saved report</h2>
+    <div class="richtext">{{ item.description | richtext(image_url=saved.get) }}</div>
+  </article>
+{% endblock %}
+{% block fields %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <input type="hidden" name="draft" value="{{ draft }}">
+  <label for="description">Description</label>
+  <textarea class="form-control" id="description" name="description" data-rich-editor
+    {% if draft %}
+      data-image-upload="{{ url_for('inventory.upload_image', item_id=item.id) }}"
+      data-image-draft="{{ draft }}"
+      data-image-previews='{{ previews | tojson }}'
+    {% endif %}>{{ description }}</textarea>
+{% endblock %}
