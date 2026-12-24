@@ -2,6 +2,7 @@
 from io import BytesIO
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH as Align
+from docx.image.exceptions import UnrecognizedImageError
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -33,14 +34,17 @@ def _picture(paragraph, node, resolve_image, available):
     if not isinstance(data, bytes):
         raise ValueError("An authorized image is required")
     with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
-        stream = BytesIO(data)
-        if image.format == "WEBP":
-            stream = BytesIO()
-            image.save(stream, format="PNG")
         pixels = int(node.get("width", image.width))
         width = min(Inches(pixels / 96), available)
         height = round(width * image.height / image.width)
-        shape = paragraph.add_run().add_picture(stream, width, height)
+        run = paragraph.add_run()
+        try:
+            shape = run.add_picture(BytesIO(data), width, height)
+        except UnrecognizedImageError:
+            # WebP and some JPEG variants (e.g. Adobe CMYK) need normalization.
+            stream = BytesIO()
+            image.convert("RGBA").save(stream, format="PNG")
+            shape = run.add_picture(stream, width, height)
     if node.get("alt"):
         shape._inline.docPr.set("descr", node.get("alt"))
 

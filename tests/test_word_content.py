@@ -42,10 +42,11 @@ def test_append_structured_report():
     assert report.tables[0].cell(1, 0).text == "00123"
 
 
-def test_link_and_image_keep_separate_layout():
+@pytest.mark.parametrize("mode, format_name", [("RGB", "WEBP"), ("CMYK", "JPEG")])
+def test_link_and_image_keep_separate_layout(mode, format_name):
     document = create_document()
     image = BytesIO()
-    Image.new("RGB", (640, 320), "navy").save(image, format="WEBP")
+    Image.new(mode, (640, 320)).save(image, format=format_name)
     add_richtext(document, '<p><a href="/detail"><b>Εδώ</b></a>' + PHOTO + 'End</p>',
                  resolve_image=lambda uid: image.getvalue())
     stream = BytesIO()
