@@ -57,3 +57,11 @@ Before scheduling implementation, check the combined effect on first run,
 configuration, data recovery, packaging and ongoing support. Reuse existing
 mechanisms and evidence where they apply. Sequence shared prerequisites once.
 Reconsider individually useful features if the combined cost is excessive.
+
+## Watch distribution size
+
+Compare compressed release archives individually for the same application,
+platform and architecture. Use decimal MB (1,000,000 bytes). When a package
+grows beyond 40 MB, identify the main contributors. Around 50 MB, revisit
+whether the added functionality justifies its size and maintenance cost.
+These are review guidelines. Neither threshold automatically blocks a release.
