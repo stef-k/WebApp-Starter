@@ -7,7 +7,6 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
-_MAX_BYTES = 10 * 1024 * 1024
 _TYPES = {
     "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp",
     "csv": "text/csv", "pdf": "application/pdf",
@@ -98,8 +97,8 @@ def _check_content(data, ext):
         _check_image(data, _TYPES[ext])
 
 
-def validate_upload(file) -> tuple[str, str, bytes]:
-    """Read one Flask file with a hard byte limit and ignore client type and size hints."""
+def validate_upload(file, *, max_file_size_mb: int) -> tuple[str, str, bytes]:
+    """Enforce the configured MiB limit on actual bytes and ignore client type and size hints."""
     name = getattr(file, "filename", None)
     if not isinstance(name, str) or re.search(r"[/\\:\x00-\x1f\x7f-\x9f\ud800-\udfff]", name):
         raise UploadError("Choose a plain filename without paths or control characters.")
@@ -107,12 +106,13 @@ def validate_upload(file) -> tuple[str, str, bytes]:
     ext = suffix.lower()
     if not stem.strip(" .") or ext not in _TYPES:
         raise UploadError("Choose a JPEG, PNG, WebP, PDF, DOCX, XLSX or CSV file.")
+    max_bytes = max_file_size_mb * 1024 * 1024
     try:
-        data = file.stream.read(_MAX_BYTES + 1)
+        data = file.stream.read(max_bytes + 1)
     except (OSError, ValueError) as exc:
         raise UploadError("Could not read the submitted file.", 500) from exc
-    if len(data) > _MAX_BYTES:
-        raise UploadError("Choose a file up to 10 MiB.", 413)
+    if len(data) > max_bytes:
+        raise UploadError(f"Choose a file up to {max_file_size_mb} MiB.", 413)
     try:
         _check_content(data, ext)
     except UploadError:

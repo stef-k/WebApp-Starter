@@ -38,7 +38,7 @@ def upload_error(exc):
         400: "Choose a supported file.",
         404: "Attachment unavailable.",
         409: "Reload the record and upload the file again.",
-        413: "Choose a file up to 10 MiB.",
+        413: str(exc),  # The intake error includes the configured file limit.
     }
     return messages.get(exc.status, "Attachment storage unavailable."), exc.status
 
@@ -142,10 +142,30 @@ for the first item. Select two files, save and download them. Increasing the
 record revision prevents another open form from silently overwriting changes.
 If any file fails, the whole record update rolls back. Staged files expire.
 
+## Per-file limit
+
+In the active data directory, set the following in `settings.toml` and restart.
+Omitting the setting uses the default shown here. No rebuild is needed.
+
+```toml
+[uploads]
+max_file_size_mb = 25
+```
+
+Use an integer from 1 to 100. One MiB is 1,048,576 bytes. Each file is
+checked independently. The server accepts a valid file exactly at the limit
+and rejects a larger one with HTTP 413 in the example. Reducing the limit
+leaves existing attachments and their backups available. The image pixel
+limit stays the same.
+
+Each simultaneous upload can hold a full file in memory during validation.
+On smaller hosts consider a lower value. Size the [proxy request limit](https.md#upload-request-size)
+for the combined files, other fields and multipart overhead.
+
 ## Storage and delivery
 
 - Pass a Flask file from `request.files` to `save_upload(file, draft=draft)`.
-  The limit is 10 MiB per file. Accept JPEG (`.jpeg`, `.jpg`), PNG or WebP
+  Supported formats include JPEG (`.jpeg`, `.jpg`), PNG or WebP
   single still images up to 25 million pixels, PDF, DOCX, XLSX or UTF-8 CSV.
   Native builds omit Pillow’s unused AVIF plugin to keep archives small.
   If custom app code independently needs AVIF, remove the

@@ -33,6 +33,19 @@ current settings and web server configuration before making changes.
    client trust store. Never copy a private key to clients or bypass browser
    certificate warnings. See [NGINX HTTPS configuration](https://nginx.org/en/docs/http/configuring_https_servers.html).
 
+## Upload request size
+
+The example sets [`client_max_body_size`](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+to `52m` for the whole request. That allows two 25 MiB files and 2 MiB for
+other fields and multipart overhead. The app separately enforces
+[`uploads.max_file_size_mb`](uploads.md#per-file-limit) on each new file.
+
+Choose a total that fits your largest form. Sites without uploads can
+remove the directive to inherit their normal limit. If you increase the
+file size or number of attachments, update the site file as needed, test
+with `sudo nginx -t` and reload NGINX. If the total exceeds the proxy
+limit, NGINX returns HTTP 413 before the app can show a per-file message.
+
 ## Activate
 
 Stop the service with `sudo systemctl stop webapp.service`. Merge these

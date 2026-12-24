@@ -65,6 +65,8 @@ def _validate(config: dict) -> None:
             raise ConfigError(f"app.scopes.{key} must have a nonblank text label")
     if features["uploads"] and not features["database"]:
         raise ConfigError("features.uploads requires features.database")
+    if not 1 <= config["uploads"]["max_file_size_mb"] <= 100:
+        raise ConfigError("uploads.max_file_size_mb must be between 1 and 100")
     if not server["host"].strip() or any(c.isspace() for c in server["host"]):
         raise ConfigError("server.host must be a hostname or IP address")
     if not 1 <= server["port"] <= 65535:

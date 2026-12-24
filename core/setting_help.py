@@ -10,6 +10,7 @@ CORE_HELP = {
     ("features", "database"): "true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.",
     ("features", "uploads"): "Enable private local attachments. Requires database = true. Disabling preserves existing files and metadata.",
     ("features", "authentication"): "true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.",
+    ("uploads", "max_file_size_mb"): "Maximum size of each new file in MiB (integer 1–100). Restart to apply. Existing attachments remain available.",
     ("authentication", "mode"): '"password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.',
     ("authentication", "require_login"): "true requires login on all pages/assets except login; false allows anonymous access to otherwise open views. Route-specific role checks still apply.",
     ("authentication", "session_minutes"): "Signed-in session lifetime, integer 1–1440 minutes. Named-account sessions also expire on server restart and account changes.",

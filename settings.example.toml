@@ -31,6 +31,10 @@ uploads = false
 # true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.
 authentication = false
 
+[uploads]
+# Maximum size of each new file in MiB (integer 1–100). Restart to apply. Existing attachments remain available.
+max_file_size_mb = 25
+
 [authentication]
 # "password" uses one administrator password; "accounts" uses named Admin, Editor and Viewer accounts. Ignored when authentication is disabled.
 mode = "password"
