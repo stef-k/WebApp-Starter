@@ -16,6 +16,7 @@ const result = await build({
     format: "esm",
     bundle: true,
     minify: true,
+    supported: { "template-literal": false }, // Escape literal hard breaks in the distributable.
     metafile: true,
     outfile: ui + "tiptap.min.js",
 });

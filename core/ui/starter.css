@@ -66,3 +66,16 @@ h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .richtext img[data-align="center"] { margin-inline: auto; }
 .richtext img[data-align="right"] { margin-left: auto; }
 .richtext :is(td, th) { padding: .375rem; border: 1px solid var(--bs-border-color); }
+
+.rich-editor .tiptap { min-height: 10rem; padding: .8rem; white-space: pre-wrap; }
+.rich-editor .tiptap:focus { outline: 3px solid var(--accent); outline-offset: -3px; }
+.rich-editor .tiptap > :last-child { margin-bottom: 0; }
+.rich-editor [aria-pressed="true"], .rich-editor .selectedCell {
+    background: var(--tint); color: var(--accent);
+}
+.rich-editor [aria-label="Bold"] { font-weight: bold; }
+.rich-editor [aria-label="Italic"] { font-style: italic; }
+.rich-editor [aria-label="Underline"] { text-decoration: underline; }
+.rich-editor [aria-label="Strikethrough"] { text-decoration: line-through; }
+.rich-placeholder { color: var(--accent); background: var(--tint); }
+.richtext blockquote { border-inline-start: .25rem solid var(--accent); padding-inline-start: 1rem; }
