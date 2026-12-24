@@ -84,3 +84,6 @@ h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .rich-editor .tiptap img.ProseMirror-separator {
     display: inline !important; height: 0 !important; width: 0 !important; margin: 0 !important;
 }
+.rich-editor .tiptap img.ProseMirror-selectednode { outline: 3px solid var(--accent); outline-offset: -3px; }
+.rich-image-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.rich-image-controls label { flex: 1 1 9rem; min-width: 0; font-size: .875rem; }

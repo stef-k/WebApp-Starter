@@ -1,37 +1,22 @@
-import { Editor, Node, Slice, StarterKit, TableKit, TextAlign } from './tiptap.min.js';
+import { Editor, Slice, StarterKit, TableKit, TextAlign } from './tiptap.min.js';
+import { imageIntegration, localImage } from './editor-images.js';
 
 function localOrWeb(url) {
     if (!url || /[\\\s\x00-\x1f\x7f]/.test(url)) return false;
     return /^\/(?!\/)/.test(url) || (/^https?:\/\//i.test(url) && URL.canParse(url));
 }
 
-// Keep saved references inert both in the editor and in submitted HTML.
-const image = Node.create({
-    name: 'localImage', inline: true, group: 'inline', atom: true,
-    addAttributes: () => ({
-        'data-upload-id': {}, alt: {}, width: {}, 'data-align': {},
-    }),
-    parseHTML: () => [{ tag: 'img[data-upload-id]' }],
-    renderHTML: ({ HTMLAttributes }) => ['img', HTMLAttributes],
-    addNodeView: () => ({ node }) => {
-        const dom = document.createElement('span');
-        dom.className = 'rich-placeholder';
-        dom.textContent = '[' + (node.attrs.alt || 'Local image') + ']';
-        return { dom };
-    },
-});
-
 function fragment(html) {
     // Template contents are inert, including images and style resources.
     const template = document.createElement('template');
     template.innerHTML = html;
+    template.content.querySelectorAll('script,style,link,iframe,object,embed,svg,math,video,audio,source,template').forEach(el => el.remove());
     return template;
 }
 
 function prepare(html, paste = false) {
     const template = fragment(html);
     const root = template.content;
-    root.querySelectorAll('script,style,link,iframe,object,embed,svg,math,video,audio,source,template').forEach(el => el.remove());
     for (const img of root.querySelectorAll('img')) {
         if (paste || !img.dataset.uploadId || img.hasAttribute('src') || img.hasAttribute('srcset')) {
             img.replaceWith(img.alt || '');
@@ -75,7 +60,7 @@ function validationError(html, original) {
             if (++depth > 32) return 'Reduce formatting to 32 nesting levels.';
         }
     }
-    if (references(root) !== original) return 'Keep existing images while uploads are disabled. Use Undo to restore them.';
+    if (original !== null && references(root) !== original) return 'Keep existing images while uploads are disabled. Use Undo to restore them.';
     return '';
 }
 
@@ -141,7 +126,7 @@ function toolbar(editor) {
     return bar;
 }
 
-function editorOptions(field, element) {
+function editorOptions(field, element, images) {
     return {
         element, content: prepare(field.value), injectCSS: false,
         parseOptions: { preserveWhitespace: 'full' },
@@ -150,7 +135,7 @@ function editorOptions(field, element) {
                 code: false, codeBlock: false, horizontalRule: false, trailingNode: false,
                 link: { openOnClick: false, autolink: false, linkOnPaste: false, isAllowedUri: localOrWeb },
             }),
-            TextAlign.configure({ types: ['heading', 'paragraph'] }), TableKit, image,
+            TextAlign.configure({ types: ['heading', 'paragraph'] }), TableKit, localImage(images),
         ],
         editorProps: {
             attributes: {
@@ -169,12 +154,20 @@ function editorOptions(field, element) {
             handleDOMEvents: {
                 paste: (_, event) => {
                     const data = event.clipboardData;
-                    if (!data.files.length || data.getData('text/html') || data.getData('text/plain')) return false;
+                    if (!data.files.length) return false;
+                    images?.paste(data.files);
+                    // An image-only HTML wrapper becomes empty on paste. Letting it
+                    // replace the selection would lose edits even if the upload fails.
+                    const html = data.getData('text/html');
+                    // Check before prepare() replaces an image with its alt text.
+                    const text = html ? fragment(html).content.textContent : data.getData('text/plain');
+                    if (text.trim()) return false;
                     event.preventDefault();
                     return true;
                 },
-                drop: (_, event) => {
+                drop: (view, event) => {
                     if (!event.dataTransfer.files.length) return false;
+                    images?.drop(view, event);
                     event.preventDefault();
                     return true;
                 },
@@ -184,19 +177,22 @@ function editorOptions(field, element) {
 }
 
 export function enhance(field) {
-    const original = references(fragment(field.value).content);
+    const images = imageIntegration(field);
+    const original = images ? null : references(fragment(field.value).content);
     const container = document.createElement('div');
     container.className = 'rich-editor border rounded bg-body';
     const surface = document.createElement('div');
     surface.className = 'richtext';
-    const editor = new Editor(editorOptions(field, surface));
+    const editor = new Editor(editorOptions(field, surface, images));
     const error = document.createElement('div');
     error.role = 'alert';
     error.className = 'text-danger';
-    container.append(toolbar(editor), surface, error);
+    const bar = toolbar(editor);
+    container.append(bar, surface, error);
+    images?.install(editor, bar, sync);
     function sync() {
         const html = serialize(editor);
-        const message = validationError(html, original);
+        const message = images?.pending() ? 'Finish or remove pending images before saving.' : validationError(html, original);
         field.value = html;
         field.setCustomValidity(message);
         error.textContent = message;

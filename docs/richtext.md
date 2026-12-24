@@ -63,10 +63,73 @@ to activate a button. Try submitting without a title, then correct it and
 check that the formatting survives. Pasting uses supported HTML formatting
 from Word. Font choices, colors and images are discarded.
 
-The editor does not upload files. Existing local references appear as
+This text-only preview does not upload files. Existing local references appear as
 placeholders. Use Undo if an edit removes one. Refuse changes to existing
 image IDs on the server as shown below. If the editor cannot start, the
 original HTML remains in the field with an error message.
+
+## Add images to an equipment report
+
+This optional example stores one rich report on each equipment record.
+It uses the [private upload service](uploads.md). The stock inventory app
+has no report routes or extra migrations. Work in a development copy with
+a separate test data directory.
+
+1. In `examples/inventory/app/defaults.toml`, add `uploads = true` to the
+   existing `[features]` table. Keep authentication and the database enabled.
+   Add `equipment = "Equipment files"` under `[app.scopes]`, creating that
+   table if necessary. Administrators have access. Assign the scope to
+   editors who need it.
+2. Copy the following files from [the image example](../examples/inventory/images/)
+   into `examples/inventory/app/` using the destinations below.
+
+   | Source | Destination |
+   | --- | --- |
+   | [0002_reports.sql](../examples/inventory/images/0002_reports.sql) | `migrations/0002_reports.sql` |
+   | [reports.py](../examples/inventory/images/reports.py) | `reports.py` |
+   | [report.html](../examples/inventory/images/report.html) | `templates/report.html` |
+
+3. Append `from . import reports` to the **end** of the inventory app's
+   `routes.py`, after the blueprint is defined. [Build and launch inventory](../examples/inventory/README.md#developer).
+   Use the next available migration number if your app already has a second migration.
+4. Sign in, create the first item and visit `/items/1/report`. Substitute
+   the actual item ID for an existing record. Use **Insert image**, paste
+   an image file or drop it into the editor. Select it to change the width,
+   alignment or alternative text. Choose **Save** and reopen the report to
+   check the saved view. **Cancel** leaves the record unchanged.
+
+### How to integrate another form
+
+Keep the normal CSRF field and `data-rich-editor`. Only provide these three
+attributes for an authorized field with uploads enabled. Use the template
+above to see how to escape each value. Custom layouts must also put
+`data-uploads-enabled` on the root HTML element only when the feature is on.
+
+- `data-image-upload` is the app's root-relative POST endpoint. The editor
+  sends a multipart `file` and `draft` plus the `X-CSRF-Token` header.
+  Return JSON with an opaque `id` and a temporary local `url`, or a non-2xx
+  response with a short `error` message. Only JPEG, PNG and WebP files qualify.
+- `data-image-draft` holds a server-issued ticket. The example binds it
+  to the session, item and revision for 24 hours. Every upload and pending
+  preview checks this ticket. Restrict access to server logs that may
+  contain preview query strings.
+- `data-image-previews` is a JSON object mapping authorized IDs to local
+  preview URLs. Check permission again when delivering each image.
+  Supply only saved images for this record and pending ones in this draft.
+  Keep URLs and tickets out of stored HTML.
+
+Wait for uploads to finish or use **Retry** or **Remove** on a failed upload.
+If a draft expires, replace pending images before saving again. If someone
+else saved the record, copy your edits before reloading. The report write
+and claims for retained images share one transaction. Abandoned files
+expire through [automatic cleanup](uploads.md#cleanup-and-recovery).
+
+Removing a saved image detaches it from the report. The example keeps the
+committed file and stops serving it through the report. Decide when your app
+should delete retained files, including on record deletion. Use the
+[transactional deletion example](uploads.md#handle-record-deletion) with
+owner type `report` and the equipment ID. Back up the database and
+[matching uploads](backups.md#attachment-backups) together.
 
 ## Save and reopen
 
@@ -183,8 +246,8 @@ redistributing. It contains the notices for Tiptap, ProseMirror and other
 bundled libraries.
 
 The base page loads a roughly 0.6 KB detector. The first marked field loads
-another 456 KB of uncompressed JavaScript shared by all fields on the page.
-The scripts and notices add about 146 KB compressed.
+another 464 KB of uncompressed JavaScript shared by all fields on the page.
+The scripts and notices add about 148 KB compressed.
 
 From a starter checkout, update the exact Tiptap versions together and
 refresh the lockfile with `npm install --ignore-scripts` when changing pins.
