@@ -1,5 +1,7 @@
 # Editable Word templates
 
+<!-- {% raw %} -->
+
 A developer chooses the fields and adds a route once. A trusted author can
 then change headings, letterheads, table designs and wording in Word. The
 server reads the saved DOCX for each export. No Office installation, network
@@ -152,3 +154,5 @@ required image.
   incompatible JPEGs convert in memory. Phone photos use their saved
   display orientation. The DOCX embeds the pictures, so
   offline viewing leaves the original files untouched.
+
+<!-- {% endraw %} -->

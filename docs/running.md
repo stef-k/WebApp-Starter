@@ -1,5 +1,7 @@
 # Run and upgrade a package
 
+<!-- {% raw %} -->
+
 ## Quick start for users and administrators
 
 Use the package supplied by your application developer. The starter distribution offers two choices.
@@ -246,3 +248,5 @@ Keep a pre-upgrade backup for use with the old executable.
 If upgrading fails, inspect the reported error. A transactional migration failure rolls back the SQL changes. If a newer schema has successfully been applied, an older executable refuses to start against it. Do not try to downgrade the database by editing its version number.
 
 To verify a restore, create a **separate** data directory: copy your saved private settings and any shared-password credential state, then copy the verified business snapshot to the configured database filename and the named-account snapshot (if enabled) to `.starter-accounts.sqlite`. Run the appropriate native version against this test directory (use a different port or stop the live server). Verify records independently before planning a production restore. A restore from an earlier snapshot is not a lossless rollback after additional records have been written.
+
+<!-- {% endraw %} -->

@@ -1,5 +1,7 @@
 # Attach private files to records
 
+<!-- {% raw %} -->
+
 Uploads are off by default. Enable `database`, `authentication` and `uploads`
 in the existing `[features]` section of your app and restart. Use a private
 data directory writable only by the server account. The application chooses
@@ -253,3 +255,5 @@ problem and check the server logs. Interrupted writes stay private. Cleanup
 retries failed removals on later passes. Avoid manually removing files or
 metadata. Follow the [backup and recovery guide](backups.md) to restore
 the matching database and attachments together.
+
+<!-- {% endraw %} -->

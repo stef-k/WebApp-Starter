@@ -1,5 +1,7 @@
 # Customize the presentation
 
+<!-- {% raw %} -->
+
 Dynamic pages inherit `core/templates/base.html`. The app template folder
 takes precedence. Keep the existing `title` and `content` blocks. The
 `navigation` block contains app links. Account controls stay separate.
@@ -88,3 +90,5 @@ resources even before login. Reserve these routes and the `starter_ui`
 endpoint. Application static files still require login on private sites.
 Keep styles needed before authentication in the login template or the
 bundled presentation resources.
+
+<!-- {% endraw %} -->

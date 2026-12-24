@@ -1,5 +1,7 @@
 # Account fields and permissions
 
+<!-- {% raw %} -->
+
 Start with the [authentication settings](running.md#optional-authentication).
 The examples assume an app-owned Flask Blueprint named `routes`.
 
@@ -121,3 +123,5 @@ location keys to the app's location set. For more complex policies, such as
 different roles per project, keep app-owned assignment tables keyed by the
 stable named account ID. Clean up deleted account references and coordinate
 restores of both stores. Shared-password sessions have no named account ID.
+
+<!-- {% endraw %} -->

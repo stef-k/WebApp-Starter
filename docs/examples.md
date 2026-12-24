@@ -1,5 +1,7 @@
 # Worked examples
 
+<!-- {% raw %} -->
+
 Each exercise starts with a fresh project or a fresh copy of inventory.
 Use test records and a separate data folder for each app. Stop one server
 before starting another on the same port. Everything runs on loopback.
@@ -309,3 +311,5 @@ number to the second migration. Keep the existing sequence intact.
 | Export search results | [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) with limits and error handling |
 | Run unattended | [Windows Task Scheduler or systemd](deployment.md), [HTTPS](https.md), [startup logs](diagnostics.md) |
 | Recover a deployment | [Schedule backups and restore a test copy](backups.md), then [upgrade](running.md#upgrade-without-moving-data) |
+
+<!-- {% endraw %} -->

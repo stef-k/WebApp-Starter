@@ -1,5 +1,7 @@
 # Rich text in application forms
 
+<!-- {% raw %} -->
+
 Use these helpers only for fields that accept formatted content. Ordinary
 Jinja values and account notes keep their usual escaping. The packaged
 server includes the HTML sanitizer and requires no network connection.
@@ -236,3 +238,5 @@ Bind the callback to the current viewer and record. Given one ID, return a
 protected root-relative URL for a permitted image or `None` if unavailable.
 Recheck permission in the image delivery route. The filter never fetches a
 URL. Preview addresses and draft credentials do not belong in saved HTML.
+
+<!-- {% endraw %} -->
