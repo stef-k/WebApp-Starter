@@ -1,0 +1,94 @@
+name: Create Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Unused version tag, e.g. v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Require the default branch
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Select the default branch to create a release."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check version before building
+        shell: bash
+        run: |
+          python -c 'import os; from scripts.prepare_release import validate_tag; validate_tag(os.environ["VERSION"])'
+          git check-ref-format "refs/tags/$VERSION"
+          existing=$(git ls-remote --refs origin "refs/tags/$VERSION")
+          if [[ -n "$existing" ]]; then
+            echo "::error::Tag $VERSION already exists."
+            exit 1
+          fi
+      - run: python -m pip install -r requirements-build.txt
+      - if: runner.os == 'Linux'
+        run: sh ./build.sh
+      - if: runner.os == 'Windows'
+        run: .\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ runner.os }}-${{ runner.arch }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify all three packages
+        run: |
+          python scripts/prepare_release.py "$VERSION" release-assets --app
+          (cd release-assets && sha256sum --check SHA256SUMS)
+      - name: Tag the built commit and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(git ls-remote --refs origin "$GITHUB_REF")
+          if [[ "$head" != "$GITHUB_SHA"$'\t'"$GITHUB_REF" ]]; then
+            echo "::error::The branch changed. Run again from its current head."
+            exit 1
+          fi
+          # Create only. A concurrent release that claimed this tag wins.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
+          flags=()
+          if [[ "$VERSION" == v0.* || "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          if ! gh release create "$VERSION" release-assets/* --verify-tag "${flags[@]}" \
+            --title "$VERSION" --notes "Native application packages built from $GITHUB_SHA. See SHA256SUMS and the bundled README."; then
+            echo "::error::Publishing failed after creating $VERSION at $GITHUB_SHA. Inspect the tag and any partial release before retrying."
+            exit 1
+          fi
