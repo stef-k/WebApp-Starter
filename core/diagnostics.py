@@ -9,6 +9,7 @@ import sqlite3
 import stat
 import sys
 from threading import RLock
+from weakref import WeakValueDictionary, ref
 
 from flask import has_request_context, request
 
@@ -101,17 +102,46 @@ class _Files(RotatingFileHandler):
             stream.flush()
 
 
+# Unlike application files, stderr can be shared across applications and redirected.
+_fallback_lock = RLock()
+_partial_streams = WeakValueDictionary()
+_proxy_failed = False
+_clean_proxy_id = None
+
+
 def _fallback(line):
-    # Reuse the already bounded record, even when the file destination failed.
-    text = line[:-2] + ',"fallback":true}\n'
-    try:
+    global _proxy_failed, _clean_proxy_id
+    with _fallback_lock:
         stream = sys.stderr
-        if stream.write(text) != len(text):
+        if stream is None:
             return False
-        stream.flush()
+        key = id(stream)
+        text = line[:-2] + ',"fallback":true}\n'
+        try:
+            ref(stream)
+        except TypeError:
+            # Slotted proxies may not support weak references. After a failure
+            # only the last successful proxy is known to end with a newline.
+            trackable = False
+        else:
+            trackable = True
+        if key in _partial_streams or (not trackable and _proxy_failed and key != _clean_proxy_id):
+            text = "\n" + text
+        try:
+            if stream.write(text) != len(text):
+                raise OSError("Incomplete diagnostic write")
+            stream.flush()
+        except Exception:
+            if trackable:
+                _partial_streams[key] = stream
+            else:
+                _proxy_failed = True
+                _clean_proxy_id = None
+            return False
+        _partial_streams.pop(key, None)
+        if not trackable:
+            _clean_proxy_id = key
         return True
-    except Exception:
-        return False
 
 
 class Diagnostics:
