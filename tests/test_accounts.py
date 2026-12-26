@@ -540,6 +540,9 @@ def test_greek_account_journey_and_error_pages(tmp_path):
     with app.test_request_context():
         deletion = render_template("starter_user_delete.html", item={"username": "<name>"})
         assert "&lt;b&gt;&lt;name&gt;&lt;/b&gt;" in deletion
+        assert "data-starter-submit-once" not in deletion
+        guarded = render_template("starter_user_delete.html", item={"username": "demo"}, submit_once=True)
+        assert "data-starter-submit-once" in guarded and 'data-pending-label="Αποθήκευση…"' in guarded
         dialog = render_template("components/confirm.html")
         assert "Επιβεβαίωση ενέργειας" in dialog and 'aria-label="Κλείσιμο"' in dialog
         pages = render_template_string(

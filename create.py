@@ -28,7 +28,7 @@ FILES = {
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
              "defaults.toml diagnostics.py english.toml excel.py locales.py export_data.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
-    "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js confirm.js "
+    "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js confirm.js submit-once.js "
                 "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),
     "core/templates": ("base.html starter_account_menu.html starter_error.html starter_form.html "
                        "starter_login.html starter_password_fields.html starter_user_delete.html "
