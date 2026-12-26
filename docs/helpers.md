@@ -366,6 +366,46 @@ def inventory_download():
 Both formats accept up to 64 columns and 10,000 data rows. Select authorized
 columns and rows in a stable order. Convert aware datetimes to explicit text.
 
+### Complete Excel downloads
+
+Use `core.excel.to_xlsx_download(headers, rows, *, basename, sheet_name="Records", row_count=None)`
+when a complete report could exceed one workbook. Call it after authorizing
+the export. This example uses a finite snapshot in tag order. In your app,
+select the authorized rows in a consistent snapshot with a stable sort and
+tie-breaker. Keep identifiers as text to preserve leading zeros.
+
+```python
+from core.excel import to_xlsx_download
+from core.helpers import download_file
+
+def complete_inventory_download():
+    snapshot = [(f"{i:06d}", f"Item {i}") for i in range(1, 10002)]
+    result = to_xlsx_download(["Tag", "Item"], snapshot,
+                              basename="inventory", sheet_name="Inventory")
+    return download_file(*result)
+```
+
+The result contains an open, rewound `BytesIO`, filename and media type.
+Close the stream yourself if you skip delivery. With up to 10,000 rows,
+including zero, this returns `inventory.xlsx`. Larger reports return
+`inventory-excel.zip`. Here `inventory-001.xlsx` has 10,000 data rows and
+`inventory-002.xlsx` has one. Each workbook repeats the headers and applies
+the [same cell and sheet rules](development.md#excel-utility). Numbers use
+at least three digits, widened uniformly for 1,000 or more parts.
+
+Choose an extensionless basename matching `[A-Za-z0-9][A-Za-z0-9_-]{0,79}`.
+Windows device names CON, PRN, AUX, NUL, COM1–COM9 and LPT1–LPT9 are reserved
+in any letter case. By default the helper uses `len(rows)`. For a one-pass
+iterator supply `row_count=len(snapshot)` alongside `rows=iter(snapshot)`.
+An explicit count must be a nonnegative integer and takes precedence.
+The writer checks the actual count and preserves duplicates and input order.
+
+Budget memory per request for your data, one active workbook and the complete
+archive with its member directory. Use only finite sources. Invalid names,
+counts, mismatches and invalid worksheet data raise `ExcelExportError`.
+Source, I/O and ZIP failures propagate. Handle errors in your application
+and show a friendly message. Only a completed download is returned.
+
 ## Word documents
 
 Import these functions from `core.word`. See [Word templates](word-templates.md)

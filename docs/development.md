@@ -428,6 +428,8 @@ Pass `value.isoformat()` as text for earlier dates, timezone offsets or exact
 microseconds. Earlier dates and timezone-aware values raise `ExcelExportError`
 when passed directly.
 
+For a report over 10,000 rows, use the separate
+[complete Excel download helper](helpers.md#complete-excel-downloads).
 In inventory, the export includes all matching pages, in the chosen order.
 
 ## CSV utility

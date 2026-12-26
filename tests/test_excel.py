@@ -1,9 +1,11 @@
+from io import BytesIO
+from zipfile import ZipFile
 import math
 import sys
 from datetime import date
 import pytest
 from openpyxl import load_workbook
-from core.excel import ExcelExportError, to_xlsx, MAX_DATA_ROWS
+from core.excel import ExcelExportError, to_xlsx, to_xlsx_download, MAX_DATA_ROWS
 
 def test_strings_are_literal_even_if_formula():
     rows = [("00123", "=1+1", "Αθήνα"), ("+123", "-10", "@foo"), (100.25, date(2026,1,1), True)]
@@ -78,7 +80,6 @@ def test_calendar_boundaries():
 
 def test_literal_office_escapes_remain_distinct():
     from xml.etree import ElementTree
-    from zipfile import ZipFile
 
     tags = ["A", "_x0041_", "Part A", "Part_x0020_A", "Desk_01"]
     stream = to_xlsx(["Tag"], [[tag] for tag in tags])
@@ -92,3 +93,66 @@ def test_literal_office_escapes_remain_distinct():
         sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
         for run in sheet.iterfind(".//{*}t"):
             assert "_x0041_" not in run.text and "_x0020_" not in run.text
+
+
+def _read_part(stream):
+    wb = load_workbook(stream, read_only=True)
+    try:
+        assert wb.sheetnames == ["Items"]
+        rows = wb.active.values
+        assert next(rows) == ("Tag",)
+        return [tag for tag, in rows]
+    finally:
+        wb.close()
+
+
+@pytest.mark.parametrize("count", [0, 10000, 10001, 20000])
+def test_excel_download_boundaries(count):
+    tags = ["=literal" if i in (9999, 10000) else f"{i:06d}" for i in range(count)]
+    rows = ((tag,) for tag in tags)
+    stream, name, mime = to_xlsx_download(iter(["Tag"]), rows, basename="items", sheet_name="Items", row_count=count)
+    with stream:
+        assert stream.tell() == 0
+        if count <= MAX_DATA_ROWS:
+            assert name == "items.xlsx"
+            assert mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            assert _read_part(stream) == tags
+        else:
+            assert (name, mime) == ("items-excel.zip", "application/zip")
+            with ZipFile(stream) as archive:
+                assert archive.namelist() == ["items-001.xlsx", "items-002.xlsx"]
+                assert _read_part(BytesIO(archive.read("items-001.xlsx"))) == tags[:10000]
+                assert _read_part(BytesIO(archive.read("items-002.xlsx"))) == tags[10000:]
+
+
+def test_excel_download_checks_names_and_counts():
+    for name in ("", "a.zip", "../part", "a" * 81, "CoM1", "lpt9", "NUL", None):
+        rows = iter([(1,)])
+        with pytest.raises(ExcelExportError):
+            to_xlsx_download(["ID"], rows, basename=name, row_count=1)
+        assert next(rows) == (1,)
+    for count in (None, -1, True, 1.0, 2):
+        with pytest.raises(ExcelExportError):
+            to_xlsx_download(["ID"], iter([(1,)]), basename="ids", row_count=count)
+    rows = iter([(1,), (2,), (3,)])
+    with pytest.raises(ExcelExportError):
+        to_xlsx_download(["ID"], rows, basename="ids", row_count=1)
+    assert next(rows) == (3,)
+
+
+def test_excel_download_aborts_failed_archive(monkeypatch):
+    monkeypatch.setattr("core.excel.MAX_DATA_ROWS", 1)
+    with pytest.raises(ExcelExportError, match="Unsupported"):
+        to_xlsx_download(["ID"], [(1,), (object(),)], basename="ids")
+
+    class FailedArchive(ZipFile):
+        def writestr(self, name, data):
+            nonlocal output
+            output = self.fp
+            raise OSError("archive failed")
+
+    output = None
+    monkeypatch.setattr("core.excel.ZipFile", FailedArchive)
+    with pytest.raises(OSError, match="archive failed"):
+        to_xlsx_download(["ID"], [(1,), (2,)], basename="ids")
+    assert output.closed

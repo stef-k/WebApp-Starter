@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import math
 import re
-from itertools import islice
+from collections.abc import Sized
 from datetime import date, datetime
+from decimal import Decimal
 from io import BytesIO
+from itertools import islice
+from zipfile import ZipFile
 
 from .export_data import INVALID_XML, MAX_COLUMNS, MAX_DATA_ROWS, ordered_items
 
@@ -53,14 +56,20 @@ def _cell_value(cell, value):
     else:
         raise ExcelExportError("Unsupported Excel cell value type")
 
+
+def _headers(headers):
+    names = tuple(islice(ordered_items(headers, ExcelExportError), MAX_COLUMNS + 1))
+    if not 1 <= len(names) <= MAX_COLUMNS or not all(isinstance(s, str) and s.strip() for s in names):
+        raise ExcelExportError("Supply 1–64 nonempty column labels")
+    return names
+
+
 def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
     """Return a seekable workbook with literal text and bounded data size."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
-    names = tuple(islice(ordered_items(headers, ExcelExportError), MAX_COLUMNS + 1))
-    if not 1 <= len(names) <= MAX_COLUMNS or not all(isinstance(s, str) and s.strip() for s in names):
-        raise ExcelExportError("Supply 1–64 nonempty column labels")
+    names = _headers(headers)
     if (not isinstance(sheet_name, str) or not sheet_name or len(sheet_name) > 31
             or INVALID_XML.search(sheet_name) or re.search(r'[\\/:?*\[\]]', sheet_name)):
         raise ExcelExportError("Invalid worksheet title")
@@ -84,9 +93,61 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         stream = BytesIO()
-        wb.save(stream)
-        stream.seek(0)
-        return stream
+        try:
+            wb.save(stream)
+            stream.seek(0)
+            return stream
+        except BaseException:
+            stream.close()
+            raise
     finally:
         wb.close()
 
+
+def _part_rows(source, size, *, final):
+    """Stop at a part boundary without reading ahead into the next part."""
+    end = object()
+    for _ in range(size):
+        row = next(source, end)
+        if row is end:
+            raise ExcelExportError("Fewer rows than the supplied count")
+        yield row
+    if final and next(source, end) is not end:
+        raise ExcelExportError("More rows than the supplied count")
+
+
+def to_xlsx_download(headers, rows, *, basename, sheet_name="Records", row_count=None) -> tuple[BytesIO, str, str]:
+    """Build a workbook or a ZIP of numbered workbooks for download_file.
+
+    Supply a finite ordered snapshot and its exact row_count if it has no len().
+    The caller owns the returned stream. The entire result stays in memory.
+    """
+    if (not isinstance(basename, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", basename)
+            or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", basename.upper())):
+        raise ExcelExportError("Supply a plain, non-reserved download basename without extension")
+    if row_count is None and isinstance(rows, Sized):
+        row_count = len(rows)
+    if type(row_count) is not int or row_count < 0:
+        raise ExcelExportError("Supply a nonnegative integer row_count for the export")
+    names = _headers(headers)
+    source = ordered_items(rows, ExcelExportError)
+    if row_count <= MAX_DATA_ROWS:
+        stream = to_xlsx(names, _part_rows(source, row_count, final=True), sheet_name=sheet_name)
+        return stream, f"{basename}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    parts = (row_count + MAX_DATA_ROWS - 1) // MAX_DATA_ROWS
+    # Count digits without converting an unverified, possibly huge count to text.
+    width = max(3, Decimal(parts).adjusted() + 1)
+    stream = BytesIO()
+    try:
+        with ZipFile(stream, "w") as archive:
+            for number in range(1, parts + 1):
+                size = min(MAX_DATA_ROWS, row_count - (number - 1) * MAX_DATA_ROWS)
+                batch = _part_rows(source, size, final=number == parts)
+                with to_xlsx(names, batch, sheet_name=sheet_name) as workbook:
+                    archive.writestr(f"{basename}-{number:0{width}d}.xlsx", workbook.getvalue())
+        stream.seek(0)
+        return stream, f"{basename}-excel.zip", "application/zip"
+    except BaseException:
+        stream.close()
+        raise
