@@ -347,6 +347,13 @@ another tab. Open a fresh GET of the form before trying again if necessary.
 Avoid reloading a POST. The guard never retries or guesses whether the server
 committed a write. Browser history restoration clears its pending state.
 
+The guard follows the submit button's `formtarget` override or the form's
+`target`, falling back to the page's base target when empty. It covers the
+current window or frame, including `_self` and an exact match for its name.
+On a top-level page, `_parent` and `_top` also stay in the current window.
+Inside an iframe they navigate another context and skip the guard, as does
+`_blank` anywhere.
+
 With JavaScript off, ordinary forms submit normally. The separate confirmation
 component keeps its triggers disabled. Omit the guard for downloads, other
 windows, background requests and responses that leave the same page open.

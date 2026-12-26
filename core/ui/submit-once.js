@@ -10,9 +10,17 @@ function attribute(form, name) {
 function supported(form, button) {
     if (attribute(form, 'data-starter-submit-once') === null) return false;
     const method = button?.getAttribute('formmethod') ?? attribute(form, 'method');
-    const target = button?.getAttribute('formtarget') ?? attribute(form, 'target')
-        ?? document.querySelector('base[target]')?.target;
-    return method?.toLowerCase() === 'post' && (!target || target.toLowerCase() === '_self');
+    if (method?.toLowerCase() !== 'post') return false;
+    // Even an empty submitter override replaces the form target before base lookup.
+    const explicit = button?.getAttribute('formtarget') ?? attribute(form, 'target');
+    const target = explicit || document.querySelector('base[target]')?.target || '_self';
+    switch (target.toLowerCase()) {
+        case '_self': return true;
+        case '_parent': return window.parent === window;
+        case '_top': return window.top === window;
+        case '_blank': return false;
+        default: return target === window.name;
+    }
 }
 
 function restore(form, state) {
