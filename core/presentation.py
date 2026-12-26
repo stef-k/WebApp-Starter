@@ -88,6 +88,22 @@ class _StarterRequest(Request):
 class StarterApp(Flask):
     request_class = _StarterRequest
 
+    def wsgi_app(self, environ, start_response):
+        """Isolate the reference when Flask reuses a caller's application context."""
+        if current_app != self:
+            return super().wsgi_app(environ, start_response)
+        # A nested dispatch must restore even None, which means the outer
+        # failure was already reported but no reference was available.
+        missing = object()
+        previous = g.pop("starter_error_reference", missing)
+        try:
+            return super().wsgi_app(environ, start_response)
+        finally:
+            if previous is missing:
+                g.pop("starter_error_reference", None)
+            else:
+                g.starter_error_reference = previous
+
     def log_exception(self, exc_info):
         """Flask calls this once before selecting an application 500 handler."""
         diagnostics = self.extensions.get("starter_diagnostics")
