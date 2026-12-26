@@ -9,6 +9,7 @@ import sqlite3
 import stat
 import sys
 from threading import RLock
+from weakref import WeakValueDictionary
 
 from flask import has_request_context, request
 
@@ -101,17 +102,37 @@ class _Files(RotatingFileHandler):
             stream.flush()
 
 
+# Unlike application files, stderr can be shared across applications and redirected.
+_fallback_lock = RLock()
+_partial_streams = WeakValueDictionary()
+_partial_proxy_id = None
+
+
 def _fallback(line):
-    # Reuse the already bounded record, even when the file destination failed.
-    text = line[:-2] + ',"fallback":true}\n'
-    try:
+    global _partial_proxy_id
+    with _fallback_lock:
         stream = sys.stderr
-        if stream.write(text) != len(text):
+        if stream is None:
             return False
-        stream.flush()
+        key = id(stream)
+        text = line[:-2] + ',"fallback":true}\n'
+        if key in _partial_streams or key == _partial_proxy_id:
+            text = "\n" + text
+        try:
+            if stream.write(text) != len(text):
+                raise OSError("Incomplete diagnostic write")
+            stream.flush()
+        except Exception:
+            try:
+                _partial_streams[key] = stream
+            except TypeError:
+                # Some slotted stderr proxies cannot be weakly referenced.
+                _partial_proxy_id = key
+            return False
+        _partial_streams.pop(key, None)
+        if key == _partial_proxy_id:
+            _partial_proxy_id = None
         return True
-    except Exception:
-        return False
 
 
 class Diagnostics:

@@ -281,6 +281,37 @@ def test_short_write_recovery(tmp_path, serving, monkeypatch, restart):
     assert prefix == partial and json.loads(record)["reference"] == recovered
 
 
+@pytest.mark.parametrize("raise_after_prefix", [False, True])
+def test_partial_stderr_recovery(tmp_path, serving, monkeypatch, raise_after_prefix):
+    class Partial(io.StringIO):
+        def write(self, text):
+            if self.tell():
+                return super().write(text)
+            count = super().write(text[:17])
+            if raise_after_prefix:
+                raise OSError("Interrupted")
+            return count
+
+    first, second = (serving(configured(tmp_path / name)) for name in ("first", "second"))
+    for folder in tmp_path.iterdir():
+        (folder / "logs").touch()
+    stream = Partial()
+    monkeypatch.setattr(sys, "stderr", stream)
+    with first.app_context():
+        assert get_logger().error("Interrupted") is None
+        assert len(stream.getvalue()) == 17
+        with monkeypatch.context() as patch:
+            patch.setattr(sys, "stderr", io.StringIO())
+            ref = get_logger().error("Redirected")
+            assert sys.stderr.getvalue().startswith("{") and json.loads(sys.stderr.getvalue())["reference"] == ref
+    with second.app_context():
+        ref = get_logger().error("Recovered")
+        prefix, record = stream.getvalue().splitlines()
+        assert len(prefix) == 17 and json.loads(record)["reference"] == ref
+        (tmp_path / "second/logs").unlink()
+        assert get_logger().info("Back on disk") == events(tmp_path / "second")[0]["reference"]
+
+
 def test_format_and_flush_failures(tmp_path, serving, monkeypatch):
     app = serving(configured(tmp_path))
     stderr = io.StringIO()
