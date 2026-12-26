@@ -222,7 +222,36 @@ def test_reject_linked_rotated_file(tmp_path, serving, monkeypatch):
     assert target.read_text() == "unchanged" and not (logs / "application.log").exists()
 
 
-def test_format_and_incomplete_writes(tmp_path, serving, monkeypatch):
+@pytest.mark.parametrize("restart", [False, True])
+def test_short_write_recovery(tmp_path, serving, monkeypatch, restart):
+    settings = configured(tmp_path)
+    app = serving(settings)
+    log = tmp_path / "logs/application.log"
+    stderr = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", stderr)
+
+    def short_write(data):
+        with log.open("ab") as file:
+            return file.write(data[:12])
+
+    with app.app_context(), monkeypatch.context() as patch:
+        stream = Mock()
+        stream.write.side_effect = short_write
+        patch.setattr(diagnostics, "open", Mock(return_value=nullcontext(stream)), raising=False)
+        failed = get_logger().critical("Constant")
+        assert json.loads(stderr.getvalue())["reference"] == failed
+    partial = log.read_bytes()
+    assert len(partial) == 12
+    if restart:
+        app.extensions["starter_diagnostics"].close()
+        app = serving(settings)
+    with app.app_context():
+        recovered = get_logger().info("Recovered")
+    prefix, record = log.read_bytes().splitlines()
+    assert prefix == partial and json.loads(record)["reference"] == recovered
+
+
+def test_format_and_flush_failures(tmp_path, serving, monkeypatch):
     app = serving(configured(tmp_path))
     stderr = io.StringIO()
     monkeypatch.setattr(sys, "stderr", stderr)
@@ -232,12 +261,9 @@ def test_format_and_incomplete_writes(tmp_path, serving, monkeypatch):
             ref = get_logger().error("Constant")
             assert json.loads(stderr.getvalue())["reference"] == ref
         stream = Mock()
-        stream.write.return_value = 1
         monkeypatch.setattr(diagnostics, "open", Mock(return_value=nullcontext(stream)),
                             raising=False)
-        ref = get_logger().critical("Constant")
-        assert json.loads(stderr.getvalue().splitlines()[-1])["reference"] == ref
         stream.write.side_effect = len
         stream.flush.side_effect = OSError("private")
         assert get_logger().error("Constant") == json.loads(stderr.getvalue().splitlines()[-1])["reference"]
-        assert len(stderr.getvalue().splitlines()) == 3 and "private" not in stderr.getvalue()
+        assert len(stderr.getvalue().splitlines()) == 2 and "private" not in stderr.getvalue()

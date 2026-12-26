@@ -83,13 +83,19 @@ class _Files(RotatingFileHandler):
         for index in range(1, self.backupCount + 1):
             _file_size(path.with_suffix(f".log.{index}"))
         data = line.encode("ascii")
-        if size + len(data) > self.maxBytes:
+        # Reserve one byte to separate a partial record left by an earlier write.
+        if size + len(data) + 1 > self.maxBytes:
             self.doRollover()
+            size = 0
         # Opening per event also allows recovery when an operator repairs the directory.
         def private_open(filename, flags):
             return os.open(filename, flags | getattr(os, "O_NOFOLLOW", 0), 0o600)
 
-        with open(path, "ab", buffering=0, opener=private_open) as stream:
+        with open(path, "a+b", buffering=0, opener=private_open) as stream:
+            if size:
+                stream.seek(-1, os.SEEK_END)
+                if stream.read(1) != b"\n":
+                    data = b"\n" + data
             if stream.write(data) != len(data):
                 raise OSError("Incomplete application log write")
             stream.flush()
