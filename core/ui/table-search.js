@@ -15,7 +15,8 @@ window.addEventListener('keydown', event => {
     const focus = document.activeElement;
     let search = searches.find(item => item.input === focus);
     if (!search) {
-        if (focus?.isContentEditable || focus?.matches('input, textarea, select')) return;
+        if (focus?.isContentEditable || focus?.matches('textarea, select')) return;
+        if (focus instanceof HTMLInputElement && !['button', 'submit', 'reset', 'image'].includes(focus.type)) return;
         search = searches.length === 1 ? searches[0] : searches.find(item => item.container.contains(focus));
     }
     if (!search || search.input.disabled) return;
