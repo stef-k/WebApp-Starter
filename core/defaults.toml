@@ -25,7 +25,7 @@ host = "127.0.0.1"
 port = 5003
 # Number of Waitress worker threads, integer 1–64.
 threads = 4
-# true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.
+# true opens a local browser after startup, false only prints the URL. Override once with --open-browser or --no-browser. --non-interactive always skips the browser.
 open_browser = false
 
 [features]

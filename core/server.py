@@ -5,7 +5,17 @@ from .bootstrap import create_app
 from .config import Settings, example_text, initialize
 from .security import first_run_auth
 
-def run(settings: Settings, *, allow_prompt: bool = True) -> None:
+def _open_browser(url: str) -> None:
+    try:
+        if webbrowser.open(url):
+            return
+    except (OSError, webbrowser.Error):
+        pass
+    print("Could not open the browser. Open the printed URL manually.", flush=True)
+
+
+def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | None = None) -> None:
+    """Start the server. Unattended runs skip prompts and browser activation."""
     # Account preparation can write to a restored installation. Validate help first.
     reference = example_text(settings.defaults, root=settings.resource_dir)
     # Waitress reserves the port now and dispatches only once instance.run() starts.
@@ -34,11 +44,10 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
         url = f"http://{display_host}:{server['port']}/"
         print(f"Serving at {url} (HTTP)", flush=True)
         print(f"Settings: {settings.data_dir}", flush=True)
-        if server["open_browser"]:
-            try:
-                webbrowser.open(url)
-            except (OSError, webbrowser.Error):
-                pass
+        if open_browser is None:
+            open_browser = server["open_browser"]
+        if allow_prompt and open_browser:
+            _open_browser(url)
         instance.run()
     except Exception as error:
         if diagnostics is not None:

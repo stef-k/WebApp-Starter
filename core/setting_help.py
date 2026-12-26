@@ -7,7 +7,7 @@ CORE_HELP = {
     ("server", "host"): "Listening hostname or IP without a scheme, brackets or port. Use ::1 for IPv6 loopback. 127.0.0.1 = this host only; 0.0.0.0 = all IPv4 interfaces. Restrict LAN access with the firewall.",
     ("server", "port"): "HTTP listening port, integer 1–65535. Choose an unused port.",
     ("server", "threads"): "Number of Waitress worker threads, integer 1–64.",
-    ("server", "open_browser"): "true opens the local browser after the server binds; false leaves the browser closed; the server prints the URL. Use false for unattended services.",
+    ("server", "open_browser"): "true opens a local browser after startup, false only prints the URL. Override once with --open-browser or --no-browser. --non-interactive always skips the browser.",
     ("features", "database"): "true enables app-owned SQLite and migrations; false disables the business database. Named accounts use a separate store.",
     ("features", "uploads"): "true enables private local attachments and requires database = true. false preserves existing files and metadata.",
     ("features", "authentication"): "true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.",

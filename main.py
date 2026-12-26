@@ -13,15 +13,15 @@ from core.security import prompt_password
 from core.database import Database
 from core.accounts import Accounts
 
-def main(argv: list[str] | None = None) -> int:
-    # Redirected Windows output may use a legacy code page, unlike a modern
-    # console. Report paths safely without a UnicodeEncodeError.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="backslashreplace")
+def _parse_args(argv):
     parser = argparse.ArgumentParser(description="WebApp-Starter")
     parser.add_argument("--data-dir", type=Path, help="Absolute path for settings and persistent data")
-    parser.add_argument("--non-interactive", action="store_true", help="Never prompt on server startup (scheduled/service mode)")
+    parser.add_argument("--non-interactive", action="store_true", help="Suppress prompts and browser launch")
+    browser = parser.add_mutually_exclusive_group()
+    browser.add_argument("--open-browser", action="store_const", const=True,
+                         help="Open the browser for this server run only (interactive only)")
+    browser.add_argument("--no-browser", dest="open_browser", action="store_const", const=False,
+                         help="Skip browser launch for this server run only")
     parser.add_argument("--username", help="Named account to initialize or reset; only with --set-password")
     commands = parser.add_mutually_exclusive_group()
     commands.add_argument("--check-config", action="store_true", help="Validate startup without creating files or starting server")
@@ -30,11 +30,25 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.username is not None and not args.set_password:
         parser.error("--username requires --set-password")
+    if args.open_browser is not None and (args.check_config or args.set_password or args.backup):
+        parser.error("--open-browser and --no-browser are only available when starting the server")
+    if args.non_interactive and args.open_browser:
+        parser.error("--open-browser conflicts with --non-interactive")
+    if args.non_interactive and args.set_password:
+        parser.error("--set-password requires interactive input")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    # Redirected Windows output may use a legacy code page, unlike a modern
+    # console. Report paths safely without a UnicodeEncodeError.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+    args = _parse_args(argv)
     try:
         settings = load_settings(data_dir=args.data_dir)
         if args.set_password:
-            if args.non_interactive:
-                raise ConfigError("--set-password requires interactive input")
             prompt_password(settings, username=args.username)
             print("Password set. Restart the server to apply it and invalidate prior sessions.")
         elif args.backup:
@@ -51,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
             create_app(settings)
             print("Configuration and routes are valid.")
         else:
-            run(settings, allow_prompt=not args.non_interactive)
+            run(settings, allow_prompt=not args.non_interactive, open_browser=args.open_browser)
     except (ConfigError, OSError, sqlite3.Error) as exc:
         print(f"Startup failed: {exc}", file=sys.stderr)
         return 2
