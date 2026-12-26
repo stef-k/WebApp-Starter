@@ -85,31 +85,27 @@ class _StarterRequest(Request):
             raise
 
 
+class _StarterGlobals(Flask.app_ctx_globals_class):
+    @property
+    def starter_error_reference(self):
+        """Keep the public g attribute tied to the active request, including streams."""
+        if not request or getattr(request, "_starter_error_app", None) != current_app:
+            raise AttributeError("starter_error_reference")
+        return request._starter_error_reference
+
+
 class StarterApp(Flask):
     request_class = _StarterRequest
-
-    def wsgi_app(self, environ, start_response):
-        """Isolate the reference when Flask reuses a caller's application context."""
-        if current_app != self:
-            return super().wsgi_app(environ, start_response)
-        # A nested dispatch must restore even None, which means the outer
-        # failure was already reported but no reference was available.
-        missing = object()
-        previous = g.pop("starter_error_reference", missing)
-        try:
-            return super().wsgi_app(environ, start_response)
-        finally:
-            if previous is missing:
-                g.pop("starter_error_reference", None)
-            else:
-                g.starter_error_reference = previous
+    app_ctx_globals_class = _StarterGlobals
 
     def log_exception(self, exc_info):
         """Flask calls this once before selecting an application 500 handler."""
         diagnostics = self.extensions.get("starter_diagnostics")
         if diagnostics is None or not diagnostics.active:
             return super().log_exception(exc_info)
-        g.starter_error_reference = _error_reference(diagnostics, exc_info[1], 500)
+        # A reported error can have no reference when delivery was filtered.
+        request._starter_error_reference = _error_reference(diagnostics, exc_info[1], 500)
+        request._starter_error_app = self
 
     def make_response(self, rv):
         """Style Flask's remaining default errors after application handlers run."""

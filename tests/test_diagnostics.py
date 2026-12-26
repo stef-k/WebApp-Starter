@@ -9,7 +9,7 @@ import sys
 from unittest.mock import Mock
 
 import pytest
-from flask import abort, g
+from flask import abort, stream_template_string
 
 from core import diagnostics, server
 from core.bootstrap import create_app
@@ -107,15 +107,18 @@ def test_error_boundary(tmp_path, serving, caplog):
     def custom(error):
         nested = other.test_client().get("/missing")
         assert nested.status_code == 404 and "Reference" not in nested.text
-        return getattr(g, "starter_error_reference", None) or "empty", 500, {"X-Custom": "ok"}
+        body = stream_template_string("{{ g.starter_error_reference|default('empty', true) }}")
+        return body, 500, {"X-Custom": "ok"}
 
     client = other.test_client()
-    failure = client.get("/private")
-    assert failure.headers["X-Custom"] == "ok"
-    assert client.get("/abort").text == "empty"
+    with other.app_context():
+        failure = client.get("/private")
+        assert failure.headers["X-Custom"] == "ok"
+        custom_event, = events(tmp_path / "other")
+        assert failure.text == custom_event["reference"] != record["reference"]
+        assert client.get("/abort").text == "empty"
     assert client.get("/handled").status_code == 422
-    custom_event, = events(tmp_path / "other")
-    assert failure.text == custom_event["reference"] != record["reference"]
+    assert events(tmp_path / "other") == [custom_event]
     assert events(tmp_path) == [record]
     assert not caplog.records
 
