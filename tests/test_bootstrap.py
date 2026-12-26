@@ -146,11 +146,68 @@ def test_host_validation_and_browser_url(tmp_path, capsys):
         for mode in ("--check-config", "--non-interactive"):
             assert main(args + [mode]) == 2
             assert "server.port" in capsys.readouterr().err
-    active.write_text('[server]\nhost="::1"\nopen_browser=true')
-    with patch("core.server.create_server"), patch("core.server.webbrowser.open") as browser:
+    active.unlink()
+    with patch("core.server.create_server") as listen, patch("core.server.webbrowser.open") as browser:
         assert main(args) == 0
-    browser.assert_called_once_with("http://[::1]:5003/")
-    assert "http://[::1]:5003/" in capsys.readouterr().out
+        browser.assert_not_called()
+        for host, display in (("::", "[::1]"), ("::1", "[::1]"), ("2001:db8::1", "[2001:db8::1]"),
+                              ("0.0.0.0", "127.0.0.1")):
+            active.write_text(f'[server]\nhost="{host}"\nport=5021\nopen_browser=true')
+            assert main(args) == 0
+            url = f"http://{display}:5021/"
+            browser.assert_called_once_with(url)
+            assert url in capsys.readouterr().out
+            browser.reset_mock()
+
+        for flags in (["--no-browser"], ["--non-interactive"], ["--non-interactive", "--no-browser"],
+                      ["--check-config", "--non-interactive"]):
+            assert main(args + flags) == 0
+        browser.assert_not_called()
+        assert main(args) == 0
+        browser.assert_called_once_with(url)
+        browser.reset_mock()
+        listen.side_effect = OSError("port busy")
+        assert main(args) == 2
+        browser.assert_not_called()
+
+
+def test_browser_failure_keeps_serving(tmp_path, capsys):
+    import webbrowser
+    from main import main
+    from unittest.mock import patch
+
+    args = ["--data-dir", str(tmp_path)]
+    with patch("core.server.create_server") as listen, patch("core.server.webbrowser.open") as browser:
+        browser.side_effect = [False, OSError(), webbrowser.Error()]
+        for _ in range(3):
+            assert main(args + ["--open-browser"]) == 0
+            browser.assert_called_once_with("http://127.0.0.1:5003/")
+            assert "manually" in capsys.readouterr().out
+            listen.return_value.run.assert_called_once()
+            listen.reset_mock()
+            browser.reset_mock()
+        assert main(args) == 0
+        with patch("core.server.initialize", side_effect=OSError()):
+            assert main(args + ["--open-browser"]) == 2
+        browser.assert_not_called()
+
+
+def test_invalid_launch_combinations_do_not_start(tmp_path, capsys):
+    from main import main
+    from unittest.mock import patch
+
+    data = tmp_path / "new"
+    invalid = [("--open-browser", "--no-browser"), ("--non-interactive", "--open-browser"),
+               ("--non-interactive", "--set-password")]
+    invalid.extend((flag, command) for flag in ("--open-browser", "--no-browser")
+                   for command in ("--check-config", "--set-password", "--backup"))
+    with patch("main.load_settings") as load:
+        for combination in invalid:
+            with pytest.raises(SystemExit) as error:
+                main(["--data-dir", str(data), *combination])
+            assert error.value.code == 2 and "usage:" in capsys.readouterr().err
+        load.assert_not_called()
+    assert not data.exists()
 
 
 def test_static_and_data_separate(project):

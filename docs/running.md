@@ -28,6 +28,33 @@ The server then prints the URL, normally `http://127.0.0.1:5003/`.
 Visitors use a browser. For other computers, configure
 [LAN access](#deployment-upgrading-and-releases) first. Press Ctrl+C to stop.
 
+### Choose whether to open a browser
+
+By default, the server prints the local URL and data folder after successful
+setup. Set `server.open_browser = true` to also open the URL on the server
+computer. If launching the browser fails, the server stays up. Open the
+printed URL manually.
+
+| Launch example | Effect for this run |
+| --- | --- |
+| `.\run.cmd --open-browser` | Open the local browser on a Windows desktop. |
+| `./run.sh --no-browser` | Skip the browser on Linux while allowing setup prompts. |
+| `./run.sh --non-interactive` | Skip both prompts and browser launch. Initialize credentials first. |
+
+Both launchers and the executable accept the same flags. Keep your usual
+`--data-dir`. Overrides leave installation settings and application code's
+view of them unchanged. Use only one browser flag per server run.
+`--non-interactive` allows `--no-browser` and rejects `--open-browser`.
+
+**Upgrade note** — Earlier versions could open a browser with
+`--non-interactive`. If you relied on this for a desktop shortcut, remove
+`--non-interactive` and use `--open-browser` instead.
+
+Maintenance commands never launch a browser and reject either browser flag.
+You can run `--check-config` and `--backup` unattended. `--set-password`
+requires interactive input. Invalid combinations print usage and exit with
+code 2 before making changes.
+
 ### Choose an access policy
 
 | Mode | `features.authentication` | `authentication.mode` | `authentication.require_login` | User journey |
@@ -64,7 +91,7 @@ For example, edit settings.toml and restart, without recompiling:
 [server]
 # Choose an unused integer port from 1 to 65535.
 port = 5004
-# true opens a browser on the host. Use false for unattended operation.
+# true opens a browser on the host for interactive startup, false skips it.
 open_browser = true
 
 [app]
@@ -280,7 +307,7 @@ For access from other computers, explicitly set the binding and port in local `s
 host = "0.0.0.0"
 # Choose an unused integer port from 1 to 65535.
 port = 5003
-# true opens a browser on the host. Use false for unattended operation.
+# true opens a browser on the host for interactive startup, false skips it.
 open_browser = false
 ```
 
@@ -290,7 +317,7 @@ For a service or scheduled task, follow the [unattended startup guide](deploymen
 
 For related operating tasks, see [scheduled backups](backups.md), [LAN HTTPS](https.md) and [bounded startup logs](diagnostics.md).
 
-For unattended start, use the same local account and absolute `--data-dir` every time. Initialize authentication in an interactive terminal first. The --non-interactive flag ensures a scheduled process never waits for a password prompt. Disable server.open_browser for service operation.
+For unattended start, use the same local account and absolute `--data-dir` every time. Initialize authentication in an interactive terminal first. Pass `--non-interactive` to suppress both password prompts and browser launch.
 
 Example administrative commands (change paths to your own installation):
 

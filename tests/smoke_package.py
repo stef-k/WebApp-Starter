@@ -1,5 +1,6 @@
 """Test the executable from the extracted archive, independent of source CWD."""
 import json
+import os
 import re
 import socket
 import subprocess
@@ -70,12 +71,30 @@ def extract(archive, package):
                 assert (guide.parent / link).is_file(), (guide, link)
 
 
+def check_launcher(directory, cwd, data):
+    """Check that the wrapper forwards flags, quoted paths and both exit statuses."""
+    env = os.environ.copy()
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
+    for flag, expected in (("--non-interactive", 0), ("--no-browser", 2)):
+        if sys.platform == "win32":
+            # cmd.exe /s strips the outer quotes. Preserve quotes around each path.
+            command = f'cmd.exe /d /s /c ""{directory / "run.cmd"}" --data-dir "{data}" --check-config {flag}"'
+        else:
+            command = [str(directory / "run.sh"), "--data-dir", str(data), "--check-config", flag]
+        result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=15)
+        assert result.returncode == expected, result
+        if expected:
+            assert b"--no-browser" in result.stderr, result
+        assert not data.exists()
+
+
 def check_custom_paths():
     """Build the generated project with both resource roots under a custom parent."""
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         project = root / "Atlas"
         subprocess.run([sys.executable, ROOT / "create.py", project], check=True)
+        check_launcher(project, root, root / "new data")
         (project / "docs/private.md").write_text("Local notes")
         app = project / "app"
         (app / "ui").mkdir()
@@ -93,6 +112,7 @@ def check_custom_paths():
         archive, = (project / "release").iterdir()
         package = root / "package"
         extract(archive, package)
+        check_launcher(package, root, root / "new data")
         assert not (package / "docs/private.md").exists()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         exercise_server([binary, "--data-dir", root / "data"], root, 5003,
@@ -116,14 +136,8 @@ def main():
         other.mkdir()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         check_word_support(binary)
-        if sys.platform == "win32":
-            # cmd.exe /s strips the outer quotes. Preserve quotes around each
-            # path so a launcher and data directory with spaces work.
-            command = f'cmd.exe /d /s /c ""{package / "run.cmd"}" --data-dir "{data}" --check-config"'
-            subprocess.run(command, cwd=other, check=True)
-        else:
-            subprocess.run([str(package / "run.sh"), "--data-dir", str(data), "--check-config"], cwd=other, check=True)
-        assert not data.exists()
+        check_launcher(ROOT, other, data)
+        check_launcher(package, other, data)
         # A completely fresh compiled app creates its editable settings itself.
         args = [str(binary), "--data-dir", str(data)]
         exercise_server(args, other, 5003, b"application-owned")

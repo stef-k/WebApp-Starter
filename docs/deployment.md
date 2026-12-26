@@ -4,6 +4,12 @@ Use one scheduler entry per application. The native packages install nothing.
 These examples keep the server on loopback. For LAN use, follow the
 [private HTTPS guide](https.md) before allowing clients to connect.
 
+**Upgrade note** — `--non-interactive` now suppresses browser launch as well
+as prompts, even with `server.open_browser = true`. Leave this flag on
+scheduled tasks and services. A desktop shortcut that needs a browser should
+use `--open-browser` instead. To skip the browser while allowing prompts, use
+`--no-browser`. See [launch examples](running.md#choose-whether-to-open-a-browser).
+
 ## Shared setup
 
 | Setting | Linux | Windows |
