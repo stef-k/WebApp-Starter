@@ -70,6 +70,15 @@ class Accounts:
         self.app_id = settings.values["app"]["id"]
         self.scopes = settings.values["app"].get("scopes", {})
 
+    def _has_sidecars(self):
+        return any(os.path.lexists(str(self.path) + suffix) for suffix in ("-wal", "-shm", "-journal"))
+
+    def _standalone_state(self):
+        if self._has_sidecars():
+            return None
+        info = self.path.stat()
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
     def _check_path(self):
         if self.path.is_symlink() or self.marker.is_symlink():
             raise ConfigError("Account storage cannot be a symbolic link")
@@ -77,7 +86,7 @@ class Accounts:
             raise ConfigError("Account storage belongs to another application")
         if self.path.exists() and not self.path.is_file():
             raise ConfigError("Account storage is not a file")
-        if not self.path.exists() and (self.marker.exists() or any(Path(str(self.path) + s).exists() for s in ("-wal", "-shm", "-journal"))):
+        if not self.path.exists() and (self.marker.exists() or self._has_sidecars()):
             raise ConfigError("Account database missing. Restore it; no accounts will be recreated.")
 
     def is_fresh(self):
@@ -96,12 +105,18 @@ class Accounts:
             raise ConfigError("Account database upgrade pending. Back up the data and start the server normally.")
 
     @contextmanager
-    def _connection(self, write=False, *, allow_previous=False):
+    def _connection(self, write=False, *, allow_previous=False, preflight=False):
         self._check_path()
         if not self.path.exists():
             raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
         mode = "rw" if write else "ro"
-        conn = sqlite3.connect(self.path.resolve().as_uri() + f"?mode={mode}", uri=True, timeout=5, isolation_level=None)
+        uri = self.path.resolve().as_uri() + f"?mode={mode}"
+        # A regular read-only open can create WAL sidecars. Only inspect a
+        # standalone file this way, never live queries or uncheckpointed WAL data.
+        before = self._standalone_state() if preflight and not write else None
+        if before is not None:
+            uri += "&immutable=1"
+        conn = sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
@@ -111,6 +126,8 @@ class Accounts:
                 conn.commit()
             else:
                 conn.rollback()
+                if before is not None and self._standalone_state() != before:
+                    raise ConfigError("Account storage changed during validation. Inspect the folder and retry.")
         except BaseException:
             conn.rollback()
             raise
@@ -122,7 +139,7 @@ class Accounts:
             raise ConfigError("Account database has no enabled administrator; restore a valid backup")
 
     def validate(self, *, allow_previous=False):
-        with self._connection(allow_previous=allow_previous) as conn:
+        with self._connection(allow_previous=allow_previous, preflight=True) as conn:
             self._require_admin(conn)
 
     def prepare(self):
