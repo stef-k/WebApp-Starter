@@ -1,11 +1,11 @@
 {% extends "starter_form.html" %}
 {% set cancel = url_for('starter_auth.users') %}
-{% set submit = 'Delete account' %}
+{% set submit = starter_text('accounts.delete') %}
 {% set destructive = true %}
-{% block title %}Delete account{% endblock %}
-{% block heading %}Delete {{ item.username }}?{% endblock %}
+{% block title %}{{ starter_text('accounts.delete') }}{% endblock %}
+{% block heading %}{{ starter_text('accounts.delete_heading', username=item.username) }}{% endblock %}
 {% block introduction %}
-  <p>This removes the account and revokes its sessions. You can disable it instead from Edit.</p>
+  <p>{{ starter_text('accounts.delete_help') }}</p>
 {% endblock %}
 {% block fields %}
   <input type="hidden" name="revision" value="{{ item.revision }}">

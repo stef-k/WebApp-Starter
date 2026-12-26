@@ -6,6 +6,97 @@ Dynamic pages inherit `core/templates/base.html`. The app template folder
 takes precedence. Keep the existing `title` and `content` blocks. The
 `navigation` block contains app links. Account controls stay separate.
 
+## Change the language of the shared UI
+
+Each installation has one active language. English works with no setup.
+To try the complete Greek example, run these commands from the original
+source directory, choosing a new destination outside it.
+
+```sh
+python create.py ../orders
+cd ../orders
+python -m pip install -r requirements-build.txt
+python -c "from pathlib import Path; import shutil; Path('app/locales').mkdir(exist_ok=True); shutil.copyfile('examples/locales/el.toml', 'app/locales/el.toml')"
+python scripts/build.py
+```
+
+The build above still defaults to English. Extract the archive from
+`release/` into a separate folder. Start the extracted app with
+`./run.sh` or `.\run.cmd` and visit `/about` to see the navigation.
+The sample homepage is static and has its own language. Stop the app.
+In the data folder printed at startup, edit `settings.toml`, adding the
+following setting under the existing `[app]` heading or creating it once.
+
+```toml
+[app]
+# Choose "en" or an exact locale packaged with this app.
+locale = "el"
+```
+
+Restart the same executable and reopen `/about`. The Home link should now
+read **Αρχική**. Visit a missing page to see the translated error. To make
+Greek the default for new installations, set the same key in
+`app/defaults.toml` before building. The usual [settings order](configuration.md)
+applies. Installation settings take precedence. Switching between bundled
+languages needs only a restart. Changing the translations requires rebuilding.
+
+### Add a language
+
+Save a UTF-8 TOML file under `app/locales/`, outside the public assets,
+templates and data directory. Each regular, non-linked file named
+`<locale>.toml` declares a language. Use two or three lowercase ASCII
+letters optionally followed by a hyphen and two uppercase ASCII letters.
+For example, to offer Brazilian Portuguese, create `app/locales/pt-BR.toml`.
+
+```toml
+[nav]
+home = "Início"
+
+[pagination]
+summary = "Página {page} de {pages}"
+```
+
+Use the exact case even on Windows. The build validates and includes every
+declared file. Startup and `--check-config` validate only the selected file.
+English starts with the built-in catalog and optionally applies `en.toml`.
+Other locales require the exact file and apply it directly over built-in
+English. A missing key inherits the English text. There is no regional,
+browser or per-user language selection.
+
+Use nonblank plain text. The starter escapes messages and inserted values in
+HTML. Keep every placeholder with the same spelling and repetition count.
+You can reorder them. Braces are reserved for these simple names. Format
+specifiers, conversions and expressions are invalid. If validation fails,
+check the reported file and key against the English catalog and run
+`--check-config` again before starting.
+
+### Supported keys
+
+The [English catalog](https://github.com/stef-k/WebApp-Starter/blob/main/core/english.toml)
+lists every key, English default and required placeholder. Use the
+`core/english.toml` in your source version as the reference. Each table
+defines a component. For example, `home` in `[nav]` becomes
+`starter_text("nav.home")` in Python or Jinja. See the [helper reference](helpers.md#starter-messages).
+
+| Table | Keys |
+| --- | --- |
+| `[nav]` | `skip`, `main`, `toggle`, `home`, `theme`, `auto`, `light`, `dark` |
+| `[auth]` | `login`, `logout`, `account_login`, `admin_login`, `username`, `password`, `change_password`, `change_help`, `current_password`, `new_password`, `password_help`, `repeat_password`, `invalid_password`, `invalid_credentials`, `throttled`, `disabled`, `csrf` |
+| `[form]` | `save`, `cancel`, `edit`, `delete` |
+| `[role]` | `admin`, `editor`, `viewer` |
+| `[accounts]` | `manage`, `create`, `edit`, `delete`, `delete_heading`, `delete_help`, `reset`, `reset_heading`, `reset_help`, `role_help`, `region`, `display_name`, `display_help`, `role`, `scopes`, `scopes_help`, `none`, `notes`, `notes_help`, `last_login`, `no_login`, `status`, `enabled`, `disabled`, `sessions`, `actions`, `created`, `updated`, `deleted`, `password_reset` |
+| `[validation]` | `username`, `password`, `display_name`, `notes_text`, `notes_length`, `scopes`, `unknown_scope`, `admin`, `role`, `duplicate`, `conflict`, `last_admin`, `status`, `current_password`, `mismatch` |
+| `[pagination]` | `label`, `summary`, `page`, `first`, `previous`, `next`, `last` |
+| `[error]` | `status`, `reference`, `home`, `title`, `message`, `warning`, `title_400`, `message_400`, `title_401`, `message_401`, `title_403`, `message_403`, `title_404`, `message_404`, `title_405`, `message_405`, `title_409`, `message_409`, `title_413`, `message_413`, `title_429`, `message_429`, `title_500`, `message_500`, `title_503`, `message_503` |
+
+The starter covers shared navigation, accessible labels, themes, sign-in,
+account management, standard form actions, pagination and HTTP errors.
+For other HTTP statuses, translated locales use generic error guidance.
+Application-specific descriptions remain in your control. Status 500 always
+uses a safe explanation. Stored roles and values, scope labels, dates, number
+formats, static HTML, sample content, application notifications, the rich
+editor and command-line messages stay unchanged.
+
 ## A page with app links and styling
 
 The starter’s About page uses `super()` to retain Home. Add the page's own
@@ -99,7 +190,8 @@ bundled presentation resources.
 
 The default HTML error page uses `starter_error.html` and your layout. If
 rendering fails, visitors still receive the original HTTP status and a
-standalone English page with a home link. It needs no templates, scripts or
+standalone page with a home link. It uses the selected messages from memory
+and falls back to English if lookup fails. It needs no templates, scripts or
 database. When [diagnostics](diagnostics.md) are active, the page shows a
 reference if the report was delivered. Look up the original unexpected
 failure first. For an ordinary HTTP error such as a missing page, look for

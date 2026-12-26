@@ -8,8 +8,8 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% block fields %}{% endblock %}
     <div class="d-flex flex-wrap gap-2 mt-2">
-      <button class="btn {{ 'btn-danger' if destructive else 'btn-primary' }}" type="submit">{{ submit|default('Save') }}</button>
-      <a class="btn btn-outline-secondary" href="{{ cancel|default('/') }}">Cancel</a>
+      <button class="btn {{ 'btn-danger' if destructive else 'btn-primary' }}" type="submit">{{ submit|default(starter_text('form.save')) }}</button>
+      <a class="btn btn-outline-secondary" href="{{ cancel|default('/') }}">{{ starter_text('form.cancel') }}</a>
     </div>
   </form>
 </section>

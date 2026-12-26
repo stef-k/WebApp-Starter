@@ -10,11 +10,11 @@
 
 {% macro render_pagination(p) %}
   {% if p.pages > 1 %}
-    <nav aria-label="Pagination" class="mt-4 text-center">
-      <p class="small text-body-secondary mb-2">Page {{ p.page }} of {{ p.pages }}</p>
+    <nav aria-label="{{ starter_text('pagination.label') }}" class="mt-4 text-center">
+      <p class="small text-body-secondary mb-2">{{ starter_text('pagination.summary', page=p.page, pages=p.pages) }}</p>
       <ul class="pagination pagination-sm justify-content-center flex-wrap">
-        {{ control("First", 1 if p.has_prev else none, "first") }}
-        {{ control("Previous", p.prev_page, "prev") }}
+        {{ control(starter_text('pagination.first'), 1 if p.has_prev else none, "first") }}
+        {{ control(starter_text('pagination.previous'), p.prev_page, "prev") }}
         {% set start = [1, p.page - 2] | max %}
         {% set end = [p.pages, p.page + 2] | min %}
         {% if start > 1 %}
@@ -25,15 +25,15 @@
             <li class="page-item active d-none d-sm-block" aria-current="page"><span class="page-link">{{ number }}</span></li>
           {% else %}
             <li class="page-item d-none d-sm-block">
-              <a class="page-link" aria-label="Page {{ number }}" href="{{ starter_page_url(number) }}">{{ number }}</a>
+              <a class="page-link" aria-label="{{ starter_text('pagination.page', page=number) }}" href="{{ starter_page_url(number) }}">{{ number }}</a>
             </li>
           {% endif %}
         {% endfor %}
         {% if end < p.pages %}
           <li class="page-item disabled d-none d-sm-block" aria-hidden="true"><span class="page-link">…</span></li>
         {% endif %}
-        {{ control("Next", p.next_page, "next") }}
-        {{ control("Last", p.pages if p.has_next else none, "last") }}
+        {{ control(starter_text('pagination.next'), p.next_page, "next") }}
+        {{ control(starter_text('pagination.last'), p.pages if p.has_next else none, "last") }}
       </ul>
     </nav>
   {% endif %}

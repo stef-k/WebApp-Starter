@@ -13,6 +13,8 @@ import uuid
 
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))  # Include our standard-library-only discovery code under python -I.
+from core.locales import declared_locales  # noqa: E402
 
 # Copy known sources only, including when a checkout also contains local data.
 FILES = {
@@ -24,7 +26,7 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml diagnostics.py excel.py export_data.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
+             "defaults.toml diagnostics.py english.toml excel.py locales.py export_data.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
     "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js "
                 "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),
@@ -34,6 +36,7 @@ FILES = {
                        "starter_users.html welcome.html"),
     "core/templates/components": "pagination.html",
     "docs": (ROOT / "scripts/guides.txt").read_text(encoding="utf-8"),
+    "examples/locales": "el.toml",
     "examples/inventory": "README.md inventory.docx",
     "examples/inventory/images": "0002_reports.sql reports.py report.html",
     "examples/inventory/app": "__init__.py defaults.toml logic.py routes.py settings-help.toml",
@@ -53,6 +56,8 @@ def source_files():
             if not path.is_relative_to(folder) or path.resolve(strict=True) != path or not path.is_file():
                 raise ValueError(f"Expected a regular starter file: {path}")
             yield path.relative_to(ROOT)
+    for path in declared_locales(ROOT):
+        yield path.relative_to(ROOT)
 
 
 def customize(path, name, app_id):

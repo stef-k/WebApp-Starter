@@ -16,7 +16,8 @@ terminal's working directory. Its parent must exist. Choose a new folder
 outside the starter. Even empty existing folders are refused.
 
 The command runs offline before dependency installation. It copies a
-known set of source files, including the inventory reference, and prints
+known set of source files, including the inventory reference, the Greek
+example and declared [UI languages](presentation.md#change-the-language-of-the-shared-ui). It prints
 the new identity and location. The project inherits the trimmed folder
 name unless you give a nonblank `--name`. Its generated ID is stored in
 `app/defaults.toml`, the commented reference and the homepage theme key.
@@ -365,6 +366,8 @@ core/
   config.py               Configuration merging, validation and paths
   defaults.toml           Core defaults
   setting_help.py         Core settings descriptions
+  english.toml            Built-in UI text and placeholders
+  locales.py              Discovery and validation of UI translations
   server.py               Waitress serving
   security.py             Authentication, role and scope decorators, CSRF
   accounts.py             Independent named-account storage
@@ -386,11 +389,13 @@ app/
   __init__.py             register(app) integration entry
   defaults.toml           App identity, defaults and settings
   settings-help.toml      Optional app-specific setting descriptions
+  locales/                Optional UI translations by locale
   routes.py               App-owned routes
   migrations/             Ordered app-owned SQL files (if needed)
   templates/              App-owned templates override core defaults
   static/                 App static assets
 examples/inventory/       Independent sample business application
+examples/locales/el.toml  Greek UI example
 settings.example.toml     Generated reference
 run.cmd / run.sh          Platform launchers
 build.ps1 / build.sh      Native build wrappers

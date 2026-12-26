@@ -14,6 +14,8 @@ from typing import Any
 
 import tomli_w
 
+from .locales import LOCALE, load_messages
+
 class ConfigError(ValueError):
     """Invalid or unsafe startup configuration."""
 
@@ -71,17 +73,23 @@ def _validate_host(host: str) -> None:
             raise ConfigError(message) from exc
 
 
-def _validate(config: dict) -> None:
-    app, server, features = config["app"], config["server"], config["features"]
+def _validate_app(app: dict) -> None:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", app["id"]):
         raise ConfigError("app.id must be a stable, filesystem-safe identifier")
     if not app["name"].strip():
         raise ConfigError("app.name cannot be empty")
+    if not LOCALE.fullmatch(app["locale"]):
+        raise ConfigError("app.locale must match [a-z]{2,3} with optional region like pt-BR")
     for key, label in app.get("scopes", {}).items():
         if not re.fullmatch(r"[a-z0-9_-]+", key):
             raise ConfigError(f"Invalid app.scopes identifier {key!r}. Use lowercase letters, digits, '-' or '_'.")
         if not isinstance(label, str) or not label.strip():
             raise ConfigError(f"app.scopes.{key} must have a nonblank text label")
+
+
+def _validate(config: dict) -> None:
+    _validate_app(config["app"])
+    server, features = config["server"], config["features"]
     if features["uploads"] and not features["database"]:
         raise ConfigError("features.uploads requires features.database")
     if not 1 <= config["uploads"]["max_file_size_mb"] <= 100:
@@ -135,6 +143,7 @@ class Settings:
     static_dir: Path
     template_dir: Path
     fresh: bool
+    messages: dict[str, str]
 
     @property
     def example_path(self) -> Path:
@@ -185,12 +194,17 @@ def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> 
     app_dir = (root / "app").resolve()
     static_dir = _resource_path(app_dir, values["paths"]["static"], "paths.static")
     template_dir = _resource_path(app_dir, values["paths"]["templates"], "paths.templates")
+    locale_dir = app_dir / "locales"
     for location in (static_dir, template_dir):
+        if location.is_relative_to(locale_dir) or locale_dir.is_relative_to(location):
+            raise ConfigError("Application locales must be separate from static and template directories")
+    for location in (static_dir, template_dir, locale_dir):
         if location.is_relative_to(directory) or directory.is_relative_to(location):
             raise ConfigError("Application resources and persistent data must not overlap")
     if static_dir.is_relative_to(template_dir) or template_dir.is_relative_to(static_dir):
         raise ConfigError("Static and template directories must be separate")
-    return Settings(values, defaults, root, directory, static_dir, template_dir, fresh)
+    messages = load_messages(root, values["app"]["locale"])
+    return Settings(values, defaults, root, directory, static_dir, template_dir, fresh, messages)
 
 def _help_entries(tree: dict, prefix=()):
     for key, value in tree.items():

@@ -2,11 +2,13 @@
 from html import escape
 from pathlib import Path
 
-from flask import Flask, g, render_template, request, send_file
+from flask import Flask, Request, current_app, g, render_template, request, send_file
 from jinja2 import TemplateError
-from werkzeug.exceptions import HTTPException, InternalServerError
+from werkzeug.exceptions import HTTPException, default_exceptions
 
 from .config import ConfigError
+from .helpers import starter_text
+from .locales import ENGLISH
 
 
 def _may_write():
@@ -30,25 +32,62 @@ def _error_reference(diagnostics, error, status, *, rendering=False):
         return None
 
 
+def _error_text(error):
+    """Keep application guidance except for 500, which always uses a safe explanation."""
+    suffix = f"_{error.code}"
+    if f"error.title{suffix}" not in ENGLISH:
+        if current_app.config["STARTER_SETTINGS"]["app"]["locale"] == "en":
+            return error.name, error.description
+        suffix = ""
+    standard = getattr(default_exceptions.get(error.code), "description", None)
+    if error.code != 500 and error.description and error.description != getattr(error, "_starter_default", standard):
+        message = error.description
+    else:
+        message = starter_text(f"error.message{suffix}")
+    return starter_text(f"error.title{suffix}"), message
+
+
+def _standalone_html(locale, messages, code, reference):
+    status = messages["error.status"].format(code=code)
+    warning = f'<p>{escape(messages["error.warning"])}</p>' if _may_write() else ""
+    detail = f'<p>{escape(messages["error.reference"])} <code>{escape(reference)}</code></p>' if reference else ""
+    return (
+        f'<!doctype html><html lang="{escape(locale)}"><meta charset="utf-8">'
+        f'<title>{escape(messages["error.title"])}</title>'
+        f'<h1>{escape(status)}</h1><p>{escape(messages["error.message"])}</p>{warning}{detail}'
+        f'<p><a href="/">{escape(messages["error.home"])}</a></p></html>'
+    ).encode("utf-8")
+
+
 def _standalone_error(response, reference):
     """Replace only the failed representation, keeping the HTTP protocol headers."""
-    warning = ""
-    if _may_write():
-        warning = "<p>Check whether your changes took effect before trying again.</p>"
-    detail = f"<p>Reference <code>{escape(reference)}</code></p>" if reference else ""
+    try:
+        locale = current_app.config["STARTER_SETTINGS"]["app"]["locale"]
+        messages = current_app.extensions["starter_messages"]
+        body = _standalone_html(locale, messages, response.status_code, reference)
+    except Exception:
+        body = _standalone_html("en", ENGLISH, response.status_code, reference)
     for field in ("Content-Encoding", "Content-Language", "Content-Location", "Content-MD5",
                   "ETag", "Last-Modified", "Digest", "Content-Digest", "Repr-Digest"):
         response.headers.pop(field, None)
     response.content_type = "text/html; charset=utf-8"
     response.headers["Cache-Control"] = "no-store"
-    response.set_data(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page unavailable</title>'
-        f'<h1>Error {response.status_code}</h1><p>This page is unavailable.</p>{warning}{detail}'
-        '<p><a href="/">Return home</a></p></html>'
-    )
+    response.set_data(body)
+
+
+class _StarterRequest(Request):
+    def on_json_loading_failed(self, e):
+        """Identify framework guidance without rewriting the error seen by app handlers."""
+        try:
+            return super().on_json_loading_failed(e)
+        except HTTPException as error:
+            error._starter_default = error.description
+            raise
 
 
 class StarterApp(Flask):
+    request_class = _StarterRequest
+
     def log_exception(self, exc_info):
         """Flask calls this once before selecting an application 500 handler."""
         diagnostics = self.extensions.get("starter_diagnostics")
@@ -63,9 +102,9 @@ class StarterApp(Flask):
         response = rv.get_response(request.environ)
         if response.mimetype != "text/html" or response.is_streamed or response.direct_passthrough:
             return response
-        message = InternalServerError.description if rv.code == 500 else rv.description
         try:
-            body = render_template("starter_error.html", code=rv.code, name=rv.name,
+            name, message = _error_text(rv)
+            body = render_template("starter_error.html", code=rv.code, name=name,
                                    message=message, server_error=rv.code == 500,
                                    error_reference=getattr(g, "starter_error_reference", None)).encode("utf-8")
         except Exception as error:

@@ -2,25 +2,25 @@
 {% set cancel = url_for('starter_auth.users') %}
 {% block title %}{{ action }}{% endblock %}
 {% block fields %}
-  <label>Username
+  <label>{{ starter_text('auth.username') }}
     <input class="form-control" name="username" value="{{ item.username }}" maxlength="64" required autocomplete="off">
   </label>
-  <label>Display name
+  <label>{{ starter_text('accounts.display_name') }}
     <input class="form-control" name="display_name" value="{{ item.display_name|default('') }}" aria-describedby="display-help">
   </label>
-  <span id="display-help" class="form-text">Optional. Up to 100 characters. Leave blank to use the username.</span>
-  <label>Role
+  <span id="display-help" class="form-text">{{ starter_text('accounts.display_help') }}</span>
+  <label>{{ starter_text('accounts.role') }}
     <select class="form-select" name="role">
       {% for role in roles %}
-        <option value="{{ role }}" {% if item.role == role %}selected{% endif %}>{{ role }}</option>
+        <option value="{{ role }}" {% if item.role == role %}selected{% endif %}>{{ starter_text('role.' ~ role) }}</option>
       {% endfor %}
     </select>
   </label>
   {% set labels = config.STARTER_SETTINGS.app.get('scopes', {}) %}
   {% if labels %}
     <fieldset>
-      <legend class="fs-6 fw-semibold">Access scopes</legend>
-      <p class="form-text mt-0">Choose scopes for Editors and Viewers. Admins automatically have all scopes.</p>
+      <legend class="fs-6 fw-semibold">{{ starter_text('accounts.scopes') }}</legend>
+      <p class="form-text mt-0">{{ starter_text('accounts.scopes_help') }}</p>
       <input type="hidden" name="scopes_present" value="1">
       {% for key, label in labels.items() %}
         <label class="d-flex gap-2 fw-normal py-1">
@@ -31,24 +31,24 @@
       {% endfor %}
     </fieldset>
   {% endif %}
-  <label>Notes
+  <label>{{ starter_text('accounts.notes') }}
     <textarea class="form-control" rows="3" name="notes" aria-describedby="notes-help">
 {{ item.notes|default('') }}</textarea>
   </label>
-  <span id="notes-help" class="form-text">Optional. Administrators only. Up to 2,000 characters.</span>
+  <span id="notes-help" class="form-text">{{ starter_text('accounts.notes_help') }}</span>
   {% if new %}
     {% include 'starter_password_fields.html' %}
   {% else %}
     {% if item.last_login is defined %}
-      <p class="mb-0">Last successful sign-in <strong>{{ item.last_login or 'No recorded login' }}</strong></p>
+      <p class="mb-0">{{ starter_text('accounts.last_login') }} <strong>{{ item.last_login or starter_text('accounts.no_login') }}</strong></p>
     {% endif %}
     <input type="hidden" name="revision" value="{{ item.revision }}">
-    <label>Status
+    <label>{{ starter_text('accounts.status') }}
       <select class="form-select" name="enabled">
-        <option value="true" {% if item.enabled %}selected{% endif %}>Enabled</option>
-        <option value="false" {% if not item.enabled %}selected{% endif %}>Disabled</option>
+        <option value="true" {% if item.enabled %}selected{% endif %}>{{ starter_text('accounts.enabled') }}</option>
+        <option value="false" {% if not item.enabled %}selected{% endif %}>{{ starter_text('accounts.disabled') }}</option>
       </select>
     </label>
-    <p class="form-text mb-0">Changes revoke the user's existing sessions.</p>
+    <p class="form-text mb-0">{{ starter_text('accounts.sessions') }}</p>
   {% endif %}
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if accounts_mode() %}Account login{% else %}Administrator login{% endif %}{% endblock %}
+{% block title %}{% if accounts_mode() %}{{ starter_text('auth.account_login') }}{% else %}{{ starter_text('auth.admin_login') }}{% endif %}{% endblock %}
 {% block content %}
 <section class="surface" style="max-width: 28rem">
   <p class="eyebrow">{{ starter_name }}</p>
@@ -9,15 +9,15 @@
         {% if error %}aria-describedby="login-error"{% endif %}>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% if accounts_mode() %}
-      <label>Username
+      <label>{{ starter_text('auth.username') }}
         <input class="form-control" id="username" name="username" autocomplete="username" maxlength="64" required autofocus>
       </label>
     {% endif %}
-    <label>Password
+    <label>{{ starter_text('auth.password') }}
       <input class="form-control" id="password" name="password" type="password" autocomplete="current-password"
              maxlength="1024" required {% if not accounts_mode() %}autofocus{% endif %}>
     </label>
-    <button class="btn btn-primary mt-2" type="submit">Log in</button>
+    <button class="btn btn-primary mt-2" type="submit">{{ starter_text('auth.login') }}</button>
   </form>
 </section>
 {% endblock %}

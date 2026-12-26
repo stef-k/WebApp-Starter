@@ -18,6 +18,7 @@ from flask import Blueprint, abort, current_app, g, redirect, render_template, r
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import ConfigError, Settings, _write_once, initialize
+from .helpers import starter_text
 from .accounts import Accounts, AccountError, ROLES
 
 def _auth_path(settings: Settings) -> Path:
@@ -200,7 +201,7 @@ def login_required(view):
     @functools.wraps(view)
     def protected(*args, **kwargs):
         if not current_app.config.get("STARTER_AUTH_ENABLED"):
-            abort(503, description="Authentication is required for this route but is disabled.")
+            abort(503, description=starter_text("auth.disabled"))
         if not is_authenticated():
             return redirect(url_for("starter_auth.login")) if request.method in {"GET", "HEAD"} else abort(403)
         return view(*args, **kwargs)
@@ -284,14 +285,14 @@ def init_auth(app, settings: Settings) -> None:
         if request.method == "POST":
             peer = request.remote_addr or "unknown"
             if not throttle.allow(peer):
-                return render_template("starter_login.html", error="Too many attempts. Try again in a minute."), 429
+                return render_template("starter_login.html", error=starter_text("auth.throttled")), 429
             password = request.form.get("password", "")
             username = request.form.get("username", "") if named else ""
             # A known low-privilege password must not reset another account's
             # failed-login budget. Normalize case exactly as the account store does.
             account_key = username[:64].lower()
             if named and not account_throttle.allow(account_key):
-                return render_template("starter_login.html", error="Too many attempts. Try again in a minute."), 429
+                return render_template("starter_login.html", error=starter_text("auth.throttled")), 429
             user = None
             try:
                 if named:
@@ -314,7 +315,8 @@ def init_auth(app, settings: Settings) -> None:
                 session.permanent = True
                 csrf_token()
                 return redirect("/")
-            return render_template("starter_login.html", error="Invalid username or password." if named else "Invalid password."), 401
+            error = starter_text("auth.invalid_credentials" if named else "auth.invalid_password")
+            return render_template("starter_login.html", error=error), 401
         if is_authenticated():
             return redirect("/")
         return render_template("starter_login.html", error=None)
@@ -339,7 +341,7 @@ def init_auth(app, settings: Settings) -> None:
             expected = session.get("_csrf")
             supplied = request.headers.get("X-CSRF-Token") or request.form.get("_csrf", "")
             if not isinstance(expected, str) or not isinstance(supplied, str) or not hmac.compare_digest(expected.encode(), supplied.encode()):
-                abort(400, description="Missing or invalid CSRF token.")
+                abort(400, description=starter_text("auth.csrf"))
         if options["require_login"] and request.endpoint not in {"starter_auth.login", "starter_ui"} and not is_authenticated():
             # Gate before public-static fallback; even static documents may be private.
             if request.method in {"GET", "HEAD"}:

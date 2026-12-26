@@ -15,6 +15,10 @@ Open the printed URL after restarting. To revert, remove just the override
 and restart. Keep the file even when empty. Deleting it from an established
 installation stops startup to prevent an unintended reset.
 
+To [change the language of the shared UI](presentation.md#change-the-language-of-the-shared-ui),
+set `locale` under `[app]` to `"en"` or a language included in the package.
+Translations are application resources. Keep them out of the data folder.
+
 ## Find the active folder
 
 Pass the same absolute path to every launch and maintenance command. For
