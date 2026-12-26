@@ -126,6 +126,13 @@ def test_excel_download_boundaries(count):
                 assert _read_part(BytesIO(archive.read("items-002.xlsx"))) == tags[10000:]
 
 
+def test_streaming_large_worksheet(monkeypatch):
+    monkeypatch.setattr("zipfile.ZIP64_LIMIT", 50_000)
+    tags = [str(i) * 15_000 for i in range(10)]
+    with to_xlsx(["Tag"], ((tag,) for tag in tags), sheet_name="Items") as stream:
+        assert _read_part(stream) == tags
+
+
 def test_excel_download_checks_names_and_counts():
     for name in ("", "a.zip", "../part", "a" * 81, "CoM1", "lpt9", "NUL", None):
         rows = iter([(1,)])

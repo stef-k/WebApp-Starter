@@ -87,7 +87,8 @@ def _save_workbook(workbook, stream):
     # manifest on upgrade. Our sheets contain cells and formatting only.
     class TableWriter(ExcelWriter):
         def write_worksheet(self, ws):
-            with _close_after_write(self._archive.open(ws.path[1:], "w")) as entry:
+            # The XML size is unknown until the last row, and can exceed 2 GiB.
+            with _close_after_write(self._archive.open(ws.path[1:], "w", force_zip64=True)) as entry:
                 with _close_after_write(WorksheetWriter(ws, out=entry)) as writer:
                     writer.write()
             ws._rels = writer._rels
