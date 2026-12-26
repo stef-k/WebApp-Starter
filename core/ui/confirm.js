@@ -16,11 +16,16 @@ function property(form, key) {
     return Reflect.get(HTMLFormElement.prototype, key, form);
 }
 
-function valid(form, button) {
+// Image submitters are excluded from form.elements. Scan once for the whole
+// initial page, then recheck on opening and accepting the selected action.
+function imageForms() {
+    return new Set([...document.querySelectorAll('input[type="image"]')].map(image => image.form));
+}
+
+function valid(form, button, images = imageForms()) {
     if (!form || button.form !== form || !button.dataset.starterConfirm?.trim()) return false;
     if (property(form, 'method') !== 'post' || button.closest('fieldset:disabled')) return false;
-    // Image submitters are excluded from form.elements by browsers.
-    if ([...document.querySelectorAll('input[type="image"]')].some(image => image.form === form)) return false;
+    if (images.has(form)) return false;
     const controls = [...property(form, 'elements')];
     if (button.type === 'button') {
         return controls.every(control => control === button || control.type === 'hidden');
@@ -35,7 +40,10 @@ function snapshot(form, button) {
     const submitter = button.type === 'submit' ? button : undefined;
     const payload = [...new FormData(form, submitter)];
     const settings = ['action', 'method', 'target', 'enctype', 'noValidate'].map(key => property(form, key));
-    settings.push(button.type, button.formAction, button.formMethod, button.formTarget, button.formEnctype,
+    // Empty overrides and absent overrides can have identical DOM properties
+    // but send to different destinations.
+    settings.push(button.type, button.formAction, button.getAttribute('formaction'), button.formMethod,
+        button.getAttribute('formtarget'), button.getAttribute('formenctype'),
         button.formNoValidate, button.dataset.starterConfirm);
     return {form, button, submitter, settings, payload};
 }
@@ -142,10 +150,11 @@ function initialize() {
         const form = button.form;
         forms.set(form, forms.has(form) ? null : button);
     }
+    const images = imageForms();
     notice.hidden = true;
     for (const button of buttons) {
         const form = button.form;
-        if (forms.get(form) !== button || !button.disabled || !valid(form, button)) {
+        if (forms.get(form) !== button || !button.disabled || !valid(form, button, images)) {
             unavailable(button);
             continue;
         }
