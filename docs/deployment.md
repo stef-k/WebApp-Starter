@@ -100,6 +100,13 @@ or as an administrator with access to the private directory.
 & 'C:\Office\WebApp\webapp.exe' --data-dir 'C:\OfficeData\WebApp' --set-password
 ```
 
+When [database creation needs approval](running.md#confirm-database-creation),
+run the executable locally with the same `--data-dir` and without
+`--set-password` or `--non-interactive`. Check the path, approve only a new
+installation and verify the site. Stop this foreground run before enabling
+systemd or Task Scheduler. Unattended startup exits with status 2 if
+approval is still required, even after successful credential provisioning.
+
 Use the same paths and service identity for startup, backups and diagnostics.
 For another application choose distinct names, paths and port. Never point
 two instances at the same live data.

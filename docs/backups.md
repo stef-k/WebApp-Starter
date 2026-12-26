@@ -169,6 +169,14 @@ Never replace a live backup directory.
 
 ## Prove recovery in isolation
 
+For a business database restore, enable
+[`database.confirm_creation`](configuration.md#require-approval-for-a-new-database)
+in the test settings and run unattended as shown below. An existing
+restored database may lack `.database-initialized`. Normal database
+checks still apply. If the file disappears, stop and restore it again.
+Never approve a new empty database during recovery. Do not copy
+`.starter-setup.lock` from another installation.
+
 1. On a private test host, use the matching executable and a **new empty**
    data directory. Apply the [same private permissions](deployment.md#install-and-initialize)
    as the original. Copy the saved settings and applicable `auth.json` there.

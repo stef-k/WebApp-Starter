@@ -74,6 +74,26 @@ can change the port without repeating either database setting. Inventory
 rejects an override that disables its required database. Identity stays fixed
 in the app. An operator can translate existing scope labels.
 
+## Require approval for a new database
+
+For a deployment that must never create a business database unattended, set
+these defaults in `app/defaults.toml` before building. This also covers a
+mistyped or missing data folder. An override in `settings.toml` protects
+only the folder containing it. Merge keys into existing sections.
+
+```toml
+[features]
+# true enables the business database. false ignores confirm_creation.
+database = true
+
+[database]
+# true requires local approval for creation. false keeps automatic setup.
+confirm_creation = true
+```
+
+The default is `false`. See [first startup and recovery](running.md#confirm-database-creation)
+before enabling unattended startup.
+
 ## Application diagnostics
 
 Projects created with `create.py` enable logging in `app/defaults.toml`.
