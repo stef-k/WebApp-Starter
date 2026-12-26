@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+from threading import Thread
 import webbrowser
 from waitress import create_server
 from waitress.wasyncore import close_all
@@ -8,13 +9,25 @@ from .config import Settings, example_text, initialize
 from .security import first_run_auth
 from .setup import reserve_setup
 
+
+_BROWSER_GUIDANCE = "Could not open the browser. Open the printed URL manually."
+
+
 def _open_browser(url: str) -> None:
     try:
         if webbrowser.open(url):
             return
     except (OSError, webbrowser.Error):
         pass
-    print("Could not open the browser. Open the printed URL manually.", flush=True)
+    print(_BROWSER_GUIDANCE, flush=True)
+
+
+def _launch_browser(url: str) -> None:
+    # A foreground browser may wait for its own HTTP request or for the user to exit.
+    try:
+        Thread(target=_open_browser, args=(url,), daemon=True).start()
+    except RuntimeError:
+        print(_BROWSER_GUIDANCE, flush=True)
 
 
 def _shutdown(instance, channels, diagnostics, primary):
@@ -74,7 +87,7 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
         if open_browser is None:
             open_browser = server["open_browser"]
         if allow_prompt and open_browser:
-            _open_browser(url)
+            _launch_browser(url)
         instance.run()
     except BaseException as error:
         primary = error

@@ -32,8 +32,9 @@ Visitors use a browser. For other computers, configure
 
 By default, the server prints the local URL and data folder after successful
 setup. Set `server.open_browser = true` to also open the URL on the server
-computer. If launching the browser fails, the server stays up. Open the
-printed URL manually.
+computer. The server starts the browser in the background so it can serve
+requests immediately and shut down independently. If the browser fails
+to launch, the server stays up. Open the printed URL manually.
 
 | Launch example | Effect for this run |
 | --- | --- |

@@ -342,7 +342,7 @@ def test_confirm_creation_before_credentials_and_keep_restore_existing_only(proj
     args = ["--data-dir", str(data), "--open-browser"]
     active = data / "settings.toml"
     active.write_text("[features]\ndatabase=true\nlogging=true\n[database]\nconfirm_creation=true\n")
-    with patch("core.server.create_server") as listen, patch("webbrowser.open") as browser:
+    with patch("core.server.create_server") as listen, patch("core.server._launch_browser") as browser:
         with patch("builtins.input", return_value=""):
             assert main(args) == 2
         assert list(data.iterdir()) == [active]
