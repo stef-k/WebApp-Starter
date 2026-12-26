@@ -20,6 +20,24 @@ from werkzeug.security import generate_password_hash
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "Synthetic-Password-For-Test-Only"
 
+def check_unattended_setup(args, data):
+    root = data.parent
+    active = data / "settings.toml"
+    initial = active.read_bytes()
+    active.write_bytes(initial + b"[database]\nconfirm_creation=true\n")
+    blocked = subprocess.run(args + ["--non-interactive"], cwd=root, stdin=subprocess.DEVNULL,
+                             capture_output=True, timeout=15)
+    assert blocked.returncode == 2 and b"app.sqlite" in blocked.stderr, blocked
+    assert list(data.iterdir()) == [active]
+    active.write_bytes(initial)
+    # No default credential, no attempt to fetch hidden input in unattended CI.
+    refused = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+    assert refused.returncode == 2, refused.stderr
+    scheduled = subprocess.run(args + ["--non-interactive"], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+    assert scheduled.returncode == 2 and b"local setup" in scheduled.stderr
+    assert not (data / "auth.json").exists()
+    assert not (data / "app.sqlite").exists()
+
 def main():
     archives = list((ROOT / "release").glob("webapp-starter-*.zip" if sys.platform == "win32" else "webapp-starter-*.tar.gz"))
     assert len(archives) == 1, archives
@@ -41,13 +59,7 @@ def main():
         (data / "settings.toml").write_text(f"[server]\nport={port}\nopen_browser=true\n[features]\nauthentication=true\ndatabase=true\n", encoding="utf-8")
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         args = [str(binary), "--data-dir", str(data)]
-        # No default credential, no attempt to fetch hidden input in unattended CI.
-        refused = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
-        assert refused.returncode == 2, refused.stderr
-        scheduled = subprocess.run(args + ["--non-interactive"], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
-        assert scheduled.returncode == 2 and b"local setup" in scheduled.stderr
-        assert not (data / "auth.json").exists()
-        assert not (data / "app.sqlite").exists()
+        check_unattended_setup(args, data)
         # Synthetic local-only fixture (the actual CLI set-password implementation is unit-tested).
         (data / "auth.json").write_text(json.dumps({
             "password_hash": generate_password_hash(PASSWORD, method="scrypt"),

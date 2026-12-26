@@ -109,11 +109,28 @@ class Database:
             conn.rollback()
             raise
 
-    def prepare(self):
+    def check_existing(self) -> bool:
+        """Check storage before offering setup, without running migrations."""
         self._check_path()
-        if self.path.exists():
-            with self._connection(mode="rw", require_current=False) as conn:
-                self._migrate(conn)
+        if not self.path.exists():
+            return False
+        with self._connection(mode="ro", require_current=False):
+            return True
+
+    def prepare(self, *, create: bool | None = None):
+        """Apply the startup decision. None retains automatic provisioning."""
+        self._check_path()
+        existing = self.path.exists()
+        if create is True and existing:
+            raise ConfigError("Database appeared during setup. Inspect the data folder before restarting.")
+        if create is False or existing:
+            try:
+                with self._connection(mode="rw", require_current=False) as conn:
+                    self._migrate(conn)
+            except (ConfigError, sqlite3.Error) as exc:
+                if not self.path.exists():
+                    raise ConfigError(f"Database disappeared. Restore {self.path} before restarting.") from exc
+                raise
         else:
             fd, filename = tempfile.mkstemp(prefix=".database-", dir=self.settings.data_dir)
             os.close(fd)

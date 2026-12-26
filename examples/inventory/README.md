@@ -20,6 +20,24 @@ Use a directory writable by the intended server process (create it with appropri
 
 First start prompts for a local administrator password (at least 12 characters), hidden and repeated. The web server then starts, printing its URL and persistent data directory. Default is `http://127.0.0.1:5003/` on the host. Login is at `/login`; no credentials are initialized via the web. In named-account mode the initial username is `admin`; you can choose another before first run using the local `--set-password --username NAME` command.
 
+### Require approval before creating inventory.sqlite
+
+Inventory creates its database automatically by default. To require
+confirmation, merge this setting into the data folder's `settings.toml`
+before first launch. To cover new data folders too, set it in the
+inventory application's `app/defaults.toml` before building.
+
+```toml
+[database]
+# true requires local approval. false keeps automatic creation.
+confirm_creation = true
+```
+
+Run locally, verify the full path and type `yes` only for a new installation.
+Enter declines. If you expected existing inventory, stop and restore a
+verified backup. Complete this step before scheduling unattended startup.
+Setting a password alone does not approve database creation.
+
 ### Select the access mode
 
 The inventory example requires the business database and authentication. The truly no-login example is the base starter; disabling inventory authentication deliberately stops startup. For a single administrator with anonymous browsing:

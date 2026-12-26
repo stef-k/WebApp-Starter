@@ -252,6 +252,48 @@ Use `--backup` to create a checked snapshot under `backups/`. Keep a second
 copy off the server. Never copy a live SQLite file on its own. Check
 [restore steps](backups.md#prove-recovery-in-isolation) before cutover.
 
+### Confirm database creation
+
+Set [`database.confirm_creation = true`](configuration.md#require-approval-for-a-new-database)
+to require a person at the local console before creating the business
+database. This works with public sites, one password or named accounts.
+It does nothing when `features.database` is false.
+
+Start normally with your intended absolute `--data-dir`. Once the port is
+available, check the full database path. Approve an empty database only
+after checking the destination and backups. Type `y` or `yes` (case and
+surrounding spaces are ignored). Enter declines. The prompt accepts English
+answers only. Applications needing localized shortcuts such as Greek
+answers must decide how to support them before adopting this option.
+
+- A new folder, empty folder or valid `settings.toml` alone requires approval.
+  Credential setup follows approval if needed.
+- A folder prepared by `--set-password` also requires approval. Expect
+  `settings.toml`, matching `.initialized` and either `auth.json` with
+  `.auth-initialized` or `.starter-accounts.sqlite` with
+  `.accounts-initialized` and an enabled administrator. Only
+  `settings.example.toml` may also be present. The starter reuses valid
+  credentials. The warning matters because if every database trace has
+  disappeared, this folder can look just like an interrupted first setup.
+- An existing database goes through the normal identity, version and
+  migration checks without a creation prompt. A missing database with
+  markers, SQLite sidecars or unexpected files stops startup. Inspect the
+  folder and [restore a verified set](backups.md#prove-recovery-in-isolation)
+  or choose a separate empty directory for a genuinely new installation.
+
+Declining, interrupting the prompt, redirecting input or using
+`--non-interactive` when approval is needed exits with status 2 before
+setup. Run locally to retry. `--check-config` and `--backup` never grant
+approval. `--set-password` provisions or resets credentials independently.
+
+Startup and `--set-password` briefly reserve the folder with
+`.starter-setup.lock`. If another process is setting up, let it finish.
+If the lock remains, stop all processes using the folder, inspect the
+published files and remove only the abandoned lock directory once safe.
+A failed setup may leave files in place. Check them before retrying.
+Approval is never remembered for a later creation attempt. The lock is
+released before serving and does not coordinate running servers.
+
 ### Optional attachments
 
 For apps with attachment routes, set `uploads = true` alongside `database = true`

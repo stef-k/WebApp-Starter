@@ -4,6 +4,7 @@ from waitress import create_server
 from .bootstrap import create_app
 from .config import Settings, example_text, initialize
 from .security import first_run_auth
+from .setup import reserve_setup
 
 def _open_browser(url: str) -> None:
     try:
@@ -26,14 +27,15 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
     instance = create_server(dispatch, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
     diagnostics = None
     try:
-        first_run_auth(settings, allow_prompt=allow_prompt)
-        app = create_app(settings)
-        initialize(settings, reference=reference)
-        if settings.values["features"]["database"]:
-            app.extensions["starter_database"].prepare()
-        accounts = app.extensions.get("starter_accounts")
-        if accounts is not None:
-            accounts.retire_removed_scopes()
+        with reserve_setup(settings, allow_prompt=allow_prompt) as create:
+            first_run_auth(settings, allow_prompt=allow_prompt)
+            app = create_app(settings)
+            initialize(settings, reference=reference)
+            if settings.values["features"]["database"]:
+                app.extensions["starter_database"].prepare(create=create)
+            accounts = app.extensions.get("starter_accounts")
+            if accounts is not None:
+                accounts.retire_removed_scopes()
         diagnostics = app.extensions["starter_diagnostics"]
         diagnostics.activate(settings)
         diagnostics.event("INFO", "server", "startup", "ready")

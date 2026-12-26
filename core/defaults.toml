@@ -65,6 +65,8 @@ track_last_login = false
 [database]
 # Local business database filename ending .sqlite or .db; 1–81 stem characters (letters/digits/underscore/dot/hyphen, starting alphanumeric). Choose before first initialization; do not rename a live database.
 filename = "app.sqlite"
+# true requires local confirmation before creating the business database. false keeps automatic setup. Ignored when features.database is false.
+confirm_creation = false
 
 [paths]
 # Public asset folder relative to app/. Use forward slashes on all platforms. Must not overlap templates or private data; cannot be an absolute path or escape app/.
