@@ -2,6 +2,7 @@ from io import BytesIO
 from zipfile import ZipFile
 import math
 import sys
+import weakref
 from datetime import date
 import pytest
 from openpyxl import load_workbook
@@ -138,6 +139,25 @@ def test_excel_download_checks_names_and_counts():
     with pytest.raises(ExcelExportError):
         to_xlsx_download(["ID"], rows, basename="ids", row_count=1)
     assert next(rows) == (3,)
+
+
+def test_excel_download_releases_previous_part_before_reading_next(monkeypatch):
+    monkeypatch.setattr("core.excel.MAX_DATA_ROWS", 2)
+
+    class TrackedDate(date):
+        pass
+
+    def rows():
+        value = TrackedDate(2026, 1, 1)
+        reference = weakref.ref(value)
+        yield (value,)
+        del value
+        yield (None,)
+        assert reference() is None
+        yield (None,)
+
+    stream, _, _ = to_xlsx_download(["Date"], rows(), basename="dates", row_count=3)
+    stream.close()
 
 
 def test_excel_download_aborts_failed_archive(monkeypatch):
