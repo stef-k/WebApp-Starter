@@ -45,10 +45,10 @@ def _prepared(settings, names):
     return True
 
 
-def _classify(settings, files):
+def _classify(settings, files, *, reserved=False):
     try:
         database = Database(settings)
-        if database.check_existing():
+        if database.check_existing(reserved=reserved):
             return "existing"
         return "prepared" if _prepared(settings, set(files)) else "new"
     except (OSError, sqlite3.Error, ConfigError) as error:
@@ -92,17 +92,11 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
     try:
         current = load_settings(root=settings.resource_dir, data_dir=directory, _setup_reserved=True)
         after = _snapshot(directory)
-        if state == "existing":
-            # Even a read-only identity check can create or update WAL sidecars.
-            for suffix in ("-wal", "-shm"):
-                name = settings.values["database"]["filename"] + suffix
-                before.pop(name, None)
-                after.pop(name, None)
         if current != settings or before != after:
             raise ConfigError(f"Setup state changed. {_RECOVERY}")
         # Revalidate the actual credentials under the lock, even on filesystems
         # whose timestamp granularity could hide a same-size in-place change.
-        if not password_only and state != _classify(current, before):
+        if not password_only and state != _classify(current, before, reserved=True):
             raise ConfigError(f"Database state changed. {_RECOVERY}")
         yield None if password_only else state != "existing"
     finally:

@@ -109,12 +109,15 @@ class Database:
             conn.rollback()
             raise
 
-    def check_existing(self) -> bool:
-        """Check storage before offering setup, without running migrations."""
+    def check_existing(self, *, reserved: bool) -> bool:
+        """Check the path first and open existing storage only under the setup lock."""
         self._check_path()
         if not self.path.exists():
             return False
-        with self._connection(mode="ro", require_current=False):
+        if not reserved:
+            return True
+        # SQLite may need to roll back an interrupted write before reading identity.
+        with self._connection(mode="rw", require_current=False):
             return True
 
     def prepare(self, *, create: bool | None = None):

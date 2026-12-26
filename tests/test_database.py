@@ -1,6 +1,8 @@
 from pathlib import Path
 import shutil
 import sqlite3
+import subprocess
+import sys
 from unittest.mock import patch
 
 import pytest
@@ -180,6 +182,37 @@ def test_backup_including_wal_and_independent_restore(project, tmp_path):
         with store.read() as conn:
             assert conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
             assert [r["name"] for r in conn.execute("SELECT name FROM items ORDER BY id")] == expected
+
+def test_confirmed_installation_recovers_interrupted_write_before_auth(project):
+    _, data = project
+    (data / "settings.toml").write_text("[features]\ndatabase=true\n[database]\nconfirm_creation=true\n")
+    db = database(project)
+    db.prepare()
+    with db.write() as conn:
+        conn.execute("INSERT INTO items(name) VALUES ('saved')")
+    # Force dirty pages to disk, then interrupt the process before commit.
+    subprocess.run([sys.executable, "-c", """
+import os, sqlite3, sys
+conn = sqlite3.connect(sys.argv[1])
+conn.execute("PRAGMA cache_size=2")
+conn.execute("UPDATE items SET name='pending'")
+conn.execute("INSERT INTO items(name) VALUES (?)", ("x" * 100000,))
+os._exit(0)
+""", str(db.path)], check=True)
+    journal = Path(str(db.path) + "-journal")
+    assert journal.is_file()
+    lock = data / ".starter-setup.lock"
+
+    def check_recovered(settings, *, allow_prompt):
+        assert not allow_prompt and lock.is_dir()
+        with db.read() as conn:
+            assert [r["name"] for r in conn.execute("SELECT name FROM items")] == ["saved"]
+
+    with patch("core.server.create_server") as listen, patch("core.server.first_run_auth", check_recovered):
+        run(db.settings, allow_prompt=False)
+        listen.return_value.run.assert_called_once()
+    assert not lock.exists()
+
 
 def test_failing_initial_migration_leaves_no_database(project):
     root, _ = project
