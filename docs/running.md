@@ -110,6 +110,13 @@ restore it from backup. To validate settings and routes after initial setup,
 pass `--check-config` with your usual data directory. The check neither starts
 the server nor migrates data.
 
+In named-account mode, `--check-config` exits with code 2 if the account
+database has SQLite sidecars (`-wal`, `-shm` or `-journal`). Even a read-only
+SQLite connection can change these files. Stop the service and retry the
+check. If files remain after an interruption, use normal startup for SQLite
+recovery, stop the app cleanly and check again. Keep the database and its
+sidecars together. Never delete them to force a check.
+
 ## Optional authentication
 
 The same application can support three access modes: public (authentication disabled), a shared administrator password (anonymous browsing optional), or named accounts with fixed roles. Choose supported modes in the app defaults and administrator settings. A business app may require particular features or modes and reject an incompatible override. A private shared-password site can also require authentication for every page.

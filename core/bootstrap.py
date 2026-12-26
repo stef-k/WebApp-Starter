@@ -63,7 +63,9 @@ def _without_images(value, *, image_url=None):
     """Disabled installations never invoke an application image resolver."""
     return richtext(value)
 
-def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
+def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None,
+               check_only: bool = False) -> Flask:
+    """Build the app. Configuration checks require a standalone account store."""
     app = StarterApp("webapp_starter", static_folder=None, template_folder=None)
     app.extensions["starter_diagnostics"] = Diagnostics()
     app.extensions["starter_messages"] = settings.messages
@@ -82,7 +84,7 @@ def create_app(settings: Settings, *, register: Callable[[Flask], None] | None =
     app.jinja_env.globals.update(accounts_mode=accounts_mode, current_account=current_account,
                                  has_role=has_role, has_scope=has_scope, is_authenticated=is_authenticated)
     if settings.values["features"]["authentication"]:
-        init_auth(app, settings)
+        init_auth(app, settings, check_only=check_only)
     if settings.values["features"]["database"]:
         from .database import Database
         app.extensions["starter_database"] = Database(settings)

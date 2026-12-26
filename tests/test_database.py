@@ -404,6 +404,44 @@ def test_password_provisioning_and_confirmation_are_separate(project, mode, monk
     assert not lock.exists() and (data / "app.sqlite").is_file()
 
 
+def test_config_check_preserves_pending_account_wal(project, capsys):
+    from core.accounts import Accounts
+    from main import main
+
+    _, data = project
+    (data / "settings.toml").write_text('[features]\nauthentication=true\n[authentication]\nmode="accounts"\n')
+    store = Accounts(load_settings(data_dir=data))
+    store.setup("admin", "Synthetic-password-for-tests")
+    # Leave a committed change in the WAL without a final checkpoint.
+    subprocess.run([sys.executable, "-c", """
+import os, sqlite3, sys
+conn = sqlite3.connect(sys.argv[1])
+assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+conn.execute("UPDATE accounts SET notes='saved'")
+conn.commit()
+os._exit(0)
+""", str(store.path)], check=True)
+    args = ["--data-dir", str(data)]
+
+    def files():
+        return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in data.iterdir()}
+
+    for remove_shm in (False, True):
+        if remove_shm:
+            Path(str(store.path) + "-shm").unlink()
+        before = files()
+        assert main(args + ["--check-config"]) == 2
+        assert "normal startup" in capsys.readouterr().err
+        assert files() == before
+    with patch("core.server.create_server"):
+        assert main(args + ["--non-interactive"]) == 0
+    conn = sqlite3.connect(store.path)
+    try:
+        assert conn.execute("SELECT notes FROM accounts").fetchall() == [("saved",)]
+    finally:
+        conn.close()
+
+
 def test_fresh_setup_rechecks_state_and_preserves_partial_files(project, monkeypatch, capsys):
     from main import main
 

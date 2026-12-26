@@ -105,7 +105,7 @@ class Accounts:
             raise ConfigError("Account database upgrade pending. Back up the data and start the server normally.")
 
     @contextmanager
-    def _connection(self, write=False, *, allow_previous=False, preflight=False):
+    def _connection(self, write=False, *, allow_previous=False, preflight=False, require_standalone=False):
         self._check_path()
         if not self.path.exists():
             raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
@@ -114,6 +114,10 @@ class Accounts:
         # A regular read-only open can create WAL sidecars. Only inspect a
         # standalone file this way, never live queries or uncheckpointed WAL data.
         before = self._standalone_state() if preflight and not write else None
+        if require_standalone and before is None:
+            raise ConfigError("Cannot check account storage without changing SQLite sidecars. "
+                              "Stop the service, use normal startup for recovery, then stop and recheck. "
+                              "Do not delete the sidecars.")
         if before is not None:
             uri += "&immutable=1"
         conn = sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
@@ -138,8 +142,9 @@ class Accounts:
         if not conn.execute("SELECT 1 FROM accounts WHERE enabled=1 AND role='admin'").fetchone():
             raise ConfigError("Account database has no enabled administrator; restore a valid backup")
 
-    def validate(self, *, allow_previous=False):
-        with self._connection(allow_previous=allow_previous, preflight=True) as conn:
+    def validate(self, *, allow_previous=False, require_standalone=False):
+        with self._connection(allow_previous=allow_previous, preflight=True,
+                              require_standalone=require_standalone) as conn:
             self._require_admin(conn)
 
     def prepare(self):
