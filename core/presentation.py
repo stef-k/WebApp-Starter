@@ -40,7 +40,7 @@ def _error_text(error):
             return error.name, error.description
         suffix = ""
     standard = default_exceptions.get(error.code)
-    if error.code != 500 and (standard is None or error.description != standard.description):
+    if error.code != 500 and error.description and (standard is None or error.description != standard.description):
         message = error.description
     else:
         message = starter_text(f"error.message{suffix}")

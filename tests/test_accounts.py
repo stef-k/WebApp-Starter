@@ -495,6 +495,7 @@ def test_last_login_storage_failure_does_not_prevent_login(tmp_path, caplog):
 
 def test_greek_account_journey_and_error_pages(tmp_path):
     from flask import abort, render_template, render_template_string
+    from werkzeug.exceptions import HTTPException
 
     from core.locales import ENGLISH, read_overrides
     from core.pagination import paginate
@@ -514,7 +515,11 @@ def test_greek_account_journey_and_error_pages(tmp_path):
     settings = load_settings(root=root, data_dir=data)
     Accounts(settings).setup("admin", PWD)
 
+    class UnlistedStatus(HTTPException):
+        code = 499
+
     def register(app):
+        app.add_url_rule("/unlisted", "unlisted", UnlistedStatus)
         app.add_url_rule("/custom", "custom", lambda: abort(403, description="Application advice"))
         app.add_url_rule("/unusual", "unusual", lambda: abort(418))
 
@@ -541,6 +546,7 @@ def test_greek_account_journey_and_error_pages(tmp_path):
     assert "Η σελίδα δεν βρέθηκε" in client.get("/missing").text
     assert "Application advice" in client.get("/custom").text
     assert "Μη διαθέσιμη σελίδα" in client.get("/unusual").text
+    assert "Η σελίδα δεν είναι διαθέσιμη." in client.get("/unlisted").text
     (settings.template_dir / "base.html").write_text('{% include "missing.html" %}')
     app.jinja_env.cache.clear()
     response = post(client, "/missing")
