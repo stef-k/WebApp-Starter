@@ -30,6 +30,7 @@ def test_offline_copy_has_its_own_identity(tmp_path):
     locales = source / "app/locales"
     locales.mkdir()
     shutil.copyfile(source / "examples/locales/el.toml", locales / "el.toml")
+    (locales / "fr.toml").hardlink_to(source / "examples/locales/el.toml")
     (locales / "EL.toml.bak").write_text("private")
     (source / "run.sh").chmod(0o644)
     name = 'Πωλήσεις "Α" & <Β>'
@@ -43,6 +44,9 @@ def test_offline_copy_has_its_own_identity(tmp_path):
     assert (project / "core/ui/table-search.js").is_file()
     assert list((project / "app/locales").iterdir()) == [project / "app/locales/el.toml"]
     assert (project / "app/locales/el.toml").read_bytes() == (project / "examples/locales/el.toml").read_bytes()
+    (source / "app/defaults.toml").write_text('[app]\nlocale="fr"')
+    with pytest.raises(ConfigError, match="Missing regular translation file: .*fr.toml"):
+        load_settings(root=source, data_dir=tmp_path / "fresh")
     first = load_settings(root=project)
     second = load_settings(root=tmp_path / "Second")
     assert first.data_dir != second.data_dir
