@@ -7,7 +7,7 @@ an application context and a request context. Standalone Python functions
 below work without either. You can import only what you use.
 
 [Utilities](#everyday-utilities) · [Settings](#settings-and-storage) ·
-[Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
+[Messages](#starter-messages) · [Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
 [Templates](#jinja-and-forms) · [Uploads](#private-attachments) ·
 [Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) ·
 [Word](#word-documents)
@@ -33,6 +33,26 @@ display = format_date(created, "%d/%m/%Y")
 | `format_file_size(size)` | Text in bytes or binary units with up to one decimal place. A negative or noninteger byte count raises `ValueError`. |
 | `utc_now()` | Timezone-aware UTC datetime. Use `.isoformat()` for a timestamp with an explicit offset. |
 | `format_date(value, pattern="%Y-%m-%d")` | Calls `strftime` on a date or datetime. Supply an explicit pattern for other formats. Convert timezones before formatting. |
+
+## Starter messages
+
+Use an active Flask application context in Python or call the same helper
+directly in a Jinja template.
+
+```python
+from core.helpers import starter_text
+
+label = starter_text("pagination.summary", page=2, pages=5)
+```
+
+```jinja
+<p>{{ starter_text("pagination.summary", page=2, pages=5) }}</p>
+```
+
+The result is plain text such as `Page 2 of 5`. Let Jinja escape it.
+An unknown key raises `KeyError`. Missing or surplus named arguments raise
+`ValueError`. See [supported keys](presentation.md#supported-keys) and the
+[Greek example](presentation.md#change-the-language-of-the-shared-ui).
 
 ## Report a failure
 

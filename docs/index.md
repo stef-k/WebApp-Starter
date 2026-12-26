@@ -34,7 +34,7 @@ or build an executable of your own.
 - [Build, test and package](development.md) covers project identity, configuration and source layout.
 - [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
-- [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation and themes.
+- [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation, themes and [UI languages](presentation.md#change-the-language-of-the-shared-ui).
 - [Private attachments](uploads.md) covers local uploads, record ownership and automatic cleanup.
 - [Rich text](richtext.md) covers the offline editor, storage, [equipment reports with photos](richtext.md#add-images-to-an-equipment-report) and HTML display.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
