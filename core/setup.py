@@ -7,6 +7,7 @@ import sys
 from . import security
 from .accounts import Accounts
 from .config import ConfigError, Settings, SETUP_LOCK, load_settings, read_utf8, setup_busy
+from .console import announce
 from .database import Database
 
 _RECOVERY = "Inspect the data folder, restore a verified set or choose a separate empty directory."
@@ -71,8 +72,8 @@ def _classify(settings, files, *, reserved=False):
 
 def _confirm(path, state, allow_prompt):
     if state == "prepared":
-        print("Credentials exist but setup may be incomplete. Check your destination and backup.", file=sys.stderr)
-    print(f"Create a new empty database at {path}?", file=sys.stderr, flush=True)
+        announce("Credentials exist but setup may be incomplete. Check your destination and backup.", error=True)
+    announce(f"Create a new empty database at {path}?", error=True)
     if allow_prompt and security.interactive_console():
         try:
             print("Confirm [y/N]: ", end="", file=sys.stderr, flush=True)
@@ -120,4 +121,4 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
         except OSError as exc:
             if primary is None:
                 raise setup_busy(directory) from exc
-            print(setup_busy(directory), file=sys.stderr)
+            announce(setup_busy(directory), error=True)

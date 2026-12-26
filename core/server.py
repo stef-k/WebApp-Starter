@@ -6,6 +6,7 @@ from waitress.wasyncore import close_all
 
 from .bootstrap import create_app
 from .config import Settings, example_text, initialize
+from .console import announce
 from .security import first_run_auth
 from .setup import reserve_setup
 
@@ -19,7 +20,7 @@ def _open_browser(url: str) -> None:
             return
     except (OSError, webbrowser.Error):
         pass
-    print(_BROWSER_GUIDANCE, flush=True)
+    announce(_BROWSER_GUIDANCE)
 
 
 def _launch_browser(url: str) -> None:
@@ -27,7 +28,7 @@ def _launch_browser(url: str) -> None:
     try:
         Thread(target=_open_browser, args=(url,), daemon=True).start()
     except RuntimeError:
-        print(_BROWSER_GUIDANCE, flush=True)
+        announce(_BROWSER_GUIDANCE)
 
 
 def _shutdown(instance, channels, diagnostics, primary):
@@ -82,8 +83,8 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
         if ":" in display_host:
             display_host = f"[{display_host}]"
         url = f"http://{display_host}:{server['port']}/"
-        print(f"Serving at {url} (HTTP)", flush=True)
-        print(f"Settings: {settings.data_dir}", flush=True)
+        announce(f"Serving at {url} (HTTP)")
+        announce(f"Settings: {settings.data_dir}")
         if open_browser is None:
             open_browser = server["open_browser"]
         if allow_prompt and open_browser:
