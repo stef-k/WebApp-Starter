@@ -137,6 +137,10 @@ See [transactions](development.md#database-transactions) and
 
 ## Paginate a filtered list
 
+If the page already contains all authorized rows, use
+[`bindTableSearch(input, container, notice, options)`](presentation.md#filter-a-fully-loaded-table)
+for instant browser filtering. Call the returned object's `refresh()` after row changes.
+
 Append this route to `examples/inventory/app/routes.py` in a fresh source project.
 Build the [inventory application](development.md#an-independent-example-equipment-inventory)
 after adding both files.
