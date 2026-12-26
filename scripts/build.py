@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core.config import example_text, load_settings  # noqa: E402
+from core.locales import declared_locales, read_overrides  # noqa: E402
+
 
 def copy_guides(package: Path) -> None:
     """Include only the documented offline files shared with the initializer."""
@@ -50,7 +52,10 @@ def main():
         "--specpath", str(ROOT / "build"), str(ROOT / "main.py"),
     ]
     paths = settings.defaults["paths"]
-    resources = ("core/defaults.toml", "core/templates", "core/ui", "app/defaults.toml",
+    for path in declared_locales(ROOT):
+        read_overrides(path)
+        command += ["--add-data", f"{path}:app/locales"]
+    resources = ("core/defaults.toml", "core/english.toml", "core/templates", "core/ui", "app/defaults.toml",
                  "app/settings-help.toml", "app/migrations",
                  Path("app") / paths["static"], Path("app") / paths["templates"])
     for relative in resources:

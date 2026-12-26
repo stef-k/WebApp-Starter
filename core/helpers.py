@@ -7,6 +7,13 @@ from uuid import uuid4
 
 from flask import Response, current_app, send_file
 
+from .locales import format_message
+
+
+def starter_text(key: str, /, **values) -> str:
+    """Format a built-in message for this Flask app. Templates escape the plain result."""
+    return format_message(current_app.extensions["starter_messages"], key, values)
+
 
 def generate_id() -> str:
     """Return a random UUID4 as 32 lowercase hexadecimal characters."""

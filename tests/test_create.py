@@ -27,6 +27,10 @@ def test_offline_copy_has_its_own_identity(tmp_path):
         shutil.copyfile(ROOT / path, source / path)
     (source / "app/settings.toml").write_text("private")
     (source / "app/static/secret.txt").write_text("private")
+    locales = source / "app/locales"
+    locales.mkdir()
+    shutil.copyfile(source / "examples/locales/el.toml", locales / "el.toml")
+    (locales / "EL.toml.bak").write_text("private")
     (source / "run.sh").chmod(0o644)
     name = 'Πωλήσεις "Α" & <Β>'
     script = source / "create.py"
@@ -36,6 +40,8 @@ def test_offline_copy_has_its_own_identity(tmp_path):
         result = create(script, tmp_path, folder, "--name", name)
         assert result.returncode == 0, result.stderr
     project = tmp_path / "Office Orders"
+    assert list((project / "app/locales").iterdir()) == [project / "app/locales/el.toml"]
+    assert (project / "app/locales/el.toml").read_bytes() == (project / "examples/locales/el.toml").read_bytes()
     first = load_settings(root=project)
     second = load_settings(root=tmp_path / "Second")
     assert first.data_dir != second.data_dir

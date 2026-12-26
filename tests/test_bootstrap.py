@@ -318,3 +318,57 @@ def test_broken_layout_keeps_http_semantics(project, tmp_path):
     assert busy.content_length == len(busy.data) and busy.content_type == "text/html; charset=utf-8"
     assert busy.cache_control.no_store and "private" not in busy.text and "trying again" in busy.text
     assert client.get("/custom").json == {"message": "custom"}
+
+
+def test_locales_checked_before_startup(project, tmp_path, monkeypatch, capsys):
+    from main import main
+
+    monkeypatch.setattr("core.config.resources", lambda: project)
+    data = tmp_path / "fresh"
+    default = project / "app/defaults.toml"
+    locales = project / "app/locales"
+    locales.mkdir()
+    default.write_text('[app]\nlocale="../el"')
+    with pytest.raises(ConfigError, match="app.locale"):
+        load_settings(root=project, data_dir=data)
+    default.write_text('[app]\nlocale="el-GR"')
+    (locales / "el.toml").write_text("")
+    (locales / "EL-gr.toml").write_text("")
+    with pytest.raises(ConfigError, match="el-GR.toml"):
+        load_settings(root=project, data_dir=data)
+    (locales / "EL-gr.toml").unlink()
+    for bad in ('[unknown]', 'nav.home=""', 'nav.home=1', 'nav.extra="private"', 'nav.home="private',
+                'pagination.summary="{page}"', 'pagination.summary="{page} {pages} {pages}"',
+                'pagination.summary="{page!r} {pages}"', 'pagination.summary="{page:} {pages}"',
+                'pagination.summary="{page.real} {pages}"', 'pagination.summary="{page[0]} {pages}"'):
+        (locales / "el-GR.toml").write_text(bad)
+        assert main(["--check-config", "--data-dir", str(data)]) == 2
+        error = capsys.readouterr().err
+        assert "el-GR.toml" in error and "private" not in error
+    assert not data.exists()
+
+
+def test_starter_text_isolated_per_application(project, tmp_path):
+    from core.helpers import starter_text
+
+    locales = project / "app/locales"
+    locales.mkdir()
+    (locales / "en.toml").write_text('nav.home="Start"')
+    (locales / "de.toml").write_text('malformed')
+    english = create_app(settings(project, tmp_path))
+    (locales / "de.toml").write_text('pagination.summary="{pages} total, page {page}"')
+    (project / "app/defaults.toml").write_text('[app]\nlocale="de"')
+    other = create_app(settings(project, tmp_path), register=lambda _: None)
+    with english.app_context():
+        assert starter_text("nav.home") == "Start"
+        with pytest.raises(KeyError):
+            starter_text("nav.extra")
+        with pytest.raises(ValueError):
+            starter_text("nav.home", extra=0)
+        with pytest.raises(ValueError):
+            starter_text("pagination.summary", page=2)
+    with other.app_context():
+        assert starter_text("nav.home") == "Home"
+        assert starter_text("pagination.summary", page=2, pages=5) == "5 total, page 2"
+    with pytest.raises(RuntimeError):
+        starter_text("nav.home")

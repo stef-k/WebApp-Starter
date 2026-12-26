@@ -15,6 +15,8 @@
 id = "webapp-starter"
 # Application display name. Non-empty string; administrators may override it.
 name = "Web App Starter"
+# Starter UI language. Use "en" or a bundled locale (2–3 lowercase ASCII letters, optionally followed by a hyphen and two uppercase letters, e.g. "el" or "pt-BR").
+locale = "en"
 
 [app.settings]
 # Text shown on the dynamic About page; string, editable without recompiling.
