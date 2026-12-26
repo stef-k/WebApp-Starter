@@ -83,6 +83,7 @@ defines a component. For example, `home` in `[nav]` becomes
 | `[nav]` | `skip`, `main`, `toggle`, `home`, `theme`, `auto`, `light`, `dark` |
 | `[auth]` | `login`, `logout`, `account_login`, `admin_login`, `username`, `password`, `change_password`, `change_help`, `current_password`, `new_password`, `password_help`, `repeat_password`, `invalid_password`, `invalid_credentials`, `throttled`, `disabled`, `csrf` |
 | `[form]` | `save`, `cancel`, `edit`, `delete` |
+| `[confirm]` | `title`, `accept`, `cancel`, `close`, `unavailable` |
 | `[role]` | `admin`, `editor`, `viewer` |
 | `[accounts]` | `manage`, `create`, `edit`, `delete`, `delete_heading`, `delete_help`, `reset`, `reset_heading`, `reset_help`, `role_help`, `region`, `display_name`, `display_help`, `role`, `scopes`, `scopes_help`, `none`, `notes`, `notes_help`, `last_login`, `no_login`, `status`, `enabled`, `disabled`, `sessions`, `actions`, `created`, `updated`, `deleted`, `password_reset` |
 | `[validation]` | `username`, `password`, `display_name`, `notes_text`, `notes_length`, `scopes`, `unknown_scope`, `admin`, `role`, `duplicate`, `conflict`, `last_admin`, `status`, `current_password`, `mismatch` |
@@ -160,6 +161,117 @@ enabled. Uncategorised messages use the info alert. Other supported categories
 are `info`, `warning` and `error`. Set `submit` for custom button text and
 `destructive = true` only for destructive confirmations.
 
+## Confirm a POST with one shared dialog
+
+Include `{% include "components/confirm.html" %}` once, outside the forms.
+It uses the layout's local Bootstrap CSS and bundle, and loads
+`/_starter/confirm.js`. Each action needs its own POST form and a disabled
+button with a nonblank `data-starter-confirm` description. Keep the
+attribute quoted and let Jinja escape the value. The dialog displays text.
+
+| Button | Form requirements | Confirmed submission |
+| --- | --- | --- |
+| `type="button"` | Only hidden fields and this trigger. Nest it or use `form="form-id"`. | Hidden fields only. |
+| `type="submit"` | This button is the only submitter. Editable controls are allowed. | Native validation and the original submitter, including its name and value. |
+
+Use `data-confirm-title`, `data-confirm-accept` and `data-confirm-cancel` to
+override **Confirm action**, **Confirm** and **Cancel**. The language
+catalog supplies the defaults. Include `data-confirm-danger` for red
+destructive styling. Omit it for a primary action.
+
+### Try both modes offline
+
+In a fresh generated project with a new data directory, set
+`authentication = true` and `database = true` under the existing
+`[features]` in `app/defaults.toml`. Keep password mode. Save this as
+`app/migrations/0002_samples.sql` to seed two disposable items.
+
+```sql
+INSERT INTO items (id, name) VALUES (1, 'Desk'), (2, 'Printer');
+```
+
+Append to the generated `app/routes.py`, keeping its original imports.
+
+```python
+from flask import abort, redirect, request
+from core.database import get_database
+
+@routes.get("/samples")
+@roles_required("admin")
+def samples():
+    with get_database().read() as conn:
+        rows = conn.execute("SELECT id, name FROM items ORDER BY id").fetchall()
+    return render_template("samples.html", rows=rows)
+
+@routes.post("/samples/<int:item_id>/delete")
+@roles_required("admin")
+def delete_sample(item_id):
+    if item_id == 2 and (request.form.get("action") != "delete"
+                         or not request.form.get("reason", "").strip()):
+        abort(400)
+    with get_database().write() as conn:
+        result = conn.execute("DELETE FROM items WHERE id = ? AND name = ?",
+                              (item_id, request.form["original_name"]))
+        if result.rowcount != 1:
+            abort(409)
+    return redirect("/samples", code=303)
+```
+
+Save this as `app/templates/samples.html`. The two demo IDs illustrate
+different workflows. A real application would choose the controls and
+server checks according to its business rules.
+
+```jinja
+{% extends "base.html" %}
+{% block content %}
+  <h1>Sample items</h1>
+  {% include "components/confirm.html" %}
+  {% for row in rows %}
+    <form method="post" id="delete-{{ row.id }}" class="mt-3"
+          action="{{ url_for('application.delete_sample', item_id=row.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="original_name" value="{{ row.name }}">
+      {% if row.id == 2 %}
+        <label>Reason <input class="form-control" required name="reason"></label>
+        <button type="submit" class="btn btn-danger" disabled name="action" value="delete"
+                data-starter-confirm="Delete {{ row.name }}?" data-confirm-danger>
+          Delete {{ row.name }}
+        </button>
+      {% endif %}
+    </form>
+    {% if row.id != 2 %}
+      <button type="button" class="btn btn-danger" disabled form="delete-{{ row.id }}"
+              data-starter-confirm="Delete {{ row.name }}?" data-confirm-title="Remove item"
+              data-confirm-accept="Delete" data-confirm-cancel="Keep" data-confirm-danger>
+        Delete {{ row.name }}
+      </button>
+    {% endif %}
+  {% else %}
+    <p>No items left.</p>
+  {% endfor %}
+{% endblock %}
+```
+
+Start the app, set the administrator password, sign in and open `/samples`.
+Choose **Delete Desk** and press Escape. Focus returns to the button.
+Try **Delete Printer** without a reason, then enter a reason and press
+Enter. The dialog focuses **Cancel**. Tab to **Confirm** and press Enter.
+Only Desk should remain after a reload. To test a package, build with
+`python scripts/build.py` and run the extracted executable with a fresh
+`--data-dir`. The dialog works offline.
+
+### Failure and recovery
+
+Missing JavaScript or Bootstrap leaves the buttons disabled and a reload
+notice visible. A changed target or payload during confirmation stops the
+action. Reload and verify the current record before proceeding. Keep server
+authorization, CSRF, input checks and conflict handling in the route.
+Use the inventory example's separate server confirmation page if the
+action must also work without JavaScript.
+
+Use initially rendered forms and normal browser submissions. This helper
+does not cover direct `form.submit()`, DOM replacement or background requests.
+
 ## Replace the layout
 
 Supply `app/templates/base.html` with your own HTML, title and content
@@ -175,11 +287,12 @@ Keep its `data-app` equal to `app.id` when cloning the demo. Pages share a
 `theme:<app.id>` browser storage entry on the same origin. Auto follows
 system changes. Blocked storage leaves a working per-page selector.
 
-Reserve the `starter_ui` endpoint and these eight public files under
+Reserve the `starter_ui` endpoint and these public files under
 `/_starter/`. The base layout loads Bootstrap CSS and JavaScript,
 `starter.css`, `theme.js` and `editor-loader.js` even on the login page.
 The editor loads `editor.js`, `editor-images.js` and `tiptap.min.js`
-when an eligible field appears. The two Bootstrap filenames are
+when an eligible field appears. The confirmation component loads `confirm.js`.
+The two Bootstrap filenames are
 `bootstrap.min.css` and `bootstrap.bundle.min.js`.
 
 Application static files still require login on private sites.
