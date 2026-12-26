@@ -23,7 +23,10 @@ def declared_locales(root: Path, selected=None):
     for path in entries:
         if selected is not None and path.name != f"{selected}.toml":
             continue
-        if path.suffix == ".toml" and LOCALE.fullmatch(path.stem) and stat.S_ISREG(path.lstat().st_mode):
+        if path.suffix != ".toml" or not LOCALE.fullmatch(path.stem):
+            continue
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
             yield path
 
 
