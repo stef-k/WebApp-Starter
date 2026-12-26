@@ -9,7 +9,7 @@ import sys
 from unittest.mock import Mock
 
 import pytest
-from flask import abort, g
+from flask import abort, stream_template_string
 
 from core import diagnostics, server
 from core.bootstrap import create_app
@@ -105,15 +105,20 @@ def test_error_boundary(tmp_path, serving, caplog):
 
     @other.errorhandler(500)
     def custom(error):
-        return getattr(g, "starter_error_reference", None) or "empty", 500, {"X-Custom": "ok"}
+        nested = other.test_client().get("/missing")
+        assert nested.status_code == 404 and "Reference" not in nested.text
+        body = stream_template_string("{{ g.starter_error_reference|default('empty', true) }}")
+        return body, 500, {"X-Custom": "ok"}
 
     client = other.test_client()
-    failure = client.get("/private")
-    assert failure.headers["X-Custom"] == "ok"
-    assert client.get("/abort").text == "empty"
+    with other.app_context():
+        failure = client.get("/private")
+        assert failure.headers["X-Custom"] == "ok"
+        custom_event, = events(tmp_path / "other")
+        assert failure.text == custom_event["reference"] != record["reference"]
+        assert client.get("/abort").text == "empty"
     assert client.get("/handled").status_code == 422
-    custom_event, = events(tmp_path / "other")
-    assert failure.text == custom_event["reference"] != record["reference"]
+    assert events(tmp_path / "other") == [custom_event]
     assert events(tmp_path) == [record]
     assert not caplog.records
 
@@ -125,6 +130,31 @@ def test_error_boundary(tmp_path, serving, caplog):
     register(disabled)
     assert "Reference" not in disabled.test_client().get("/private").text
     assert "RuntimeError" in caplog.text and not (tmp_path / "disabled/logs").exists()
+
+
+def test_error_references_in_shared_app_context(tmp_path, serving):
+    from jinja2 import DictLoader
+
+    app = serving(configured(tmp_path))
+
+    @app.get("/broken")
+    def broken():
+        raise RuntimeError("private")
+
+    with app.app_context():
+        client = app.test_client()
+        failed = client.get("/broken")
+        missing = client.get("/missing")
+        app.jinja_loader = DictLoader({})
+        app.jinja_env.cache.clear()
+        fallback = client.get("/missing")
+
+    dispatch, render = events(tmp_path)
+    assert failed.status_code == 500 and dispatch["reference"] in failed.text
+    assert missing.status_code == 404 and "Reference" not in missing.text
+    assert fallback.status_code == 404 and render["reference"] in fallback.text
+    assert dispatch["reference"] != render["reference"]
+    assert (dispatch["operation"], render["operation"]) == ("request", "error_page")
 
 
 def test_handled_failure_and_validation(tmp_path, serving):
