@@ -28,6 +28,7 @@ disabled = "Authentication is required for this route but is disabled."
 csrf = "Missing or invalid CSRF token."
 
 [form]
+saving = "Saving…"
 save = "Save"
 cancel = "Cancel"
 edit = "Edit"
