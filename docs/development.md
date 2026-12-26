@@ -432,6 +432,12 @@ For a report over 10,000 rows, use the separate
 [complete Excel download helper](helpers.md#complete-excel-downloads).
 In inventory, the export includes all matching pages, in the chosen order.
 
+The starter writes each plain worksheet directly into its workbook ZIP
+entry so failed exports leave no temporary worksheet XML on disk. This uses
+the writer and cell cleanup internals of pinned openpyxl 3.1.5. When
+upgrading it, rerun `python -m pytest tests/test_excel.py` and check
+workbook readback, failure cleanup and memory use across parts.
+
 ## CSV utility
 
 Use `core.csv_export.to_csv(headers, rows)` for data interchange. The caller

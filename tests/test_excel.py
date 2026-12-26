@@ -176,3 +176,35 @@ def test_excel_download_aborts_failed_archive(monkeypatch):
     with pytest.raises(OSError, match="archive failed"):
         to_xlsx_download(["ID"], [(1,), (2,)], basename="ids")
     assert output.closed
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_worksheet_failure_leaves_no_scratch_file(tmp_path, monkeypatch, split):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    monkeypatch.setattr("core.excel.MAX_DATA_ROWS", 1)
+    open_member = ZipFile.open
+    failure = OSError("worksheet write failed")
+    sheets = 0
+
+    def fail(data):
+        raise failure
+
+    def fail_during_sheet(archive, name, mode="r", **kwargs):
+        nonlocal sheets
+        member = open_member(archive, name, mode, **kwargs)
+        filename = name if isinstance(name, str) else name.filename
+        if mode == "w" and filename.startswith("xl/worksheets/"):
+            sheets += 1
+            if sheets == (2 if split else 1):
+                member.write = fail
+        return member
+
+    monkeypatch.setattr(ZipFile, "open", fail_during_sheet)
+    row = ("private" * 3000,)
+    with pytest.raises(OSError) as exc:
+        if split:
+            to_xlsx_download(["ID"], [("first",), row], basename="ids")
+        else:
+            to_xlsx(["ID"], [row])
+    assert exc.value is failure
+    assert not list(tmp_path.iterdir())

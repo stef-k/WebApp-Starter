@@ -4,11 +4,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sized
-from datetime import date, datetime
+from contextlib import contextmanager, suppress
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import BytesIO
 from itertools import islice
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from .export_data import INVALID_XML, MAX_COLUMNS, MAX_DATA_ROWS, ordered_items
 
@@ -64,6 +65,39 @@ def _headers(headers):
     return names
 
 
+@contextmanager
+def _close_after_write(resource):
+    """XML and ZIP writers can fail again while finalizing a failed write."""
+    try:
+        yield resource
+    except BaseException:
+        with suppress(Exception):
+            resource.close()
+        raise
+    else:
+        resource.close()
+
+
+def _save_workbook(workbook, stream):
+    """Stream plain tables directly into XLSX, without openpyxl's temporary XML."""
+    from openpyxl.worksheet._writer import WorksheetWriter
+    from openpyxl.writer.excel import ExcelWriter
+
+    # Pinned openpyxl 3.1.5. Recheck the writer hook, relationships and
+    # manifest on upgrade. Our sheets contain cells and formatting only.
+    class TableWriter(ExcelWriter):
+        def write_worksheet(self, ws):
+            with _close_after_write(self._archive.open(ws.path[1:], "w")) as entry:
+                with _close_after_write(WorksheetWriter(ws, out=entry)) as writer:
+                    writer.write()
+            ws._rels = writer._rels
+            self.manifest.append(ws)
+
+    workbook.properties.modified = datetime.now(UTC).replace(tzinfo=None)
+    with _close_after_write(ZipFile(stream, "w", ZIP_DEFLATED)) as archive:
+        TableWriter(workbook, archive).write_data()
+
+
 def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
     """Return a seekable workbook with literal text and bounded data size."""
     from openpyxl import Workbook
@@ -94,7 +128,7 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
         ws.auto_filter.ref = ws.dimensions
         stream = BytesIO()
         try:
-            wb.save(stream)
+            _save_workbook(wb, stream)
             stream.seek(0)
             return stream
         except BaseException:
@@ -145,7 +179,7 @@ def to_xlsx_download(headers, rows, *, basename, sheet_name="Records", row_count
     width = max(3, Decimal(parts).adjusted() + 1)
     stream = BytesIO()
     try:
-        with ZipFile(stream, "w") as archive:
+        with _close_after_write(ZipFile(stream, "w")) as archive:
             for number in range(1, parts + 1):
                 size = min(MAX_DATA_ROWS, row_count - (number - 1) * MAX_DATA_ROWS)
                 batch = _part_rows(source, size, final=number == parts)
