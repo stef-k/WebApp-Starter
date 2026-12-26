@@ -143,8 +143,9 @@ function initialize() {
     });
     accept.addEventListener('click', confirm);
     window.addEventListener('submit', intercept, true);
-    window.addEventListener('pageshow', () => {
-        if (selected) modal.hide();
+    window.addEventListener('pageshow', event => {
+        // A user can open the dialog before the initial page finishes loading.
+        if (event.persisted && selected) modal.hide();
     });
     for (const button of buttons) {
         const form = button.form;
