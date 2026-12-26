@@ -38,7 +38,7 @@ def main():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        (data / "settings.toml").write_text(f"[server]\nport={port}\n[features]\nauthentication=true\ndatabase=true\n", encoding="utf-8")
+        (data / "settings.toml").write_text(f"[server]\nport={port}\nopen_browser=true\n[features]\nauthentication=true\ndatabase=true\n", encoding="utf-8")
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         args = [str(binary), "--data-dir", str(data)]
         # No default credential, no attempt to fetch hidden input in unattended CI.
@@ -53,7 +53,7 @@ def main():
             "password_hash": generate_password_hash(PASSWORD, method="scrypt"),
             "session_key": secrets.token_hex(32),
         }), encoding="utf-8")
-        process = subprocess.Popen(args, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(args + ["--non-interactive"], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
             opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             origin = f"http://127.0.0.1:{port}"
@@ -82,7 +82,7 @@ def main():
                 db.commit()
             finally:
                 db.close()
-            subprocess.run(args + ["--backup"], cwd=root, check=True, timeout=15)
+            subprocess.run(args + ["--non-interactive", "--backup"], cwd=root, check=True, timeout=15)
             backups = list((data / "backups").glob("*.sqlite"))
             assert len(backups) == 1
             db = sqlite3.connect(backups[0])
