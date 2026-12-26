@@ -91,7 +91,14 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
         raise setup_busy(directory) from exc
     try:
         current = load_settings(root=settings.resource_dir, data_dir=directory, _setup_reserved=True)
-        if current != settings or before != _snapshot(directory):
+        after = _snapshot(directory)
+        if state == "existing":
+            # Even a read-only identity check can create or update WAL sidecars.
+            for suffix in ("-wal", "-shm"):
+                name = settings.values["database"]["filename"] + suffix
+                before.pop(name, None)
+                after.pop(name, None)
+        if current != settings or before != after:
             raise ConfigError(f"Setup state changed. {_RECOVERY}")
         # Revalidate the actual credentials under the lock, even on filesystems
         # whose timestamp granularity could hide a same-size in-place change.

@@ -165,16 +165,21 @@ def test_backup_including_wal_and_independent_restore(project, tmp_path):
         snapshot = db.backup()
         writer.execute("INSERT INTO items(name) VALUES ('after backup')")
         writer.commit()
-        restored = tmp_path / "restored.sqlite"
-        shutil.copyfile(snapshot, restored)
-        conn = sqlite3.connect(restored)
-        try:
-            assert conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-            assert conn.execute("SELECT name FROM items").fetchall() == [("in WAL",)]
-        finally:
-            conn.close()
     finally:
         writer.close()
+    root, data = project
+    restored = tmp_path / "restored"
+    restored.mkdir()
+    shutil.copyfile(snapshot, restored / db.path.name)
+    for folder, expected in ((restored, ["in WAL"]), (data, ["in WAL", "after backup"])):
+        (folder / "settings.toml").write_text("[features]\ndatabase=true\n[database]\nconfirm_creation=true\n")
+        store = database((root, folder))
+        with patch("core.server.create_server") as listen:
+            run(store.settings, allow_prompt=False)
+            listen.return_value.run.assert_called_once()
+        with store.read() as conn:
+            assert conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            assert [r["name"] for r in conn.execute("SELECT name FROM items ORDER BY id")] == expected
 
 def test_failing_initial_migration_leaves_no_database(project):
     root, _ = project
