@@ -1,0 +1,18 @@
+<div id="starter-confirm-notice" class="alert alert-warning" role="alert">{{ starter_text('confirm.unavailable') }}</div>
+<div class="modal" id="starter-confirm" tabindex="-1" aria-hidden="true" hidden
+     aria-labelledby="starter-confirm-title" aria-describedby="starter-confirm-description">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="starter-confirm-title">{{ starter_text('confirm.title') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ starter_text('confirm.close') }}"></button>
+      </div>
+      <div class="modal-body" id="starter-confirm-description"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ starter_text('confirm.cancel') }}</button>
+        <button type="button" class="btn btn-primary" data-confirm-accept>{{ starter_text('confirm.accept') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="/_starter/confirm.js"></script>

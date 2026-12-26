@@ -540,6 +540,8 @@ def test_greek_account_journey_and_error_pages(tmp_path):
     with app.test_request_context():
         deletion = render_template("starter_user_delete.html", item={"username": "<name>"})
         assert "&lt;b&gt;&lt;name&gt;&lt;/b&gt;" in deletion
+        dialog = render_template("components/confirm.html")
+        assert "Επιβεβαίωση ενέργειας" in dialog and 'aria-label="Κλείσιμο"' in dialog
         pages = render_template_string(
             '{% from "components/pagination.html" import render_pagination %}{{ render_pagination(p) }}',
             p=paginate(100, 2))
