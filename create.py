@@ -61,6 +61,10 @@ def customize(path, name, app_id):
         # JSON string quoting is valid for these single-line, control-free TOML values.
         fields = {'id = "webapp-starter"': f'id = "{app_id}"',
                   'name = "Web App Starter"': 'name = ' + json.dumps(name, ensure_ascii=False)}
+        if path.name == "defaults.toml":
+            text += "\n[features]\n# true enables private rotating application diagnostics. false leaves console behavior unchanged.\nlogging = true\n"
+        else:
+            fields = {"logging = false": "logging = true", **fields}
         app = tomllib.loads(text).get("app", {})
         if app.get("id") != "webapp-starter" or app.get("name") != "Web App Starter":
             raise ValueError(f"Expected the original starter identity in {path}")

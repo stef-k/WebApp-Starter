@@ -37,6 +37,16 @@ database = false
 uploads = false
 # true enables the selected authentication mode; false disables login. Protected routes remain closed; apps may require authentication.
 authentication = false
+# true enables private rotating application diagnostics. false leaves existing console behavior unchanged.
+logging = false
+
+[logging]
+# Minimum severity. DEBUG, INFO, WARNING, ERROR or CRITICAL.
+level = "INFO"
+# Maximum file size in MiB, integer 1–100.
+max_size_mb = 1
+# Number of older files to retain, integer 1–10.
+backup_count = 2
 
 [uploads]
 # Maximum size of each new file in MiB (integer 1–100). Restart to apply. Existing attachments remain available.

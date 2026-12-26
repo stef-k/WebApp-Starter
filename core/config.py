@@ -86,6 +86,13 @@ def _validate(config: dict) -> None:
         raise ConfigError("features.uploads requires features.database")
     if not 1 <= config["uploads"]["max_file_size_mb"] <= 100:
         raise ConfigError("uploads.max_file_size_mb must be between 1 and 100")
+    diagnostics = config["logging"]
+    if diagnostics["level"] not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+        raise ConfigError("logging.level must be DEBUG, INFO, WARNING, ERROR or CRITICAL")
+    if not 1 <= diagnostics["max_size_mb"] <= 100:
+        raise ConfigError("logging.max_size_mb must be between 1 and 100")
+    if not 1 <= diagnostics["backup_count"] <= 10:
+        raise ConfigError("logging.backup_count must be between 1 and 10")
     _validate_host(server["host"])
     if not 1 <= server["port"] <= 65535:
         raise ConfigError("server.port must be between 1 and 65535")

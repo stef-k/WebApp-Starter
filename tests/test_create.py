@@ -39,6 +39,7 @@ def test_offline_copy_has_its_own_identity(tmp_path):
     first = load_settings(root=project)
     second = load_settings(root=tmp_path / "Second")
     assert first.data_dir != second.data_dir
+    assert first.defaults["features"]["logging"] is True
     shared = tmp_path / "deployment"
     initialize(load_settings(root=project, data_dir=shared))
     before = {f.name: f.read_bytes() for f in shared.iterdir()}
