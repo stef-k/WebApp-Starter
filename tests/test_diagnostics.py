@@ -267,3 +267,37 @@ def test_format_and_flush_failures(tmp_path, serving, monkeypatch):
         stream.flush.side_effect = OSError("private")
         assert get_logger().error("Constant") == json.loads(stderr.getvalue().splitlines()[-1])["reference"]
         assert len(stderr.getvalue().splitlines()) == 2 and "private" not in stderr.getvalue()
+
+
+def test_error_template_failure_keeps_primary_event(tmp_path, serving, monkeypatch):
+    from jinja2 import DictLoader
+
+    app = serving(configured(tmp_path))
+    app.jinja_loader = DictLoader({"starter_error.html": "{{ 1 / 0 }}"})
+    writes = []
+
+    @app.post("/save")
+    def save():
+        writes.append(1)
+        raise RuntimeError("private")
+
+    client = app.test_client()
+    failed = client.post("/save")
+    event, = events(tmp_path)
+    assert failed.status_code == 500 and writes == [1]
+    assert event["exception_type"] == "RuntimeError" and event["reference"] in failed.text
+    assert "private" not in failed.text and "trying again" in failed.text
+    missing = client.post("/missing")
+    _, render = events(tmp_path)
+    assert missing.status_code == 404 and render["reference"] in missing.text
+    assert (render["operation"], render["phase"], render["result"]) == ("error_page", "render", "failed")
+    assert render["status"] == 404 and render["write_outcome"] == "unknown"
+    assert render["level"] == "ERROR" and render["exception_type"] == "ZeroDivisionError"
+
+    report = Mock(return_value=None)
+    monkeypatch.setattr(app.extensions["starter_diagnostics"], "event", report)
+    assert "Reference" not in client.post("/save").text
+    report.assert_called_once()
+    report.side_effect = RuntimeError("private")
+    response = client.get("/missing")
+    assert response.status_code == 404 and "private" not in response.text and "Reference" not in response.text

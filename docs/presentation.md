@@ -95,4 +95,44 @@ Application static files still require login on private sites.
 Keep styles needed before authentication in the login template or the
 bundled presentation resources.
 
+## Recover when the error page breaks
+
+The default HTML error page uses `starter_error.html` and your layout. If
+rendering fails, visitors still receive the original HTTP status and a
+standalone English page with a home link. It needs no templates, scripts or
+database. When [diagnostics](diagnostics.md) are active, the page shows a
+reference if the report was delivered. Look up the original unexpected
+failure first. For an ordinary HTTP error such as a missing page, look for
+an `error_page` event during `render`.
+
+For translated or operation-specific recovery, register a handler in
+your app's `register(app)` function. For example, a Greek order entry app
+can override the default 503 page without relying on the shared layout.
+
+```python
+from flask import request
+
+
+def register(app):
+    @app.errorhandler(503)
+    def unavailable(error):
+        response = error.get_response(request.environ)  # Keep Retry-After.
+        advice = ""
+        if request.method == "POST" and request.endpoint == "orders.create":
+            advice = "<p>Ελέγξτε τις παραγγελίες σας πριν υποβάλετε ξανά τη φόρμα.</p>"
+        response.set_data(
+            '<!doctype html><html lang="el"><meta charset="utf-8">'
+            '<title>503</title><h1>Η υπηρεσία δεν είναι διαθέσιμη.</h1>'
+            f'{advice}<a href="/">Αρχική σελίδα</a></html>'
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+```
+
+Use your actual endpoint name. The example uses fixed text and asks the
+customer to check their orders before submitting again. Your application
+owns commit, rollback and retry decisions. The starter never repeats a
+write and cannot determine whether a change was saved. If you supply a
+custom handler, it must handle its own rendering failures.
+
 <!-- {% endraw %} -->

@@ -283,3 +283,38 @@ def test_html_errors_keep_http_semantics_and_app_handlers(project, tmp_path):
     assert client.get("/custom").json == {"message": "custom"}
     broken = client.get("/broken")
     assert broken.status_code == 500 and b"internal details" not in broken.data
+
+
+def test_broken_layout_keeps_http_semantics(project, tmp_path):
+    from werkzeug.exceptions import ServiceUnavailable
+
+    class Busy(ServiceUnavailable):
+        def get_headers(self, environ=None, scope=None):
+            return super().get_headers(environ, scope) + [
+                ("WWW-Authenticate", "Basic"), ("Content-Encoding", "gzip"),
+                ("ETag", '"obsolete"'), ("Last-Modified", "Tue, 03 Jan 2023 12:00:00 GMT"),
+            ]
+
+    def register(app):
+        app.add_url_rule("/busy", "busy", lambda: Busy("private", retry_after=10), methods=["POST"])
+        app.add_url_rule("/custom", "custom", lambda: abort(403))
+        app.register_error_handler(403, lambda e: ({"message": "custom"}, 403))
+
+    config = settings(project, tmp_path)
+    (config.template_dir / "base.html").write_text('{% include "private.html" %}')
+    client = create_app(config, register=register).test_client()
+    missing = client.get("/private")
+    assert missing.status_code == 404 and 'href="/"' in missing.text
+    assert "private" not in missing.text and "Reference" not in missing.text
+    assert "trying again" not in missing.text
+    head = client.head("/private")
+    assert head.status_code == 404 and not head.data and head.content_length == len(missing.data)
+    method = client.get("/busy")
+    assert method.status_code == 405 and "POST" in method.headers["Allow"]
+    busy = client.post("/busy")
+    assert busy.status_code == 503 and busy.headers["Retry-After"] == "10"
+    assert busy.headers["WWW-Authenticate"] == "Basic"
+    assert not {"Content-Encoding", "ETag", "Last-Modified"}.intersection(busy.headers.keys())
+    assert busy.content_length == len(busy.data) and busy.content_type == "text/html; charset=utf-8"
+    assert busy.cache_control.no_store and "private" not in busy.text and "trying again" in busy.text
+    assert client.get("/custom").json == {"message": "custom"}
