@@ -4,10 +4,11 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sized
-from zipfile import ZipFile
-from itertools import islice
 from datetime import date, datetime
+from decimal import Decimal
 from io import BytesIO
+from itertools import islice
+from zipfile import ZipFile
 
 from .export_data import INVALID_XML, MAX_COLUMNS, MAX_DATA_ROWS, ordered_items
 
@@ -54,6 +55,7 @@ def _cell_value(cell, value):
         cell.value = value
     else:
         raise ExcelExportError("Unsupported Excel cell value type")
+
 
 def _headers(headers):
     names = tuple(islice(ordered_items(headers, ExcelExportError), MAX_COLUMNS + 1))
@@ -102,7 +104,6 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
         wb.close()
 
 
-
 def _part_rows(source, size, *, final):
     """Stop at a part boundary without reading ahead into the next part."""
     end = object()
@@ -135,7 +136,8 @@ def to_xlsx_download(headers, rows, *, basename, sheet_name="Records", row_count
         return stream, f"{basename}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
     parts = (row_count + MAX_DATA_ROWS - 1) // MAX_DATA_ROWS
-    width = max(3, len(str(parts)))
+    # Count digits without converting an unverified, possibly huge count to text.
+    width = max(3, Decimal(parts).adjusted() + 1)
     stream = BytesIO()
     try:
         with ZipFile(stream, "w") as archive:
