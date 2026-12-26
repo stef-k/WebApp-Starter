@@ -254,12 +254,12 @@ class LoginThrottle:
         with self.lock:
             self.attempts.pop(peer, None)
 
-def init_auth(app, settings: Settings) -> None:
+def init_auth(app, settings: Settings, *, check_only: bool = False) -> None:
     options = settings.values["authentication"]
     named = options["mode"] == "accounts"
     if named:
         store = Accounts(settings)
-        store.validate()
+        store.validate(require_standalone=check_only)
         app.extensions["starter_accounts"] = store
         # Account sessions do not survive restart or a database restore.
         app.secret_key = secrets.token_bytes(32)

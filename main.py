@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Verified account backup: {Accounts(settings).backup()}")
         elif args.check_config:
             example_text(settings.defaults, root=settings.resource_dir)
-            create_app(settings)
+            create_app(settings, check_only=True)
             print("Configuration and routes are valid.")
         else:
             run(settings, allow_prompt=not args.non_interactive, open_browser=args.open_browser)
