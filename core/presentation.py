@@ -1,7 +1,7 @@
 """Presentation resources and default HTML errors for the starter."""
 from pathlib import Path
 
-from flask import Flask, render_template, request, send_file
+from flask import Flask, g, render_template, request, send_file
 from jinja2 import TemplateError
 from werkzeug.exceptions import HTTPException, InternalServerError
 
@@ -9,6 +9,14 @@ from .config import ConfigError
 
 
 class StarterApp(Flask):
+    def log_exception(self, exc_info):
+        """Flask calls this once before selecting an application 500 handler."""
+        diagnostics = self.extensions.get("starter_diagnostics")
+        if diagnostics is None or not diagnostics.active:
+            return super().log_exception(exc_info)
+        g.starter_error_reference = diagnostics.event("ERROR", "request", "dispatch", "failed",
+                                                       error=exc_info[1], status=500)
+
     def make_response(self, rv):
         """Style Flask's remaining default errors after application handlers run."""
         if not isinstance(rv, HTTPException) or rv.response is not None or not rv.code or rv.code < 400:
@@ -17,7 +25,8 @@ class StarterApp(Flask):
         if response.mimetype == "text/html":
             message = InternalServerError.description if rv.code == 500 else rv.description
             response.set_data(render_template("starter_error.html", code=rv.code, name=rv.name,
-                                              message=message, server_error=rv.code == 500))
+                                              message=message, server_error=rv.code == 500,
+                                              error_reference=getattr(g, "starter_error_reference", None)))
         return response
 
 

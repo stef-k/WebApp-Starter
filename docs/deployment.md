@@ -224,9 +224,15 @@ journal or a foreground launch with the same arguments should report missing
 local setup. Stop automatic starts before initializing credentials. Never
 delete a live credential file to simulate failure.
 
-## Optional startup diagnostics
+## Application and startup diagnostics
 
-Use [bounded startup transcripts](diagnostics.md) to keep the current and
+Run only one server per data directory. Restrict its `logs` subfolder to
+the service identity and administrators. Check [runtime diagnostics](diagnostics.md)
+for reference lookup, permissions and disk limits. When enabled with level INFO,
+a successful launch writes a ready event to `logs/application.log`. If the file
+is missing, check the service's standard error for a fallback event.
+
+Use [bounded startup transcripts](diagnostics.md#keep-two-bounded-startup-transcripts) to keep the current and
 previous launch output using the same service or task.
 
 ## Scheduled backups

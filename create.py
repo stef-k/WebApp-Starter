@@ -24,7 +24,7 @@ FILES = {
     "app/static": "index.html style.css",
     "app/templates": "about.html admin.html",
     "core": ("__init__.py account_views.py accounts.py bootstrap.py config.py csv_export.py database.py "
-             "defaults.toml excel.py export_data.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
+             "defaults.toml diagnostics.py excel.py export_data.py helpers.py pagination.py presentation.py richtext.py security.py server.py setting_help.py word.py word_content.py "
              "upload_cleanup.py upload_files.py upload_store.py uploads.py"),
     "core/ui": ("LICENSE bootstrap.bundle.min.js bootstrap.min.css starter.css theme.js "
                 "editor-loader.js editor.js editor-images.js tiptap.min.js tiptap-LICENSES.txt"),
@@ -61,6 +61,10 @@ def customize(path, name, app_id):
         # JSON string quoting is valid for these single-line, control-free TOML values.
         fields = {'id = "webapp-starter"': f'id = "{app_id}"',
                   'name = "Web App Starter"': 'name = ' + json.dumps(name, ensure_ascii=False)}
+        if path.name == "defaults.toml":
+            text += "\n[features]\n# true enables private rotating application diagnostics. false leaves console behavior unchanged.\nlogging = true\n"
+        else:
+            fields = {"logging = false": "logging = true", **fields}
         app = tomllib.loads(text).get("app", {})
         if app.get("id") != "webapp-starter" or app.get("name") != "Web App Starter":
             raise ValueError(f"Expected the original starter identity in {path}")

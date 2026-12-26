@@ -1,4 +1,5 @@
 """Test the executable from the extracted archive, independent of source CWD."""
+import json
 import re
 import socket
 import subprocess
@@ -94,6 +95,8 @@ def check_custom_paths():
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         exercise_server([binary, "--data-dir", root / "data"], root, 5003,
                         b"Custom About", homepage=b"custom homepage")
+        log = root / "data/logs/application.log"
+        assert json.loads(log.read_text(encoding="utf-8"))["result"] == "ready"
 
 
 def main():
@@ -122,6 +125,7 @@ def main():
         # A completely fresh compiled app creates its editable settings itself.
         args = [str(binary), "--data-dir", str(data)]
         exercise_server(args, other, 5003, b"application-owned")
+        assert not (data / "logs").exists()
         assert (data / "settings.toml").exists()
         assert (data / "settings.example.toml").exists()
         assert (data / "settings.example.toml").read_text(encoding="utf-8") == bundled

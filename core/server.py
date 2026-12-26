@@ -14,6 +14,7 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
 
     server = settings.values["server"]
     instance = create_server(dispatch, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
+    diagnostics = None
     try:
         first_run_auth(settings, allow_prompt=allow_prompt)
         app = create_app(settings)
@@ -23,6 +24,9 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
         accounts = app.extensions.get("starter_accounts")
         if accounts is not None:
             accounts.retire_removed_scopes()
+        diagnostics = app.extensions["starter_diagnostics"]
+        diagnostics.activate(settings)
+        diagnostics.event("INFO", "server", "startup", "ready")
         host = server["host"]
         display_host = "127.0.0.1" if host == "0.0.0.0" else "::1" if host == "::" else host
         if ":" in display_host:
@@ -36,6 +40,14 @@ def run(settings: Settings, *, allow_prompt: bool = True) -> None:
             except (OSError, webbrowser.Error):
                 pass
         instance.run()
+    except Exception as error:
+        if diagnostics is not None:
+            diagnostics.event("ERROR", "server", "startup", "failed", error=error)
+        raise
     finally:
-        instance.close()
+        try:
+            instance.close()
+        finally:
+            if diagnostics is not None:
+                diagnostics.close()
 

@@ -5,6 +5,7 @@
   <p class="eyebrow">Error {{ code }}</p>
   <h1>{{ name }}</h1>
   <p role="alert">{{ message }}</p>
+  {% if error_reference %}<p>Reference <code>{{ error_reference }}</code></p>{% endif %}
   <a class="btn btn-primary" href="/">Return home</a>
 </section>
 {% endblock %}

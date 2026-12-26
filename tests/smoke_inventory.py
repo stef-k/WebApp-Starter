@@ -52,6 +52,20 @@ def check_xlsx(opener, origin):
             workbook.close()
 
 
+def check_csv_diagnostic(opener, origin, data):
+    try:
+        opener.open(origin + "/export.csv?q=Office", timeout=10)
+    except urllib.error.HTTPError as error:
+        assert error.code == 400
+        page = error.read().decode()
+    else:
+        raise AssertionError("Expected formula-like text to prevent CSV export")
+    log = (data / "logs/application.log").read_text(encoding="utf-8")
+    ready, rejected = map(json.loads, log.splitlines())
+    assert ready["result"] == "ready" and rejected["exception_type"] == "CsvExportError"
+    assert rejected["reference"] in page and "Office" not in log and "=1+1" not in log
+
+
 def check_ui_assets(get, login):
     base = ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js", "editor-loader.js")
     for name in (*base, "editor.js", "editor-images.js", "tiptap.min.js"):
@@ -71,7 +85,7 @@ def main(project=ROOT, check_documents=None):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        (data / "settings.toml").write_text(f"[server]\nport={port}\n[app.settings]\npage_size=1\n", encoding="utf-8")
+        (data / "settings.toml").write_text(f"[server]\nport={port}\n[app.settings]\npage_size=1\n[features]\nlogging=true\n", encoding="utf-8")
         (data / "auth.json").write_text(json.dumps({"password_hash": generate_password_hash(PASSWORD, method="scrypt"), "session_key": secrets.token_hex(32)}), encoding="utf-8")
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         check_word_support(binary)
@@ -119,6 +133,7 @@ def main(project=ROOT, check_documents=None):
             stale = post("/items/1/delete", {"_csrf":t,"revision":"1"}, expect=409)
             assert "Record has changed" in stale
             check_xlsx(opener, origin)
+            check_csv_diagnostic(opener, origin, data)
             if check_documents:
                 check_documents(opener, origin, data)
             assert "Delete equipment?" in get("/items/1/delete")

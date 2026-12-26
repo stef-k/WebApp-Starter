@@ -10,6 +10,7 @@ from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.routing import RequestRedirect
 
 from .config import ConfigError, Settings
+from .diagnostics import Diagnostics
 from .presentation import StarterApp, register_assets
 from .richtext import richtext
 
@@ -63,6 +64,7 @@ def _without_images(value, *, image_url=None):
 
 def create_app(settings: Settings, *, register: Callable[[Flask], None] | None = None) -> Flask:
     app = StarterApp("webapp_starter", static_folder=None, template_folder=None)
+    app.extensions["starter_diagnostics"] = Diagnostics()
     app.config["STARTER_SETTINGS"] = settings.values
     app.config["STARTER_DATA_DIR"] = settings.data_dir
     app.jinja_loader = ChoiceLoader([

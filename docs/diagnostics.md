@@ -1,4 +1,55 @@
-# Keep two bounded startup transcripts
+# Find an error by reference
+
+With [application diagnostics enabled](configuration.md#application-diagnostics),
+ask the user for the 32-character reference shown on an unexpected error page.
+Search `logs/application.log` and numbered copies **inside the data directory**
+printed at startup. Run one of these commands from that directory, replacing
+the example reference.
+
+```powershell
+Select-String -Path .\logs\application.log* -SimpleMatch '0123456789abcdef0123456789abcdef'
+```
+
+```sh
+grep -F '0123456789abcdef0123456789abcdef' logs/application.log*
+```
+
+Each UTF-8 line is a JSON object with a UTC timestamp, severity, operation,
+phase, result and write outcome. An exception can include its class, SQLite
+error name and code location. Use these clues with the application's recovery
+instructions. A reference confirms delivery to a file or standard error. Older
+records can expire. Never assume a write failed or repeat it based on a missing
+record. Business transactions need their own [audit history](audit-history.md).
+
+## Storage and recovery
+
+- One Waitress process can serve multiple threads. Never share these files
+  between writer processes. Keep the data directory private. Grant only the
+  service account and administrators access on Windows, with Modify for the
+  service account. On Linux use an owner-only directory (0700) and files
+  (0600) owned by that account. Keep logs out of public folders, release
+  packages and database snapshots.
+- At defaults the current file, `.1` (newest previous) and `.2` use up to
+  3 MiB. Budget `(1 + backup_count) × max_size_mb` MiB for new records.
+  After reducing retention, stop the server, inspect any surplus files
+  such as `application.log.3`, and archive privately or remove just those
+  files. Previously larger files can remain until rotated out.
+- If opening, formatting, writing or rotating fails, look for
+  `"fallback":true` on standard error or in service output. Check free
+  space, permissions and file locks. Use ordinary directories and files.
+  Links, junctions and multiply linked files are refused. A failed write
+  can leave an incomplete line. The next event tries the file again.
+  If both destinations fail, no reference is shown.
+- Runtime logging starts after installation, database and account setup.
+  Checks, builds and maintenance commands do not start it. Setup failures
+  go to the console. Use the optional transcripts below for early problems.
+  Their size limit can cut off later messages, including fallback events.
+
+See the [application helper](helpers.md#report-a-failure) for handled failures.
+Only explicitly selected events are recorded. The file does not collect
+console output, third-party logging or a history of page visits.
+
+## Keep two bounded startup transcripts
 
 For intermittent startup problems, temporarily replace the **server action**
 in the [unattended startup guide](deployment.md). Leave the backup task alone.

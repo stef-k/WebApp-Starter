@@ -70,6 +70,31 @@ can change the port without repeating either database setting. Inventory
 rejects an override that disables its required database. Identity stays fixed
 in the app. An operator can translate existing scope labels.
 
+## Application diagnostics
+
+Projects created with `create.py` enable logging in `app/defaults.toml`.
+The base demo, inventory and existing apps without an override default to
+off. To enable it locally, merge these values into `settings.toml` and restart.
+Each table header should appear only once.
+
+```toml
+[features]
+# true enables private rotating application diagnostics. false disables them.
+logging = true
+
+[logging]
+# Minimum severity. DEBUG, INFO, WARNING, ERROR or CRITICAL.
+level = "INFO"
+# Maximum file size in MiB, integer 1–100.
+max_size_mb = 1
+# Number of older files to retain, integer 1–10.
+backup_count = 2
+```
+
+All settings are validated even when disabled. Set `logging = false` under
+`[features]` and restart to stop collection. Existing files remain in place.
+See [diagnostics](diagnostics.md) for permissions, retention and troubleshooting.
+
 ## Keep the reference useful
 
 For a new setting, put a comment with the type and allowed values above its

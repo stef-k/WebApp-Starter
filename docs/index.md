@@ -25,7 +25,7 @@ or build an executable of your own.
 | Start automatically with Windows Task Scheduler or systemd | [Deployment](deployment.md) |
 | Serve a private LAN over HTTPS | [Optional host proxy](https.md) |
 | Schedule snapshots and test recovery | [Backups](backups.md) |
-| Capture bounded startup output | [Diagnostics](diagnostics.md) |
+| Look up error references or capture startup output | [Diagnostics](diagnostics.md) |
 | Replace an executable and retain data | [Upgrade checklist](running.md#upgrade-without-moving-data) |
 
 ## Develop an application

@@ -2,7 +2,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from core.csv_export import CsvExportError, to_csv
 from core.excel import ExcelExportError, to_xlsx
-from core.helpers import download_file, get_settings
+from core.helpers import download_file, get_logger, get_settings
 from core.security import roles_required
 from . import logic
 
@@ -88,6 +88,12 @@ def export():
 def export_csv():
     try:
         stream = to_csv(EXPORT_HEADERS, logic.export_records(*_search()))
-    except (logic.InvalidRecord, CsvExportError) as exc:
+    except CsvExportError as exc:
+        reference = get_logger().event("WARNING", "export", "csv", "rejected", error=exc, status=400)
+        message = "Cannot export this selection as CSV. Narrow the selection or use XLSX for formula-like text."
+        if reference:
+            message += f" Reference {reference}"
+        abort(400, description=message)
+    except logic.InvalidRecord as exc:
         abort(400, description=str(exc))
     return download_file(stream, "inventory.csv", mimetype="text/csv")

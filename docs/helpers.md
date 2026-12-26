@@ -7,7 +7,7 @@ an application context and a request context. Standalone Python functions
 below work without either. You can import only what you use.
 
 [Utilities](#everyday-utilities) · [Settings](#settings-and-storage) ·
-[Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
+[Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
 [Templates](#jinja-and-forms) · [Uploads](#private-attachments) ·
 [Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) ·
 [Word](#word-documents)
@@ -33,6 +33,51 @@ display = format_date(created, "%d/%m/%Y")
 | `format_file_size(size)` | Text in bytes or binary units with up to one decimal place. A negative or noninteger byte count raises `ValueError`. |
 | `utc_now()` | Timezone-aware UTC datetime. Use `.isoformat()` for a timestamp with an explicit offset. |
 | `format_date(value, pattern="%Y-%m-%d")` | Calls `strftime` on a date or datetime. Supply an explicit pattern for other formats. Convert timezones before formatting. |
+
+## Report a failure
+
+`core.helpers.get_logger()` needs a Flask application context. Calling it
+outside one raises `RuntimeError`. Each serving app has its own writer.
+Use constant developer messages with `debug`, `info`, `warning`, `error` or
+`critical`, for example `get_logger().info("Import complete")`. These use
+operation `app`, phase `runtime` and result `message`. Free text cannot be
+automatically sanitized. Keep paths, inputs, exception text, SQL, tokens
+and personal data out of messages and event labels.
+
+When the application handles a failure, report it once and return a response.
+This example assumes the route's exception handler confirmed a rollback.
+
+```python
+from core.helpers import get_logger
+
+reference = get_logger().event("ERROR", "save", "database", "failed",
+                               error=exc, status=503, write_outcome="rolled_back")
+message = "Could not save your changes. Please try again later."
+if reference:
+    message += f" Reference {reference}"
+return message, 503
+```
+
+- Use a configured severity name in uppercase and stable operation, phase and
+  result labels of 1–40 lowercase ASCII letters, digits or underscores.
+  Invalid required values produce a fixed logging error. Optional `error`
+  and `status` default to `None`. Use a caught exception and a status from
+  100 to 599. The active request supplies its method when available.
+  Choose `none` (default), `rolled_back`, `committed` or `unknown` for
+  `write_outcome` based on what actually happened. Invalid optional values
+  are ignored. Messages and optional details may be shortened or omitted
+  to keep every line under 1 KiB.
+- Each call returns the reference on delivery or `None` if inactive, below
+  the configured level or delivery failed. A bare `create_app` has an
+  inactive writer. Logging never controls whether to commit or retry.
+- An uncaught request exception automatically produces one ERROR event
+  while diagnostics are active. A custom 500 handler can reuse
+  `getattr(g, "starter_error_reference", None)` with `g` imported from Flask.
+  An overridden `starter_error.html` receives `error_reference`.
+  Deliberate HTTP errors and exceptions handled earlier do not produce
+  automatic events. Avoid reporting and then raising the same failure.
+
+See [diagnostics](diagnostics.md) for configuration and lookup.
 
 ## Settings and storage
 
