@@ -132,6 +132,31 @@ def test_error_boundary(tmp_path, serving, caplog):
     assert "RuntimeError" in caplog.text and not (tmp_path / "disabled/logs").exists()
 
 
+def test_method_belongs_to_the_emitting_application(tmp_path, serving):
+    first = serving(configured(tmp_path / "first"))
+    second = serving(configured(tmp_path / "second"))
+
+    @second.get("/read")
+    def read():
+        return get_logger().info("Read")
+
+    @first.post("/save")
+    def save():
+        get_logger().info("Start")
+        with second.app_context():
+            get_logger().info("Background")
+            assert second.test_client().get("/read").status_code == 200
+        return get_logger().info("Finish")
+
+    assert first.test_client().post("/save").status_code == 200
+    before, after = events(tmp_path / "first")
+    background, nested = events(tmp_path / "second")
+    assert (before["message"], before["method"]) == ("Start", "POST")
+    assert background["message"] == "Background" and "method" not in background
+    assert (nested["message"], nested["method"]) == ("Read", "GET")
+    assert (after["message"], after["method"]) == ("Finish", "POST")
+
+
 def test_error_references_in_shared_app_context(tmp_path, serving):
     from jinja2 import DictLoader
 
