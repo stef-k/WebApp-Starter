@@ -123,3 +123,10 @@ title_500 = "Internal Server Error"
 message_500 = "The server encountered an internal error and was unable to complete your request. Either the server is overloaded or there is an error in the application."
 title_503 = "Service Unavailable"
 message_503 = "The server is temporarily unable to service your request due to maintenance downtime or capacity problems. Please try again later."
+
+[confirm]
+title = "Confirm action"
+accept = "Confirm"
+cancel = "Cancel"
+close = "Close"
+unavailable = "Some actions are unavailable. Reload the page to try again."

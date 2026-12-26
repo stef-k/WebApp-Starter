@@ -37,9 +37,10 @@ def exercise_server(args, cwd, port, expected, *, homepage=b"static homepage"):
                 time.sleep(.15)
         else:
             raise AssertionError("Server did not start")
-        for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js"):
+        for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js", "confirm.js"):
             path = f"/_starter/{name}"
-            assert path.encode() in home
+            if name != "confirm.js":
+                assert path.encode() in home
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
                 assert response.read() == (ROOT / "core/ui" / name).read_bytes()
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/about", timeout=2) as response:
