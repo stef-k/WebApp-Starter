@@ -384,7 +384,16 @@ def test_password_provisioning_and_confirmation_are_separate(project, mode, monk
     with patch("core.server.create_server"), patch("core.security._read_password", side_effect=password) as prompt:
         assert main(args + ["--set-password"]) == 0
         assert not lock.exists() and not (data / "app.sqlite").exists()
+        if mode == "accounts":
+            # A closed WAL store can gain sidecars even on a read-only SQLite open.
+            conn = sqlite3.connect(data / ".starter-accounts.sqlite")
+            try:
+                assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+            finally:
+                conn.close()
         before = {p: p.read_bytes() for p in data.iterdir()}
+        assert main(args + ["--check-config"]) == 0
+        assert before == {p: p.read_bytes() for p in data.iterdir()}
         assert main(args + ["--non-interactive"]) == 2
         assert "incomplete" in capsys.readouterr().err
         assert before == {p: p.read_bytes() for p in data.iterdir()}
