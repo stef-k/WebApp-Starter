@@ -294,7 +294,10 @@ status. Use `data-pending-label="Deleting…"` on the form to override the
 translated default. Further clicks and Enter submissions on that form are
 blocked while it is pending. Buttons, files, rich text and hidden values
 remain in the browser's normal submission. Validation failure, cancelling the
-dialog or a listener calling `preventDefault()` leaves the form available.
+dialog or a listener calling `preventDefault()` synchronously leaves the
+form available. For asynchronous validation, cancel the submit event before
+the first `await`. Once the browser accepts a POST, a delayed call to
+`preventDefault()` cannot cancel the request or release the guard.
 The [two deletion forms](#try-both-modes-offline) above reserve the action
 only after confirmation. Other forms remain independent.
 

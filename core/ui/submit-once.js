@@ -29,7 +29,7 @@ function reserve(event) {
     if (!supported(form, event.submitter)) return;
     const previous = pending.get(form);
     if (previous) {
-        if (!previous.event.defaultPrevented) {
+        if (!previous.event?.defaultPrevented) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -49,13 +49,22 @@ function reserve(event) {
     // in the next task, after even a late editor or application listener.
     setTimeout(() => {
         if (pending.get(form) !== state) return;
-        if (event.defaultPrevented) return restore(form, state);
+        if (state.event?.defaultPrevented) return restore(form, state);
+        state.event = null;
         status.textContent = attribute(form, 'data-pending-label') || defaultLabel || 'Saving…';
     }, 0);
 }
 
 // Confirmation intercepts on window capture, before this reservation.
 document.addEventListener('submit', reserve, true);
+document.addEventListener('formdata', event => {
+    // Native submission builds its payload after submit dispatch. A listener
+    // building FormData during validation can still cancel the submission.
+    const state = pending.get(event.target);
+    if (state?.event?.eventPhase === Event.NONE && !state.event.defaultPrevented) {
+        state.event = null;
+    }
+}, true);
 window.addEventListener('pageshow', event => {
     // Initial pageshow follows load handlers, which may already have submitted.
     if (!event.persisted) return;
