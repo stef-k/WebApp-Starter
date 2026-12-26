@@ -56,6 +56,8 @@ function reserve(event) {
 
 // Confirmation intercepts on window capture, before this reservation.
 document.addEventListener('submit', reserve, true);
-window.addEventListener('pageshow', () => {
+window.addEventListener('pageshow', event => {
+    // Initial pageshow follows load handlers, which may already have submitted.
+    if (!event.persisted) return;
     for (const [form, state] of pending) restore(form, state);
 });
