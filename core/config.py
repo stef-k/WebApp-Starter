@@ -164,7 +164,28 @@ def _check_identity(directory: Path, app_id: str) -> None:
                           f"Check --data-dir and restore the original app.id for this installation.")
 
 
-def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> Settings:
+SETUP_LOCK = ".starter-setup.lock"
+
+
+def setup_busy(directory: Path) -> ConfigError:
+    return ConfigError(f"Setup lock at {directory / SETUP_LOCK}. Stop all processes, inspect the folder "
+                       "and remove only the abandoned lock before retrying.")
+
+
+def _fresh_installation(directory: Path, app_id: str, reserved: bool) -> bool:
+    """Only our own setup reservation can coexist with missing settings."""
+    fresh = not (directory / "settings.toml").exists()
+    lock = directory / SETUP_LOCK
+    if fresh and not reserved and (lock.exists() or lock.is_symlink()):
+        raise setup_busy(directory)
+    _check_identity(directory, app_id)
+    if fresh and directory.exists() and any(p != lock or not reserved for p in directory.iterdir()):
+        raise ConfigError(f"Missing settings.toml in existing data directory: {directory}. Restore settings; no files changed.")
+    return fresh
+
+
+def load_settings(*, root: Path | None = None, data_dir: Path | None = None,
+                  _setup_reserved: bool = False) -> Settings:
     root = (root or resources()).resolve()
     core = read_toml(root / "core" / "defaults.toml")
     app_defaults = read_toml(root / "app" / "defaults.toml", optional=True)
@@ -176,11 +197,8 @@ def load_settings(*, root: Path | None = None, data_dir: Path | None = None) -> 
     directory = (data_dir or default_data_dir(defaults["app"]["id"])).resolve()
     if directory.exists() and not directory.is_dir():
         raise ConfigError(f"Data path is not a directory: {directory}")
-    _check_identity(directory, defaults["app"]["id"])
     active = directory / "settings.toml"
-    fresh = not active.exists()
-    if fresh and directory.exists() and any(directory.iterdir()):
-        raise ConfigError(f"Missing settings.toml in existing data directory: {directory}. Restore settings; no files changed.")
+    fresh = _fresh_installation(directory, defaults["app"]["id"], _setup_reserved)
     active_settings = read_toml(active, optional=fresh)
     active_app = active_settings.get("app", {})
     if isinstance(active_app, dict) and active_app.get("id", defaults["app"]["id"]) != defaults["app"]["id"]:

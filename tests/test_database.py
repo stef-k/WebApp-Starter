@@ -268,3 +268,33 @@ def test_upload_backup_from_disabled_store_and_restore(project, tmp_path):
             database(project).backup()
         source.unlink(missing_ok=True)
     assert list(snapshot.parent.glob("*.uploads/COMPLETE")) == [sidecar / "COMPLETE"]
+
+
+def test_confirm_creation_before_credentials_and_keep_restore_existing_only(project, monkeypatch, capsys):
+    from main import main
+
+    root, data = project
+    monkeypatch.setattr("core.config.resources", lambda: root)
+    monkeypatch.setattr("core.security.interactive_console", lambda: True)
+    args = ["--data-dir", str(data), "--open-browser"]
+    active = data / "settings.toml"
+    active.write_text("[features]\ndatabase=true\nlogging=true\n[database]\nconfirm_creation=true\n")
+    with patch("core.server.create_server") as listen, patch("webbrowser.open") as browser:
+        with patch("builtins.input", return_value=""):
+            assert main(args) == 2
+        assert list(data.iterdir()) == [active]
+        assert "app.sqlite" in capsys.readouterr().err
+        with patch("builtins.input", return_value=" YES "):
+            assert main(args) == 0
+        db = database(project)
+        assert db.path.exists() and db.marker.exists()
+        db.marker.unlink()
+        listen.reset_mock()
+        browser.reset_mock()
+        with patch("core.server.first_run_auth", side_effect=lambda *a, **kw: db.path.unlink()):
+            assert main(args) == 2
+        assert "restore" in capsys.readouterr().err.lower()
+        assert not db.path.exists() and not db.marker.exists()
+        listen.return_value.close.assert_called_once()
+        listen.return_value.run.assert_not_called()
+        browser.assert_not_called()

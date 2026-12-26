@@ -12,6 +12,7 @@ from core.server import run
 from core.security import prompt_password
 from core.database import Database
 from core.accounts import Accounts
+from core.setup import reserve_setup
 
 def _parse_args(argv):
     parser = argparse.ArgumentParser(description="WebApp-Starter")
@@ -49,7 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = load_settings(data_dir=args.data_dir)
         if args.set_password:
-            prompt_password(settings, username=args.username)
+            with reserve_setup(settings, password_only=True):
+                prompt_password(settings, username=args.username)
             print("Password set. Restart the server to apply it and invalidate prior sessions.")
         elif args.backup:
             features = settings.values["features"]
