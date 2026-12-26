@@ -2,7 +2,7 @@
 from html import escape
 from pathlib import Path
 
-from flask import Flask, current_app, g, render_template, request, send_file
+from flask import Flask, Request, current_app, g, render_template, request, send_file
 from jinja2 import TemplateError
 from werkzeug.exceptions import HTTPException, default_exceptions
 
@@ -39,8 +39,8 @@ def _error_text(error):
         if current_app.config["STARTER_SETTINGS"]["app"]["locale"] == "en":
             return error.name, error.description
         suffix = ""
-    standard = default_exceptions.get(error.code)
-    if error.code != 500 and error.description and (standard is None or error.description != standard.description):
+    standard = getattr(default_exceptions.get(error.code), "description", None)
+    if error.code != 500 and error.description and error.description != getattr(error, "_starter_default", standard):
         message = error.description
     else:
         message = starter_text(f"error.message{suffix}")
@@ -75,7 +75,19 @@ def _standalone_error(response, reference):
     response.set_data(body)
 
 
+class _StarterRequest(Request):
+    def on_json_loading_failed(self, e):
+        """Identify framework guidance without rewriting the error seen by app handlers."""
+        try:
+            return super().on_json_loading_failed(e)
+        except HTTPException as error:
+            error._starter_default = error.description
+            raise
+
+
 class StarterApp(Flask):
+    request_class = _StarterRequest
+
     def log_exception(self, exc_info):
         """Flask calls this once before selecting an application 500 handler."""
         diagnostics = self.extensions.get("starter_diagnostics")

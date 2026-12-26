@@ -494,7 +494,7 @@ def test_last_login_storage_failure_does_not_prevent_login(tmp_path, caplog):
 
 
 def test_greek_account_journey_and_error_pages(tmp_path):
-    from flask import abort, render_template, render_template_string
+    from flask import abort, render_template, render_template_string, request
     from werkzeug.exceptions import HTTPException
 
     from core.locales import ENGLISH, read_overrides
@@ -520,7 +520,8 @@ def test_greek_account_journey_and_error_pages(tmp_path):
 
     def register(app):
         app.add_url_rule("/unlisted", "unlisted", UnlistedStatus)
-        app.add_url_rule("/custom", "custom", lambda: abort(403, description="Application advice"))
+        app.add_url_rule("/custom", "custom", lambda: abort(415, description="Application advice"))
+        app.add_url_rule("/json", "json", lambda: request.get_json(), methods=["POST"])
         app.add_url_rule("/unusual", "unusual", lambda: abort(418))
 
     app = create_app(settings, register=register)
@@ -545,6 +546,8 @@ def test_greek_account_journey_and_error_pages(tmp_path):
         assert "Σελίδα 2 από 4" in pages and 'aria-label="Σελίδα 1"' in pages
     assert "Η σελίδα δεν βρέθηκε" in client.get("/missing").text
     assert "Application advice" in client.get("/custom").text
+    unsupported = post(client, "/json")
+    assert unsupported.status_code == 415 and "Η σελίδα δεν είναι διαθέσιμη." in unsupported.text
     assert "Μη διαθέσιμη σελίδα" in client.get("/unusual").text
     assert "Η σελίδα δεν είναι διαθέσιμη." in client.get("/unlisted").text
     (settings.template_dir / "base.html").write_text('{% include "missing.html" %}')
