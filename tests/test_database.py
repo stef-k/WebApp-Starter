@@ -308,6 +308,31 @@ def test_upload_backup_from_disabled_store_and_restore(project, tmp_path):
     assert list(snapshot.parent.glob("*.uploads/COMPLETE")) == [sidecar / "COMPLETE"]
 
 
+def test_confirm_creation_rechecks_nested_nan_settings(project):
+    root, data = project
+    active = data / "settings.toml"
+    active.write_text("[features]\ndatabase=true\n[database]\nconfirm_creation=true\n[app.settings]\na=nan\n")
+    defaults = root / "app/defaults.toml"
+    original = defaults.read_text(encoding="utf-8") + "\n[app.settings.extra]\nlimits = [{lower=nan}]\n"
+    defaults.write_text(original, encoding="utf-8")
+    db = database(project)
+
+    def change_defaults():
+        # A change outside the data folder can only be caught by comparing settings.
+        defaults.write_text(original.replace("lower=nan", "lower=1.5"), encoding="utf-8")
+        return "y"
+
+    with patch("core.server.create_server") as listen, patch("core.security.interactive_console", return_value=True):
+        with patch("builtins.input", side_effect=change_defaults), pytest.raises(ConfigError, match="Setup state changed"):
+            run(db.settings)
+        assert list(data.iterdir()) == [active]
+        defaults.write_text(original, encoding="utf-8")
+        with patch("builtins.input", return_value="y"):
+            run(db.settings)
+        assert db.path.is_file()
+        listen.return_value.run.assert_called_once()
+
+
 def test_confirm_creation_before_credentials_and_keep_restore_existing_only(project, monkeypatch, capsys):
     from main import main
 

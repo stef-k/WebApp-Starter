@@ -1,5 +1,6 @@
 """Opt-in local approval for creating the business database."""
 from contextlib import contextmanager
+import math
 import sqlite3
 import sys
 
@@ -9,6 +10,19 @@ from .config import ConfigError, Settings, SETUP_LOCK, load_settings, read_utf8,
 from .database import Database
 
 _RECOVERY = "Inspect the data folder, restore a verified set or choose a separate empty directory."
+
+
+def _same_value(left, right):
+    """Compare settings by type and value, including TOML nan inside tables and arrays."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_same_value(left[k], right[k]) for k in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right))
+    if isinstance(left, float) and math.isnan(left):
+        return math.isnan(right)
+    return left == right
 
 
 def _snapshot(directory):
@@ -92,7 +106,7 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
     try:
         current = load_settings(root=settings.resource_dir, data_dir=directory, _setup_reserved=True)
         after = _snapshot(directory)
-        if current != settings or before != after:
+        if not _same_value(vars(current), vars(settings)) or before != after:
             raise ConfigError(f"Setup state changed. {_RECOVERY}")
         # Revalidate the actual credentials under the lock, even on filesystems
         # whose timestamp granularity could hide a same-size in-place change.
