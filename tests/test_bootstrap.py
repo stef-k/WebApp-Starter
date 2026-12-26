@@ -135,6 +135,21 @@ def test_bad_resource_settings_stop_before_serving(tmp_path, capsys, setting, va
     assert list(tmp_path.iterdir()) == [active]
 
 
+def test_refused_setup_does_not_leave_workers(tmp_path):
+    import threading
+    from core.server import run
+
+    (tmp_path / "settings.toml").write_text("[features]\ndatabase=true\n[database]\nconfirm_creation=true\n")
+    config = load_settings(data_dir=tmp_path)
+    # Let the OS choose an unused port for each real Waitress listener.
+    config.values["server"].update(port=0, threads=2)
+    before = set(threading.enumerate())
+    for _ in range(2):
+        with pytest.raises(ConfigError, match="Creation declined"):
+            run(config, allow_prompt=False)
+        assert not [t for t in threading.enumerate() if t not in before and t.name.startswith("waitress-")]
+
+
 def test_host_validation_and_browser_url(tmp_path, capsys):
     from main import main
     from unittest.mock import patch

@@ -1,5 +1,7 @@
+from contextlib import ExitStack
 import webbrowser
 from waitress import create_server
+from waitress.wasyncore import close_all
 
 from .bootstrap import create_app
 from .config import Settings, example_text, initialize
@@ -15,6 +17,22 @@ def _open_browser(url: str) -> None:
     print("Could not open the browser. Open the printed URL manually.", flush=True)
 
 
+def _shutdown(instance, channels, diagnostics, primary):
+    """Release only this launch's resources, even on a partially completed bind."""
+    try:
+        with ExitStack() as cleanup:
+            if diagnostics is not None:
+                cleanup.callback(diagnostics.close)
+            cleanup.callback(close_all, channels, ignore_all=True)
+            if instance is not None:
+                cleanup.callback(instance.close)
+                cleanup.callback(instance.task_dispatcher.shutdown)
+    except Exception as error:
+        if primary is None:
+            raise
+        primary.add_note(f"Server cleanup also failed ({type(error).__name__})")
+
+
 def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | None = None) -> None:
     """Start the server. Unattended runs skip prompts and browser activation."""
     # Account preparation can write to a restored installation. Validate help first.
@@ -24,9 +42,15 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
         return app(environ, start_response)
 
     server = settings.values["server"]
-    instance = create_server(dispatch, host=server["host"], port=server["port"], threads=server["threads"], expose_tracebacks=False)
+    # Waitress 3.0.2 starts workers before binding and single-listener close()
+    # doesn't stop them. Keep its channel map local and defer workers until setup.
+    channels = {}
+    instance = None
     diagnostics = None
+    primary = None
     try:
+        instance = create_server(dispatch, map=channels, host=server["host"], port=server["port"],
+                                 threads=0, expose_tracebacks=False)
         with reserve_setup(settings, allow_prompt=allow_prompt) as create:
             first_run_auth(settings, allow_prompt=allow_prompt)
             app = create_app(settings)
@@ -38,6 +62,7 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
                 accounts.retire_removed_scopes()
         diagnostics = app.extensions["starter_diagnostics"]
         diagnostics.activate(settings)
+        instance.task_dispatcher.set_thread_count(server["threads"])
         diagnostics.event("INFO", "server", "startup", "ready")
         host = server["host"]
         display_host = "127.0.0.1" if host == "0.0.0.0" else "::1" if host == "::" else host
@@ -51,14 +76,11 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
         if allow_prompt and open_browser:
             _open_browser(url)
         instance.run()
-    except Exception as error:
-        if diagnostics is not None:
+    except BaseException as error:
+        primary = error
+        if diagnostics is not None and isinstance(error, Exception):
             diagnostics.event("ERROR", "server", "startup", "failed", error=error)
         raise
     finally:
-        try:
-            instance.close()
-        finally:
-            if diagnostics is not None:
-                diagnostics.close()
+        _shutdown(instance, channels, diagnostics, primary)
 

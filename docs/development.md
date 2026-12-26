@@ -524,6 +524,13 @@ scripts/                  Build helpers and release tooling
 See [configuration](configuration.md) for the order of overrides and how
 to refresh a generated reference after changing application defaults.
 
+The server reserves its port before setup and starts the configured workers
+only after preparation succeeds. If you upgrade Waitress from 3.0.2, verify
+that a listener can still bind with zero workers and that its
+`task_dispatcher` and private `wasyncore` channel map can be closed after
+failed startup. Repeated launches in one process must release the port and
+leave no idle workers behind.
+
 For GET `/`, an app-owned route takes precedence, then the static `index.html`, then the core welcome page. The shared layout uses locally bundled Bootstrap 5. You can replace it with ordinary Flask templates and your own CSS and JS. The starter does not infer a business schema or generate CRUD automatically. Keep customer-specific queries, validation, row-level permissions and UI in the app rather than editing the core.
 
 The preview targets internal applications and developer experimentation. Use the test suite, verify your own deployment and authorization policies, and retain backups before putting real records into service.
