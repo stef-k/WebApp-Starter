@@ -87,3 +87,6 @@ h1, h2, .navbar-brand { letter-spacing: -.035em; font-weight: 700; }
 .rich-editor .tiptap img.ProseMirror-selectednode { outline: 3px solid var(--accent); outline-offset: -3px; }
 .rich-image-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .rich-image-controls label { flex: 1 1 9rem; min-width: 0; font-size: .875rem; }
+
+/* Bootstrap display utilities such as d-flex would otherwise override hidden. */
+[data-search-row][hidden] { display: none !important; }

@@ -40,6 +40,7 @@ def test_offline_copy_has_its_own_identity(tmp_path):
         result = create(script, tmp_path, folder, "--name", name)
         assert result.returncode == 0, result.stderr
     project = tmp_path / "Office Orders"
+    assert (project / "core/ui/table-search.js").is_file()
     assert list((project / "app/locales").iterdir()) == [project / "app/locales/el.toml"]
     assert (project / "app/locales/el.toml").read_bytes() == (project / "examples/locales/el.toml").read_bytes()
     first = load_settings(root=project)
