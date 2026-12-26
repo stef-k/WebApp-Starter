@@ -17,6 +17,7 @@ Write your routes, business rules and views in `app/`. Choose the features you n
 | Interface | Responsive Bootstrap layouts, navigation and light or dark themes |
 | Access | Public pages, one administrator or named accounts with roles and scope assignments |
 | Data | Local SQLite storage, migrations, backups and private attachments |
+| Support | [Private rotating logs](docs/diagnostics.md) with error references |
 | Reports | Rich text with local images, editable Word templates, Excel and CSV exports |
 
 | Inventory example | Optional report editor |

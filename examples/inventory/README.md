@@ -128,3 +128,23 @@ Build a demonstration archive from the source project with one of these commands
 This builds the example in a fresh temporary source directory with the same core
 and native build pipeline. Windows produces a ZIP. Linux produces a tar.gz
 retaining executable permissions. No user data or credentials are bundled.
+
+## Find a rejected CSV export
+
+Inventory starts with application logging off. Add this setting to the data
+folder's `settings.toml` under the existing features table or create it once.
+
+```toml
+[features]
+# true enables private rotating application diagnostics. false disables them.
+logging = true
+```
+
+Restart and sign in as an administrator. Add an item with tag `=1+1` and
+export a selection containing that item as CSV. The page suggests XLSX and
+shows a reference. Search for that reference in `logs/application.log` in
+the private data folder. The WARNING event identifies the rejected CSV
+export without recording the tag. Use XLSX to keep the value as literal text.
+With logging disabled or filtered above WARNING the same guidance appears
+without a reference. Keep logs accessible only to the service account and
+administrators. Set `logging = false` and restart to stop writing new events.
