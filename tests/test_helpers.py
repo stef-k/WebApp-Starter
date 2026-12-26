@@ -5,7 +5,26 @@ from uuid import UUID
 import pytest
 from flask import Flask
 
-from core.helpers import download_file, format_date, format_file_size, generate_id, normalize_text, utc_now
+from core.helpers import download_file, format_date, format_file_size, generate_id, normalize_text, record_snapshot, utc_now
+
+
+def test_record_snapshot_preserves_raw_storage_values():
+    expected = "acc27a99a494e5505962d8d002e499b1a533b9aa433ddf842ea08c4f9a568b9d"
+    assert record_snapshot([7, "A", None]) == record_snapshot((7, "A", None)) == expected
+    fields = [None, "", 7, "7", " Å", "Å", "A\u030a", "\n", "\r\n", -(2**63), 2**63 - 1]
+    assert len({record_snapshot((-7, value)) for value in fields}) == len(fields)
+    assert record_snapshot((None, "A", 7)) != expected
+
+
+def test_record_snapshot_rejects_unsupported_values_without_echoing_them():
+    class Label(str):
+        pass
+
+    for values in ([], (), "private", {"private": 1}, [Label("private")], [True], [2**63],
+                   [-(2**63) - 1], [1.0], [b"private"], [["private"]], ["private\ud800"]):
+        with pytest.raises(ValueError) as error:
+            record_snapshot(values)
+        assert "private" not in str(error.value)
 
 
 def test_identifiers_and_display_values():

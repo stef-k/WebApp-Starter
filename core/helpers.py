@@ -1,7 +1,10 @@
 """Small application utilities that need no optional starter features."""
 from datetime import date, datetime, timezone
+from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
+import re
 import unicodedata
 from uuid import uuid4
 
@@ -18,6 +21,20 @@ def starter_text(key: str, /, **values) -> str:
 def generate_id() -> str:
     """Return a random UUID4 as 32 lowercase hexadecimal characters."""
     return uuid4().hex
+
+
+def record_snapshot(values: tuple | list) -> str:
+    """Hash a key and raw fields in fixed order for comparison, never authorization."""
+    if (type(values) is not tuple and type(values) is not list) or not values:
+        raise ValueError("Expected a nonempty plain tuple or list")
+    for value in values:
+        if value is None or (type(value) is int and -(2**63) <= value < 2**63):
+            continue
+        if type(value) is str and not re.search(r"[\ud800-\udfff]", value):
+            continue
+        raise ValueError("Expected signed 64-bit integers, Unicode text without surrogates or None")
+    data = json.dumps(values, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+    return sha256(data).hexdigest()
 
 
 def get_logger():
