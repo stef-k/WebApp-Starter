@@ -12,6 +12,7 @@ from threading import RLock
 from weakref import WeakValueDictionary, ref
 
 from flask import has_request_context, request
+from flask.globals import request_ctx
 
 from .helpers import generate_id, utc_now
 
@@ -212,7 +213,9 @@ class Diagnostics:
             fields = dict(timestamp=utc_now().isoformat(), level=level, reference=reference,
                           operation=operation, phase=phase, result=result, write_outcome=write_outcome)
             try:
-                if has_request_context() and request.method in _METHODS:
+                # Another app's context can be pushed while the original request is active.
+                if (has_request_context() and request_ctx.app.extensions.get("starter_diagnostics") is self
+                        and request.method in _METHODS):
                     details["method"] = request.method
                 if isinstance(error, BaseException):
                     details.update(_exception_details(error))
