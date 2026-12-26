@@ -125,16 +125,41 @@ def test_local_password_command_requires_matching_hidden_input(tmp_path):
         with pytest.raises(ConfigError, match="do not match"):
             prompt_password(settings)
     assert (settings.data_dir / "auth.json").read_bytes() == original
-    with patch("core.security.sys.stdin.isatty", return_value=False):
+    with patch("sys.stdin.isatty", return_value=False):
         with pytest.raises(ConfigError, match="interactive"):
             prompt_password(settings)
     assert (settings.data_dir / "auth.json").read_bytes() == original
 
 def test_redirected_stderr_not_interactive_even_if_stdin_is_character_device():
     from core.security import interactive_console
-    with patch("core.security.sys.stdin.isatty", return_value=True), patch("core.security.sys.stderr.isatty", return_value=False):
+    with patch("sys.stdin.isatty", return_value=True), patch("sys.stderr.isatty", return_value=False):
         assert not interactive_console()
 
+@pytest.mark.parametrize("key", ["stdin", "stdout", "stderr"])
+@pytest.mark.parametrize("missing", [True, False])
+def test_confirmation_refuses_unavailable_console(tmp_path, capsys, key, missing):
+    import io
+    from main import main
+
+    active = tmp_path / "settings.toml"
+    active.write_text("[features]\ndatabase=true\n[database]\nconfirm_creation=true\n")
+    closed = io.TextIOWrapper(io.BytesIO())
+    closed.close()
+    with (
+        patch("core.server.create_server") as listener,
+        patch("core.server._launch_browser") as browser,
+        patch("builtins.input") as prompt,
+        patch("sys.stdin.isatty", return_value=True),
+        patch("sys.stderr.isatty", return_value=True),
+        patch("sys." + key, None if missing else closed),
+    ):
+        assert main(["--data-dir", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    assert "Run locally" in (captured.out if key == "stderr" else captured.err)
+    prompt.assert_not_called()
+    browser.assert_not_called()
+    listener.return_value.close.assert_called_once()
+    assert list(tmp_path.iterdir()) == [active]
 
 
 def test_shared_admin_scopes_and_disabled_auth(tmp_path):

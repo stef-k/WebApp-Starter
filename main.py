@@ -8,6 +8,7 @@ from pathlib import Path
 
 from core.bootstrap import create_app
 from core.config import ConfigError, example_text, load_settings
+from core.console import announce
 from core.server import run
 from core.security import prompt_password
 from core.database import Database
@@ -44,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     # Redirected Windows output may use a legacy code page, unlike a modern
     # console. Report paths safely without a UnicodeEncodeError.
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
+        if hasattr(stream, "reconfigure") and not getattr(stream, "closed", False):
             stream.reconfigure(errors="backslashreplace")
     args = _parse_args(argv)
     try:
@@ -52,24 +53,24 @@ def main(argv: list[str] | None = None) -> int:
         if args.set_password:
             with reserve_setup(settings, password_only=True):
                 prompt_password(settings, username=args.username)
-            print("Password set. Restart the server to apply it and invalidate prior sessions.")
+            announce("Password set. Restart the server to apply it and invalidate prior sessions.")
         elif args.backup:
             features = settings.values["features"]
             named = features["authentication"] and settings.values["authentication"]["mode"] == "accounts"
             if not features["database"] and not named:
                 raise ConfigError("No SQLite database feature or account store is enabled")
             if features["database"]:
-                print(f"Verified business backup: {Database(settings).backup()}")
+                announce(f"Verified business backup: {Database(settings).backup()}")
             if named:
-                print(f"Verified account backup: {Accounts(settings).backup()}")
+                announce(f"Verified account backup: {Accounts(settings).backup()}")
         elif args.check_config:
             example_text(settings.defaults, root=settings.resource_dir)
             create_app(settings, check_only=True)
-            print("Configuration and routes are valid.")
+            announce("Configuration and routes are valid.")
         else:
             run(settings, allow_prompt=not args.non_interactive, open_browser=args.open_browser)
     except (ConfigError, OSError, sqlite3.Error) as exc:
-        print(f"Startup failed: {exc}", file=sys.stderr)
+        announce(f"Startup failed: {exc}", error=True)
         return 2
     return 0
 

@@ -289,9 +289,11 @@ answers must decide how to support them before adopting this option.
   folder and [restore a verified set](backups.md#prove-recovery-in-isolation)
   or choose a separate empty directory for a genuinely new installation.
 
-Declining, interrupting the prompt, redirecting input or using
-`--non-interactive` when approval is needed exits with status 2 before
-setup. Run locally to retry. `--check-config` and `--backup` never grant
+Approval needs an interactive terminal for input and error messages.
+Standard output must be open but can be redirected. When approval is
+required, the app exits with status 2 before setup if you redirect input,
+close any standard stream, decline or interrupt the prompt, or use
+`--non-interactive`. Run locally to retry. `--check-config` and `--backup` never grant
 approval. `--set-password` provisions or resets credentials independently.
 
 Startup and `--set-password` briefly reserve the folder with

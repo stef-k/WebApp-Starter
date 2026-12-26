@@ -7,7 +7,6 @@ import hmac
 import json
 import os
 import secrets
-import sys
 import tempfile
 import threading
 import time
@@ -18,6 +17,7 @@ from flask import Blueprint, abort, current_app, g, redirect, render_template, r
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import ConfigError, Settings, _write_once, initialize
+from .console import announce, interactive_console
 from .helpers import starter_text
 from .accounts import Accounts, AccountError, ROLES
 
@@ -75,26 +75,6 @@ def set_password(settings: Settings, password: str, *, replace: bool = True) -> 
     finally:
         temp.unlink(missing_ok=True)
 
-def interactive_console() -> bool:
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        return False
-    if sys.platform == "win32":
-        # Windows reports NUL as a character device (isatty can be true),
-        # but getpass uses the actual console and would hang unattended.
-        import ctypes
-        import msvcrt
-        from ctypes import wintypes
-        try:
-            handle = msvcrt.get_osfhandle(sys.stdin.fileno())
-            mode = wintypes.DWORD()
-            check = ctypes.windll.kernel32.GetConsoleMode
-            check.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-            check.restype = wintypes.BOOL
-            return bool(check(handle, ctypes.byref(mode)))
-        except (OSError, ValueError):
-            return False
-    return True
-
 def _read_password():
     if not interactive_console():
         raise ConfigError("Password setup needs a local interactive terminal. Run --set-password.")
@@ -142,7 +122,7 @@ def first_run_auth(settings: Settings, *, allow_prompt: bool = True) -> None:
         if store.is_fresh():
             if not allow_prompt:
                 raise ConfigError("Account mode requires local setup. Run --set-password before unattended startup.")
-            print("Create the initial administrator account: admin", flush=True)
+            announce("Create the initial administrator account: admin")
             prompt_password(settings, replace=False)
         store.prepare()
         _write_once(store.marker, store.app_id + "\n")
