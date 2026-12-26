@@ -101,6 +101,11 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
             stream.close()
             raise
     finally:
+        # openpyxl 3.1.5 leaves normal worksheets and cells in a cycle on
+        # close. Clear in place even on failure. delete_rows sorts all cell
+        # keys and allocates another full index while memory may be tight.
+        for sheet in wb.worksheets:
+            sheet._cells.clear()
         wb.close()
 
 
