@@ -326,8 +326,10 @@ Save this as `app/templates/new_sample.html`.
 
 Restart, sign in and open `/samples/new`. Submit spaces, then correct the
 name. With browser network throttling enabled, double-click **Save** or
-press Enter repeatedly. Check that the list shows one new row. Use Back
-to try another entry. Rebuild before testing the extracted package.
+press Enter repeatedly. Check that the list shows one new row. Open
+`/samples/new` again for another entry. Going Back after a validation
+error can prompt you to repeat the rejected POST. Rebuild before testing
+the extracted package.
 
 ### Recovery and limits
 
