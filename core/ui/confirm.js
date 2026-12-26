@@ -3,11 +3,11 @@ const dialog = document.getElementById('starter-confirm');
 const notice = document.getElementById('starter-confirm-notice');
 const buttons = [...document.querySelectorAll('button[data-starter-confirm]')];
 const forms = new Map();
-const title = dialog.querySelector('.modal-title');
-const description = dialog.querySelector('.modal-body');
-const cancel = dialog.querySelector('.btn-secondary');
-const accept = dialog.querySelector('[data-confirm-accept]');
-const defaults = {title: title.textContent, cancel: cancel.textContent, accept: accept.textContent};
+const title = dialog?.querySelector('.modal-title');
+const description = dialog?.querySelector('.modal-body');
+const cancel = dialog?.querySelector('.btn-secondary');
+const accept = dialog?.querySelector('[data-confirm-accept]');
+let defaults;
 let selected;
 let authorized;
 
@@ -117,7 +117,7 @@ function intercept(event) {
         authorized = undefined;
         return;
     }
-    if (!button && !event.submitter?.hasAttribute('data-starter-confirm')) return;
+    if (!forms.has(form) && !event.submitter?.hasAttribute('data-starter-confirm')) return;
     // Capture before form and document submit handlers, including submit-once.
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -125,6 +125,13 @@ function intercept(event) {
 }
 
 function initialize() {
+    // Disabled controls alone cannot block a script calling requestSubmit().
+    for (const button of buttons) {
+        const form = button.form;
+        forms.set(form, forms.has(form) ? null : button);
+    }
+    window.addEventListener('submit', intercept, true);
+    if (!notice || !title || !description || !cancel || !accept) return;
     if (!window.bootstrap?.Modal || !HTMLFormElement.prototype.requestSubmit) return;
     try {
         modal = new bootstrap.Modal(dialog);
@@ -142,16 +149,12 @@ function initialize() {
         if (event.key === 'Escape') event.stopPropagation();
     });
     accept.addEventListener('click', confirm);
-    window.addEventListener('submit', intercept, true);
     window.addEventListener('pageshow', event => {
         // A user can open the dialog before the initial page finishes loading.
         if (event.persisted && selected) modal.hide();
     });
-    for (const button of buttons) {
-        const form = button.form;
-        forms.set(form, forms.has(form) ? null : button);
-    }
     const images = imageForms();
+    defaults = {title: title.textContent, cancel: cancel.textContent, accept: accept.textContent};
     notice.hidden = true;
     for (const button of buttons) {
         const form = button.form;

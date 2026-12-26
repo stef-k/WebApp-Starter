@@ -263,7 +263,13 @@ Only Desk should remain after a reload. To test a package, build with
 ### Failure and recovery
 
 Missing JavaScript or Bootstrap leaves the buttons disabled and a reload
-notice visible. A changed target or payload during confirmation stops the
+notice visible. Once loaded, `confirm.js` also blocks native submit events
+if Bootstrap fails to initialize. If `confirm.js` itself is unavailable,
+disabled buttons still prevent ordinary use, but no listener can intercept
+`requestSubmit()`. Keep application scripts from submitting these forms
+independently.
+
+A changed target or payload during confirmation stops the
 action. Reload and verify the current record before proceeding. Keep server
 authorization, CSRF, input checks and conflict handling in the route.
 Use the inventory example's separate server confirmation page if the
