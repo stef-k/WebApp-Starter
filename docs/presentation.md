@@ -414,8 +414,8 @@ query. A failed normalizer restores all rows, disables the input and shows
 the notice. Fix the cause and call `refresh()` to resume filtering.
 
 Escape clears and focuses the search for the focused list. With one list
-it also works elsewhere on the page. Other editable controls, Bootstrap
-dialogs and dropdowns keep their keys. Filtering cannot enforce access
+it also works elsewhere on the page. Other editable controls, native modal
+dialogs, Bootstrap dialogs and dropdowns keep their keys. Filtering cannot enforce access
 rules. Only send records that this visitor may read. For data spread
 across server pages, [filter on the server before pagination](helpers.md#paginate-a-filtered-list).
 

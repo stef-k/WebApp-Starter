@@ -5,7 +5,9 @@ const searches = [];
 // reaches our bubbling listener. Remember who owned the key at dispatch.
 const overlayKeys = new WeakSet();
 window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && document.querySelector('.modal.show, .modal[aria-modal="true"], .dropdown-menu.show')) {
+    if (event.key === 'Escape' && document.querySelector(
+        ':is(dialog:modal, .modal.show, .modal[aria-modal="true"], .dropdown-menu.show)'
+    )) {
         overlayKeys.add(event);
     }
 }, true);
