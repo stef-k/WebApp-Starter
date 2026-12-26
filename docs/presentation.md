@@ -344,6 +344,75 @@ windows, background requests and responses that leave the same page open.
 Direct `form.submit()` skips the submit event. Handle duplicates from other
 tabs, clients and network retries on the server when needed.
 
+## Filter a fully loaded table
+
+For a small directory, let the browser filter all authorized records
+offline. To try it in a new project, replace `app/templates/about.html`
+with this example and visit `/about`. Type `angelos`, `sales` or `200`,
+then press Escape to clear the filter. The short spelling rule below
+covers this example's name only. Supply your own rules for your data.
+
+```jinja
+{% extends "base.html" %}
+{% block content %}
+  <h1>Directory</h1>
+  <label for="directory-query" class="form-label">Name or extension</label>
+  <input id="directory-query" type="text" class="form-control mb-3"
+         aria-controls="directory" disabled>
+  <p id="unavailable" role="status">Filtering unavailable. Reload or browse all entries.</p>
+  <div class="table-responsive">
+    <table id="directory" class="table">
+      <thead><tr><th>Name</th><th>Extension</th></tr></thead>
+      <tbody>
+        {% for name, extension in [('Άγγελος', '201'), ('Sales', '200')] %}
+          <tr data-search-row>
+            <td data-search-cell>{{ name }}</td>
+            <td data-search-cell>{{ extension }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <script type="module">
+    import {bindTableSearch} from '/_starter/table-search.js';
+
+    const letters = {'ά':'a', 'γγ':'ng', 'ε':'e', 'λ':'l', 'ο':'o', 'ς':'s'};
+    const directory = bindTableSearch(
+      document.querySelector('#directory-query'),
+      document.querySelector('#directory'),
+      document.querySelector('#unavailable'),
+      {normalize: text => text.toLowerCase().replace(/γγ|[άελος]/gu, key => letters[key])}
+    );
+  </script>
+{% endblock %}
+```
+
+Call `bindTableSearch(input, container, notice, options = {})` once for
+each independent list. Keep the labelled text input outside forms.
+Start with a visible notice and disabled input so blocked scripts leave all
+rows readable. Use separate, non-nested records marked `data-search-row`
+on table rows or Bootstrap grid columns. The helper manages their
+visibility. Mark only plain text descendants with `data-search-cell`.
+Their `textContent` is searchable, including any visually hidden text.
+Keep actions, IDs and other unwanted content outside marked cells.
+
+Omit the fourth argument for ordinary lowercase matching. An optional
+`normalize` must synchronously return a string for each cell and the
+trimmed query. A literal substring must occur within one cell. An empty
+normalized query shows all rows in their original order. No matches
+leaves the headings visible. Filtering runs immediately on input and
+again after history restoration. It makes no requests or changes to
+exports. After adding, removing or editing rows, call `directory.refresh()`
+in the same module to rebuild the cached cell values and apply the current
+query. A failed normalizer restores all rows, disables the input and shows
+the notice. Fix the cause and call `refresh()` to resume filtering.
+
+Escape clears and focuses the search for the focused list. With one list
+it also works elsewhere on the page. Other editable controls, Bootstrap
+dialogs and dropdowns keep their keys. Filtering cannot enforce access
+rules. Only send records that this visitor may read. For data spread
+across server pages, [filter on the server before pagination](helpers.md#paginate-a-filtered-list).
+
 ## Replace the layout
 
 Supply `app/templates/base.html` with your own HTML, title and content
@@ -364,6 +433,7 @@ Reserve the `starter_ui` endpoint and these public files under
 `starter.css`, `theme.js`, `submit-once.js` and `editor-loader.js` even on the login page.
 The editor loads `editor.js`, `editor-images.js` and `tiptap.min.js`
 when an eligible field appears. The confirmation component loads `confirm.js`.
+Pages that opt into table filtering import `table-search.js`.
 The two Bootstrap filenames are
 `bootstrap.min.css` and `bootstrap.bundle.min.js`.
 
