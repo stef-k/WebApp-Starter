@@ -82,7 +82,7 @@ defines a component. For example, `home` in `[nav]` becomes
 | --- | --- |
 | `[nav]` | `skip`, `main`, `toggle`, `home`, `theme`, `auto`, `light`, `dark` |
 | `[auth]` | `login`, `logout`, `account_login`, `admin_login`, `username`, `password`, `change_password`, `change_help`, `current_password`, `new_password`, `password_help`, `repeat_password`, `invalid_password`, `invalid_credentials`, `throttled`, `disabled`, `csrf` |
-| `[form]` | `save`, `cancel`, `edit`, `delete` |
+| `[form]` | `save`, `saving`, `cancel`, `edit`, `delete` |
 | `[confirm]` | `title`, `accept`, `cancel`, `close`, `unavailable` |
 | `[role]` | `admin`, `editor`, `viewer` |
 | `[accounts]` | `manage`, `create`, `edit`, `delete`, `delete_heading`, `delete_help`, `reset`, `reset_heading`, `reset_help`, `role_help`, `region`, `display_name`, `display_help`, `role`, `scopes`, `scopes_help`, `none`, `notes`, `notes_help`, `last_login`, `no_login`, `status`, `enabled`, `disabled`, `sessions`, `actions`, `created`, `updated`, `deleted`, `password_reset` |
@@ -227,7 +227,7 @@ server checks according to its business rules.
   <h1>Sample items</h1>
   {% include "components/confirm.html" %}
   {% for row in rows %}
-    <form method="post" id="delete-{{ row.id }}" class="mt-3"
+    <form method="post" id="delete-{{ row.id }}" class="mt-3" data-starter-submit-once
           action="{{ url_for('application.delete_sample', item_id=row.id) }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="original_name" value="{{ row.name }}">
@@ -272,6 +272,76 @@ action must also work without JavaScript.
 Use initially rendered forms and normal browser submissions. This helper
 does not cover direct `form.submit()`, DOM replacement or background requests.
 
+## Prevent repeated submissions
+
+Add `data-starter-submit-once` to an ordinary POST form that navigates in
+the current window. For `starter_form.html`, set `submit_once = true`.
+The shared layout loads the local module. In a custom layout include it once.
+
+```jinja
+<script type="module" src="/_starter/submit-once.js"
+        data-pending-label="{{ starter_text('form.saving') }}"></script>
+```
+
+The first valid submission marks that form busy and shows a live **Saving…**
+status. Use `data-pending-label="Deleting…"` on the form to override the
+translated default. Further clicks and Enter submissions on that form are
+blocked while it is pending. Buttons, files, rich text and hidden values
+remain in the browser's normal submission. Validation failure, cancelling the
+dialog or a listener calling `preventDefault()` leaves the form available.
+The [two deletion forms](#try-both-modes-offline) above reserve the action
+only after confirmation. Other forms remain independent.
+
+### Try a create operation offline
+
+Use the same generated project and settings as the sample items above.
+Append this route to `app/routes.py`. It uses the imports from that example.
+The create form works independently of the confirmation component.
+
+```python
+@routes.route("/samples/new", methods=["GET", "POST"])
+@roles_required("admin")
+def new_sample():
+    if request.method == "GET":
+        return render_template("new_sample.html")
+    name = request.form.get("name", "").strip()
+    if not name:
+        return render_template("new_sample.html", error="Enter a name."), 400
+    with get_database().write() as conn:
+        conn.execute("INSERT INTO items (name) VALUES (?)", (name,))
+    return redirect("/samples", code=303)
+```
+
+Save this as `app/templates/new_sample.html`.
+
+```jinja
+{% extends "starter_form.html" %}
+{% set submit_once = true %}
+{% set cancel = "/samples" %}
+{% block title %}Add sample{% endblock %}
+{% block fields %}
+  <label>Name <input required class="form-control" name="name"></label>
+{% endblock %}
+```
+
+Restart, sign in and open `/samples/new`. Submit spaces, then correct the
+name. With browser network throttling enabled, double-click **Save** or
+press Enter repeatedly. Check that the list shows one new row. Use Back
+to try another entry. Rebuild before testing the extracted package.
+
+### Recovery and limits
+
+If a save stalls, stops or loses its connection, check the saved result in
+another tab. Open a fresh GET of the form before trying again if necessary.
+Avoid reloading a POST. The guard never retries or guesses whether the server
+committed a write. Browser history restoration clears its pending state.
+
+With JavaScript off, ordinary forms submit normally. The separate confirmation
+component keeps its triggers disabled. Omit the guard for downloads, other
+windows, background requests and responses that leave the same page open.
+Direct `form.submit()` skips the submit event. Handle duplicates from other
+tabs, clients and network retries on the server when needed.
+
 ## Replace the layout
 
 Supply `app/templates/base.html` with your own HTML, title and content
@@ -289,7 +359,7 @@ system changes. Blocked storage leaves a working per-page selector.
 
 Reserve the `starter_ui` endpoint and these public files under
 `/_starter/`. The base layout loads Bootstrap CSS and JavaScript,
-`starter.css`, `theme.js` and `editor-loader.js` even on the login page.
+`starter.css`, `theme.js`, `submit-once.js` and `editor-loader.js` even on the login page.
 The editor loads `editor.js`, `editor-images.js` and `tiptap.min.js`
 when an eligible field appears. The confirmation component loads `confirm.js`.
 The two Bootstrap filenames are

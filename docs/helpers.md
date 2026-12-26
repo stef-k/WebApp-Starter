@@ -262,6 +262,11 @@ Override `heading`, `introduction` and `fields` as needed. Pass `error`,
 {% endblock %}
 ```
 
+Set `{% set submit_once = true %}` when extending the shared form, or add
+`data-starter-submit-once` to a same-window POST form. See
+[prevent repeated submissions](presentation.md#prevent-repeated-submissions)
+for the pending label, recovery and a working example.
+
 For a dedicated POST action, include `components/confirm.html` once outside
 all forms. See [the shared confirmation dialog](presentation.md#confirm-a-post-with-one-shared-dialog)
 for both button modes, labels, required disabled state and a runnable example.
