@@ -2,10 +2,10 @@
 {% block title %}{{ code }} · {{ name }}{% endblock %}
 {% block content %}
 <section class="surface">
-  <p class="eyebrow">Error {{ code }}</p>
+  <p class="eyebrow">{{ starter_text('error.status', code=code) }}</p>
   <h1>{{ name }}</h1>
   <p role="alert">{{ message }}</p>
-  {% if error_reference %}<p>Reference <code>{{ error_reference }}</code></p>{% endif %}
-  <a class="btn btn-primary" href="/">Return home</a>
+  {% if error_reference %}<p>{{ starter_text('error.reference') }} <code>{{ error_reference }}</code></p>{% endif %}
+  <a class="btn btn-primary" href="/">{{ starter_text('error.home') }}</a>
 </section>
 {% endblock %}

@@ -1,6 +1,7 @@
 """Small built-in account management UI. Business apps need no account routes."""
 from flask import abort, current_app, flash, redirect, render_template, request, session, url_for
 
+from .helpers import starter_text
 from .accounts import AccountError, ROLES
 from .security import current_account, login_required, roles_required
 
@@ -12,7 +13,7 @@ def _store():
 def _password(form):
     password = form.get("password", "")
     if password != form.get("confirmation", ""):
-        raise AccountError("Passwords do not match.")
+        raise AccountError("validation.mismatch")
     return password
 
 
@@ -50,11 +51,12 @@ def register_account_views(auth):
             try:
                 _store().create(current_account(), item["username"], _password(request.form), item["role"],
                                 notes=item["notes"], display_name=item["display_name"], **grants)
-                flash("Account created.")
+                flash(starter_text("accounts.created"))
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
-                error = str(exc)
-        return render_template("starter_user_form.html", item=item, roles=ROLES, action="Create account", error=error, new=True), 400 if error else 200
+                error = starter_text(exc.key)
+        return render_template("starter_user_form.html", item=item, roles=ROLES,
+                               action=starter_text("accounts.create"), error=error, new=True), 400 if error else 200
 
     def target(user_id):
         try:
@@ -77,15 +79,16 @@ def register_account_views(auth):
             grants = _form_item(item)
             try:
                 if request.form.get("enabled") not in ("true", "false"):
-                    raise AccountError("Invalid enabled status.")
+                    raise AccountError("validation.status")
                 _store().update(current_account(), user_id, item["revision"], item["username"],
                                 item["role"], item["enabled"], notes=request.form.get("notes"),
                                 display_name=item["display_name"], **grants)
-                flash("Account updated. Changed account sessions must log in again.")
+                flash(starter_text("accounts.updated"))
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
-                error = str(exc)
-        return render_template("starter_user_form.html", item=item, roles=ROLES, action="Edit account", error=error, new=False), 409 if error else 200
+                error = starter_text(exc.key)
+        return render_template("starter_user_form.html", item=item, roles=ROLES,
+                               action=starter_text("accounts.edit"), error=error, new=False), 409 if error else 200
 
     @auth.route("/admin/users/<int:user_id>/reset", methods=["GET", "POST"])
     @roles_required("admin")
@@ -95,10 +98,10 @@ def register_account_views(auth):
         if request.method == "POST":
             try:
                 _store().reset(current_account(),user_id,request.form.get("revision"),_password(request.form))
-                flash("Password reset. Existing sessions are revoked.")
+                flash(starter_text("accounts.password_reset"))
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
-                error = str(exc)
+                error = starter_text(exc.key)
         return render_template("starter_user_reset.html", item=item, error=error), 409 if error else 200
 
     @auth.route("/admin/users/<int:user_id>/delete", methods=["GET", "POST"])
@@ -109,10 +112,10 @@ def register_account_views(auth):
         if request.method == "POST":
             try:
                 _store().delete(current_account(),user_id,request.form.get("revision"))
-                flash("Account deleted. Existing sessions are revoked.")
+                flash(starter_text("accounts.deleted"))
                 return redirect(url_for("starter_auth.users"))
             except AccountError as exc:
-                error = str(exc)
+                error = starter_text(exc.key)
         return render_template("starter_user_delete.html", item=item, error=error), 409 if error else 200
 
     @auth.route("/account/password", methods=["GET", "POST"])
@@ -125,5 +128,5 @@ def register_account_views(auth):
                 session.clear()
                 return redirect(url_for("starter_auth.login"))
             except AccountError as exc:
-                error = str(exc)
+                error = starter_text(exc.key)
         return render_template("starter_user_password.html", error=error), 400 if error else 200

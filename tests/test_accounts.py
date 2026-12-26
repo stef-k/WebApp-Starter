@@ -491,3 +491,59 @@ def test_last_login_storage_failure_does_not_prevent_login(tmp_path, caplog):
     assert "No recorded login" in client.get("/admin/users").text
     assert "Could not record last sign-in" in caplog.text
     assert "privateuser" not in caplog.text
+
+
+def test_greek_account_journey_and_error_pages(tmp_path):
+    from flask import abort, render_template, render_template_string
+
+    from core.locales import ENGLISH, read_overrides
+    from core.pagination import paginate
+
+    root = tmp_path / "program"
+    for folder in ("core", "app"):
+        shutil.copytree(ROOT / folder, root / folder)
+    locales = root / "app/locales"
+    locales.mkdir()
+    example = ROOT / "examples/locales/el.toml"
+    assert read_overrides(example).keys() == ENGLISH.keys()
+    text = example.read_text(encoding="utf-8").replace("Διαγραφή του λογαριασμού {username};", "<b>{username}</b>")
+    (locales / "el.toml").write_text(text, encoding="utf-8")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "settings.toml").write_text('[app]\nlocale="el"\n[features]\nauthentication=true\n[authentication]\nmode="accounts"')
+    settings = load_settings(root=root, data_dir=data)
+    Accounts(settings).setup("admin", PWD)
+
+    def register(app):
+        app.add_url_rule("/custom", "custom", lambda: abort(403, description="Application advice"))
+        app.add_url_rule("/unusual", "unusual", lambda: abort(418))
+
+    app = create_app(settings, register=register)
+    client = app.test_client()
+    denied = login(client, password="wrong")
+    assert denied.status_code == 401 and "Λανθασμένο όνομα χρήστη" in denied.text
+    assert "διακριτικό CSRF" in client.post("/login").text
+    assert login(client).status_code == 302
+    form = client.get("/admin/users/new").text
+    assert 'lang="el"' in form and 'aria-label="Εμφάνιση ή απόκρυψη μενού"' in form
+    assert 'value="editor"' in form and "Συντάκτης" in form and "Αποσύνδεση" in form
+    rejected = post(client, "/admin/users/new", username="<test>", role="editor", password=PWD, confirmation=PWD)
+    assert rejected.status_code == 400 and "Το όνομα χρήστη" in rejected.text and "&lt;test&gt;" in rejected.text
+    assert post(client, "/admin/users/new", username="test", role="editor", password=PWD, confirmation=PWD).status_code == 302
+    assert "Ο λογαριασμός δημιουργήθηκε." in client.get("/admin/users").text
+    with app.test_request_context():
+        deletion = render_template("starter_user_delete.html", item={"username": "<name>"})
+        assert "&lt;b&gt;&lt;name&gt;&lt;/b&gt;" in deletion
+        pages = render_template_string(
+            '{% from "components/pagination.html" import render_pagination %}{{ render_pagination(p) }}',
+            p=paginate(100, 2))
+        assert "Σελίδα 2 από 4" in pages and 'aria-label="Σελίδα 1"' in pages
+    assert "Η σελίδα δεν βρέθηκε" in client.get("/missing").text
+    assert "Application advice" in client.get("/custom").text
+    assert "Μη διαθέσιμη σελίδα" in client.get("/unusual").text
+    (settings.template_dir / "base.html").write_text('{% include "missing.html" %}')
+    app.jinja_env.cache.clear()
+    response = post(client, "/missing")
+    assert response.status_code == 404 and "Ελέγξτε αν εφαρμόστηκαν" in response.text
+    assert post(client, "/logout").status_code == 302
+    assert client.get("/admin/users").status_code == 302

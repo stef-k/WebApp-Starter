@@ -1,10 +1,10 @@
 {% extends "starter_form.html" %}
 {% set cancel = url_for('starter_auth.users') %}
-{% set submit = 'Reset password' %}
-{% block title %}Reset password{% endblock %}
-{% block heading %}Reset password for {{ item.username }}{% endblock %}
+{% set submit = starter_text('accounts.reset') %}
+{% block title %}{{ starter_text('accounts.reset') }}{% endblock %}
+{% block heading %}{{ starter_text('accounts.reset_heading', username=item.username) }}{% endblock %}
 {% block introduction %}
-  <p>Existing sessions will be revoked. Share the password securely and ask the user to change it.</p>
+  <p>{{ starter_text('accounts.reset_help') }}</p>
 {% endblock %}
 {% block fields %}
   <input type="hidden" name="revision" value="{{ item.revision }}">

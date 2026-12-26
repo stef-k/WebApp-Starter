@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-app="{{ config.STARTER_SETTINGS.app.id }}"{% if config.STARTER_SETTINGS.features.uploads %} data-uploads-enabled{% endif %}>
+<html lang="{{ config.STARTER_SETTINGS.app.locale }}" data-app="{{ config.STARTER_SETTINGS.app.id }}"{% if config.STARTER_SETTINGS.features.uploads %} data-uploads-enabled{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,29 +12,29 @@
   {% block styles %}{% endblock %}
 </head>
 <body class="bg-body-tertiary">
-<a href="#main" class="visually-hidden-focusable">Skip to content</a>
-<nav class="navbar navbar-expand-lg bg-body border-bottom py-3" aria-label="Main">
+<a href="#main" class="visually-hidden-focusable">{{ starter_text('nav.skip') }}</a>
+<nav class="navbar navbar-expand-lg bg-body border-bottom py-3" aria-label="{{ starter_text('nav.main') }}">
   <div class="container">
     <a class="navbar-brand flex-shrink-0 d-flex align-items-center gap-2 me-3" href="/">
       <span class="brand-mark"></span>{{ starter_name }}
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
-            aria-controls="menu" aria-expanded="false" aria-label="Toggle navigation">
+            aria-controls="menu" aria-expanded="false" aria-label="{{ starter_text('nav.toggle') }}">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse flex-lg-wrap" id="menu">
       <div class="navbar-nav me-auto">
         {% block navigation %}
           <a class="nav-link{% if request.path == '/' %} active{% endif %}" href="/"
-             {% if request.path == '/' %}aria-current="page"{% endif %}>Home</a>
+             {% if request.path == '/' %}aria-current="page"{% endif %}>{{ starter_text('nav.home') }}</a>
         {% endblock %}
       </div>
       <div class="navbar-nav flex-lg-wrap gap-2 align-items-lg-center">
-        <label class="d-flex align-items-center gap-2 small">Theme
+        <label class="d-flex align-items-center gap-2 small">{{ starter_text('nav.theme') }}
           <select class="form-select form-select-sm w-auto" id="theme">
-            <option value="auto">Auto</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
+            <option value="auto">{{ starter_text('nav.auto') }}</option>
+            <option value="light">{{ starter_text('nav.light') }}</option>
+            <option value="dark">{{ starter_text('nav.dark') }}</option>
           </select>
         </label>
         {% if not server_error %}

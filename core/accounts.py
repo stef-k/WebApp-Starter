@@ -14,6 +14,7 @@ from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .locales import ENGLISH
 from .config import ConfigError, Settings, _write_once, read_utf8, initialize
 
 ROLES = ("admin", "editor", "viewer")
@@ -21,34 +22,38 @@ _UNSET = object()
 
 
 class AccountError(ValueError):
-    """Rejected account operation or invalid input."""
+    """Keep English for local setup and a stable translation key for the web UI."""
+
+    def __init__(self, key):
+        self.key = key
+        super().__init__(ENGLISH.get(key, key))  # Local reset can raise a CLI-only message.
 
 
 def username_key(value: str) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value):
-        raise AccountError("Username must use 1–64 ASCII letters, numbers, dots, underscores or hyphens.")
+        raise AccountError("validation.username")
     return value.lower()
 
 
 def password_hash(password: str) -> str:
     if not isinstance(password, str) or not 12 <= len(password) <= 1024:
-        raise AccountError("Password must contain 12–1024 characters.")
+        raise AccountError("validation.password")
     return generate_password_hash(password, method="scrypt")
 
 
 def _display_name(value: str) -> str:
     if not isinstance(value, str) or len(value.strip()) > 100:
-        raise AccountError("Display name must contain at most 100 characters.")
+        raise AccountError("validation.display_name")
     return value.strip()
 
 
 def _notes(value: str) -> str:
     if not isinstance(value, str):
-        raise AccountError("Notes must be plain text.")
+        raise AccountError("validation.notes_text")
     # Browsers submit textarea line breaks as CRLF. Count one character per line break.
     value = value.replace("\r\n", "\n").replace("\r", "\n")
     if len(value) > 2000:
-        raise AccountError("Notes must contain at most 2,000 characters.")
+        raise AccountError("validation.notes_length")
     return value
 
 
@@ -184,9 +189,9 @@ class Accounts:
 
     def _assignments(self, role, keys):
         if not isinstance(keys, (list, tuple, set, frozenset)):
-            raise AccountError("Scopes must be a collection of identifiers.")
+            raise AccountError("validation.scopes")
         if any(not isinstance(key, str) or key not in self.scopes for key in keys):
-            raise AccountError("Unknown scope. Refresh the form and select the available options.")
+            raise AccountError("validation.unknown_scope")
         return "" if role == "admin" else ",".join(sorted(set(keys)))
 
     def _public(self, row):
@@ -233,7 +238,7 @@ class Accounts:
 
     def _admin(self, conn, actor):
         if actor is None or not conn.execute("SELECT 1 FROM accounts WHERE id=? AND revision=? AND enabled=1 AND role='admin'", (actor["id"],actor["revision"])).fetchone():
-            raise AccountError("Administrator access changed; log in again.")
+            raise AccountError("validation.admin")
 
     def _admin_record(self, row):
         account = self._public(row)
@@ -256,7 +261,7 @@ class Accounts:
 
     def _role(self, role):
         if role not in ROLES:
-            raise AccountError("Unknown role.")
+            raise AccountError("validation.role")
 
     def create(self, actor, username, password, role, *, notes="", scopes=(), display_name=""):
         """Create an account with an optional display name, notes and declared scope keys."""
@@ -272,24 +277,24 @@ class Accounts:
                 conn.execute("INSERT INTO accounts(username,username_key,password_hash,role,enabled,revision,notes,scopes,display_name) "
                              "VALUES(?,?,?,?,1,?,?,?,?)", (username,key,hashed,role,_revision(),notes,assignments,display_name))
             except sqlite3.IntegrityError as exc:
-                raise AccountError("Username already exists.") from exc
+                raise AccountError("validation.duplicate") from exc
 
     def _target(self, conn, user_id, expected):
         row = conn.execute("SELECT * FROM accounts WHERE id=?", (user_id,)).fetchone()
         if row is None or row["revision"] != expected:
-            raise AccountError("Account changed or was removed; refresh and try again.")
+            raise AccountError("validation.conflict")
         return row
 
     def _keep_admin(self, conn, user_id):
         if not conn.execute("SELECT 1 FROM accounts WHERE id<>? AND role='admin' AND enabled=1", (user_id,)).fetchone():
-            raise AccountError("The last enabled administrator cannot be removed, disabled or demoted.")
+            raise AccountError("validation.last_admin")
 
     def update(self, actor, user_id, expected, username, role, enabled, *, notes=None, scopes=_UNSET, display_name=_UNSET):
         """Omitted optional fields stay unchanged. Admins never store explicit assignments."""
         key = username_key(username)
         self._role(role)
         if type(enabled) is not bool:
-            raise AccountError("Invalid enabled status.")
+            raise AccountError("validation.status")
         with self._connection(write=True) as conn:
             self._admin(conn, actor)
             row = self._target(conn, user_id, expected)
@@ -305,7 +310,7 @@ class Accounts:
                 conn.execute("UPDATE accounts SET username=?,username_key=?,role=?,enabled=?,revision=?,notes=?,scopes=?,display_name=? "
                              "WHERE id=?", (username,key,role,int(enabled),_revision(),notes,assignments,display_name,user_id))
             except sqlite3.IntegrityError as exc:
-                raise AccountError("Username already exists.") from exc
+                raise AccountError("validation.duplicate") from exc
 
     def delete(self, actor, user_id, expected):
         with self._connection(write=True) as conn:
@@ -331,12 +336,12 @@ class Accounts:
 
     def change_password(self, actor, old_password, new_password):
         if not isinstance(old_password,str) or len(old_password)>1024:
-            raise AccountError("Current password is incorrect.")
+            raise AccountError("validation.current_password")
         hashed = password_hash(new_password)
         with self._connection(write=True) as conn:
             row = self._target(conn,actor["id"],actor["revision"])
             if not row["enabled"] or not check_password_hash(row["password_hash"], old_password):
-                raise AccountError("Current password is incorrect.")
+                raise AccountError("validation.current_password")
             conn.execute("UPDATE accounts SET password_hash=?,revision=? WHERE id=?", (hashed,_revision(),actor["id"]))
 
     def backup(self):
