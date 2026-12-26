@@ -68,7 +68,8 @@ function unavailable(button) {
 }
 
 function openDialog(form, button) {
-    if (selected || button.disabled || Element.prototype.matches.call(form, '[data-starter-submit-once][aria-busy="true"]')) return;
+    if (selected || button.disabled || dialog.classList.contains('show')) return;
+    if (Element.prototype.matches.call(form, '[data-starter-submit-once][aria-busy="true"]')) return;
     if (!valid(form, button)) return unavailable(button);
     selected = snapshot(form, button);
     const data = button.dataset;
@@ -78,6 +79,8 @@ function openDialog(form, button) {
     description.textContent = data.starterConfirm;
     accept.className = 'btn ' + ('confirmDanger' in data ? 'btn-danger' : 'btn-primary');
     modal.show();
+    // This non-fading dialog opens synchronously. A prevented show emits no hidden event.
+    if (selected && !dialog.classList.contains('show')) restoreFocus();
 }
 
 function restoreFocus() {
