@@ -150,7 +150,38 @@ def test_refused_setup_does_not_leave_workers(tmp_path):
         assert not [t for t in threading.enumerate() if t not in before and t.name.startswith("waitress-")]
 
 
-def test_host_validation_and_browser_url(tmp_path, capsys):
+def test_foreground_browser_does_not_block_service_or_shutdown(tmp_path):
+    from threading import Event, current_thread
+    from unittest.mock import patch
+    from main import main
+
+    opened, release, finished = Event(), Event(), Event()
+
+    def foreground(url):
+        opened.set()
+        if release.wait(3) and current_thread().daemon:
+            finished.set()
+        return True
+
+    with patch("core.server.create_server") as listen, patch("webbrowser.open", side_effect=foreground) as browser:
+        try:
+            assert main(["--data-dir", str(tmp_path), "--open-browser"]) == 0
+            listen.return_value.run.assert_called_once()
+            assert opened.wait(3)
+        finally:
+            release.set()
+        assert finished.wait(3)
+        browser.assert_called_once_with("http://127.0.0.1:5003/")
+
+
+@pytest.fixture
+def inline_browser(monkeypatch):
+    # Keep URL and diagnostic assertions synchronous when the server loop is mocked.
+    from core import server
+    monkeypatch.setattr(server, "_launch_browser", server._open_browser)
+
+
+def test_host_validation_and_browser_url(tmp_path, capsys, inline_browser):
     from main import main
     from unittest.mock import patch
 
@@ -186,7 +217,7 @@ def test_host_validation_and_browser_url(tmp_path, capsys):
         browser.assert_not_called()
 
 
-def test_browser_failure_keeps_serving(tmp_path, capsys):
+def test_browser_failure_keeps_serving(tmp_path, capsys, inline_browser):
     import webbrowser
     from main import main
     from unittest.mock import patch
