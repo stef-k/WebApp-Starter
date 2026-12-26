@@ -45,23 +45,25 @@ def _prepared(settings, names):
     return True
 
 
-def _creation_needed(settings, files, allow_prompt):
+def _classify(settings, files):
     try:
         database = Database(settings)
         if database.check_existing():
-            return False
-        prepared = _prepared(settings, set(files))
+            return "existing"
+        return "prepared" if _prepared(settings, set(files)) else "new"
     except (OSError, sqlite3.Error, ConfigError) as error:
         raise ConfigError(f"{error} {_RECOVERY}") from error
 
-    if prepared:
+
+def _confirm(path, state, allow_prompt):
+    if state == "prepared":
         print("Credentials exist but setup may be incomplete. Check your destination and backup.", file=sys.stderr)
-    print(f"Create a new empty database at {database.path}?", file=sys.stderr, flush=True)
+    print(f"Create a new empty database at {path}?", file=sys.stderr, flush=True)
     if allow_prompt and security.interactive_console():
         try:
             print("Confirm [y/N]: ", end="", file=sys.stderr, flush=True)
             if input().strip().lower() in {"y", "yes"}:
-                return True
+                return
         except (EOFError, KeyboardInterrupt):
             pass
     raise ConfigError("Creation declined or unavailable. Run locally on the intended data folder or restore it.")
@@ -79,7 +81,9 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
     if lock.exists() or lock.is_symlink():
         raise setup_busy(directory)
     before = _snapshot(directory)
-    create = None if password_only else _creation_needed(settings, before, allow_prompt)
+    state = None if password_only else _classify(settings, before)
+    if state in ("new", "prepared"):
+        _confirm(directory / settings.values["database"]["filename"], state, allow_prompt)
     directory.mkdir(parents=True, exist_ok=True)
     try:
         lock.mkdir()
@@ -89,7 +93,11 @@ def reserve_setup(settings: Settings, *, allow_prompt=False, password_only=False
         current = load_settings(root=settings.resource_dir, data_dir=directory, _setup_reserved=True)
         if current != settings or before != _snapshot(directory):
             raise ConfigError(f"Setup state changed. {_RECOVERY}")
-        yield create
+        # Revalidate the actual credentials under the lock, even on filesystems
+        # whose timestamp granularity could hide a same-size in-place change.
+        if not password_only and state != _classify(current, before):
+            raise ConfigError(f"Database state changed. {_RECOVERY}")
+        yield None if password_only else state != "existing"
     finally:
         primary = sys.exception()
         try:
