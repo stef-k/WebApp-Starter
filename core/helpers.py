@@ -13,6 +13,11 @@ def generate_id() -> str:
     return uuid4().hex
 
 
+def get_logger():
+    """Get this application's diagnostics writer within a Flask app context."""
+    return current_app.extensions["starter_diagnostics"]
+
+
 def get_settings() -> dict:
     """Return the active app's effective settings. Treat this shared mapping as read-only."""
     return current_app.config["STARTER_SETTINGS"]
