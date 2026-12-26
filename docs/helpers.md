@@ -29,10 +29,28 @@ display = format_date(created, "%d/%m/%Y")
 | Call | Result |
 | --- | --- |
 | `generate_id()` | Random UUID4 string with 32 lowercase hexadecimal characters. Use a unique constraint for stored IDs. Keep your [application ID](development.md#choose-the-application-id-once) stable across builds. |
+| `record_snapshot(values)` | A 64-character lowercase SHA-256 digest for comparing raw fields. See [detect stale edits and deletes](development.md#detect-stale-edits-and-deletes). |
 | `normalize_text(text)` | A single-line string in Unicode NFC. Trims and collapses whitespace while preserving case and accents. Use for labels. Keep passwords and multiline content unchanged. |
 | `format_file_size(size)` | Text in bytes or binary units with up to one decimal place. A negative or noninteger byte count raises `ValueError`. |
 | `utc_now()` | Timezone-aware UTC datetime. Use `.isoformat()` for a timestamp with an explicit offset. |
 | `format_date(value, pattern="%Y-%m-%d")` | Calls `strftime` on a date or datetime. Supply an explicit pattern for other formats. Convert timezones before formatting. |
+
+For `record_snapshot`, pass a nonempty plain tuple or list with the record key
+first, then each field to compare in a fixed order. Only built-in signed
+64-bit integers, Unicode strings without surrogate code points and `None`
+are accepted. Booleans, SQLite rows and other shapes or values raise
+`ValueError`. Select explicit raw fields, keeping whitespace, line endings,
+accents and the difference between SQL NULL and empty text intact.
+
+```python
+from core.helpers import record_snapshot
+
+token = record_snapshot((row["id"], row["name"], row["note"]))
+```
+
+Lists and tuples give the same digest. The helper hashes the UTF-8 bytes of
+`json.dumps(values, ensure_ascii=True, separators=(",", ":"))`. A token
+carries no authority. Always check permissions and CSRF separately.
 
 ## Starter messages
 

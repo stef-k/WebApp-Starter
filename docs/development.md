@@ -243,6 +243,117 @@ The write context commits on success and rolls back on error; both close connect
 
 See [private attachments](uploads.md) for staging files and linking them inside the same record transaction.
 
+### Detect stale edits and deletes
+
+Keep a revision column if you have one, as in the inventory app. For a fixed
+schema, compare [record_snapshot](helpers.md#everyday-utilities) values.
+No extra column is needed. A replacement with the same key and values, or
+a change followed by a revert, is indistinguishable from an untouched row.
+The digest proves neither identity nor permission.
+
+Use a [fresh generated project](#start-in-a-named-folder) with dependencies
+installed. In the existing `[features]` table in `app/defaults.toml`, set
+`database = true` and `authentication = true`. Keep password mode.
+Create `app/migrations/0002_rooms.sql` for this exercise.
+
+```sql
+CREATE TABLE rooms (id INTEGER PRIMARY KEY, name TEXT NOT NULL, note TEXT);
+INSERT INTO rooms VALUES (-7, 'East', NULL);
+```
+
+Append this to `app/routes.py`. The admin can manage every room. For
+restricted access, apply your own record permissions to both reads and
+writes. Always use the authorized route key. The starter checks CSRF
+before the POST view runs.
+
+```python
+import re
+from flask import abort, request
+from core.database import get_database
+from core.helpers import record_snapshot
+
+
+def room_state(conn, key):
+    row = conn.execute("SELECT id, name, note FROM rooms WHERE id = ?", (key,)).fetchone()
+    if row is None:
+        abort(404)
+    return row, record_snapshot((row["id"], row["name"], row["note"]))
+
+
+@routes.route("/rooms/<int(signed=True):key>/<any(edit,delete):action>", methods=["GET", "POST"])
+@roles_required("admin")
+def change_room(key, action):
+    if not -(2**63) <= key < 2**63:
+        abort(404)
+    db = get_database()
+    if request.method != "POST":
+        with db.read() as conn:
+            row, token = room_state(conn, key)
+        return render_template("room.html", action=action, name=row["name"], snapshot=token)
+
+    tokens = request.form.getlist("snapshot")
+    if len(tokens) != 1 or not re.fullmatch(r"[0-9a-f]{64}", tokens[0]):
+        abort(400)
+    name = request.form.get("name", "")
+    if action == "edit" and not name.strip():
+        return render_template("room.html", action=action, name=name, snapshot=tokens[0],
+                               error="Enter a room name."), 400
+
+    with db.write() as conn:
+        _, current = room_state(conn, key)
+        conflict = current != tokens[0]
+        if not conflict:
+            if action == "delete":
+                result = conn.execute("DELETE FROM rooms WHERE id = ?", (key,))
+            else:
+                result = conn.execute("UPDATE rooms SET name = ? WHERE id = ?", (name, key))
+            if result.rowcount != 1:
+                abort(500)
+    if conflict:
+        return render_template("room.html", action=action, name=name, conflict=True), 409
+    return "Room deleted." if action == "delete" else "Room saved."
+```
+
+Create `app/templates/room.html`. The original token survives a validation
+error. No form is offered on conflict. Copy any draft before following
+the link to review the current record.
+
+<!-- {% raw %} -->
+
+```jinja
+{% extends "base.html" %}
+{% block content %}
+  <h1>{{ action|capitalize }} room</h1>
+  {% if conflict %}
+    <p role="alert">This room changed. Your request was not applied.</p>
+    {% if action == "edit" %}<p>Your draft</p><pre>{{ name }}</pre>{% endif %}
+    <a href="{{ request.path }}">Review the current room</a>
+  {% else %}
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="vstack gap-3">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="snapshot" value="{{ snapshot }}">
+      {% if action == "edit" %}
+        <label>Name <input class="form-control" name="name" value="{{ name }}"></label>
+      {% else %}
+        <p>Delete {{ name }}?</p>
+      {% endif %}
+      <button class="btn btn-primary">{{ action|capitalize }}</button>
+    </form>
+  {% endif %}
+{% endblock %}
+```
+
+<!-- {% endraw %} -->
+
+Start the app offline with `sh run.sh` or `.\run.cmd` and set a password.
+Sign in at `/login`. Open `/rooms/-7/edit` in two tabs and `/rooms/-7/delete`
+in a third. Save a new name in the first. Saving a different name in the
+second or confirming deletion in the third should give HTTP 409. Review
+the current room before making a new decision. An already removed room
+gives 404. The write transaction locks before rereading and ends before
+success is reported. No lock is held while someone fills out a form.
+
 ## Word documents
 
 Add this example to `app/routes.py` on an existing `routes` blueprint with
