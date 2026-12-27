@@ -313,12 +313,17 @@ Each call adds its own button and content. Use a unique ID per call.
 | Entry point | Use |
 | --- | --- |
 | `ui.message(id, trigger, title, text)` | Show plain text and Close. No login or form required. |
-| `ui.prompt(id, trigger, title, action, field, label, value='', kind='text', choices=(), required=false, submit=none)` | Request text, textarea or select input. For select, give unique string value and label pairs. Unmatched values select a blank option. Required selects place the empty choice first. |
-| `{% call ui.form_dialog(id, trigger, title, action, submit=none) %}…{% endcall %}` | Supply your own labelled controls inside a shared POST form. |
+| `ui.prompt(id, trigger, title, action, field, label, value='', kind='text', choices=(), required=false, submit=none, error=none)` | Request text, textarea or select input. For select, give unique string value and label pairs. Unmatched values select a blank option. Required selects place the empty choice first. |
+| `{% call ui.form_dialog(id, trigger, title, action, submit=none, error=none) %}…{% endcall %}` | Supply your own labelled controls inside a shared POST form. |
 
 Both form macros require authentication enabled. Use a local action from
 `url_for` and read `request.form` in the protected handler. Pass `submit` to
 replace Save. Cancel and Close use the shared language settings.
+
+For [validation and recovery](feedback.md#correct-a-rejected-submission),
+render the same page with a nonblank `error` on the rejected dialog and
+pass the submitted `value` or bind your custom fields. The first rejected
+dialog opens with focus on its error. Without scripts, edit the inline form.
 
 ## Browser helpers
 

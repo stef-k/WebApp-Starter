@@ -6,6 +6,8 @@ does not update an existing project.
 
 ## Unreleased
 
+- [Return to a rejected dialog](feedback.md#correct-a-rejected-submission)
+  with a focused error summary and the values supplied by the handler.
 - [Show messages and collect input](feedback.md#show-messages-and-collect-input)
   with Bootstrap dialogs that also work as inline content without scripts.
 - [Show inline alerts and Flask flashes](feedback.md) with optional manual or
