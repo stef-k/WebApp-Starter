@@ -1,4 +1,5 @@
-{% macro _dialog(id, trigger, title, action=none, submit=none) -%}
+{% macro _dialog(id, trigger, title, action=none, submit=none, error=none) -%}
+  {% set rejected = error and error|trim %}
   <button type="button" class="btn btn-outline-primary" hidden data-starter-dialog
           aria-haspopup="dialog" aria-controls="{{ id|forceescape }}">{{ trigger|forceescape }}</button>
   <div id="{{ id|forceescape }}" tabindex="-1" aria-labelledby="{{ id|forceescape }}-title">
@@ -6,13 +7,20 @@
       {% if action is none %}
       <div class="modal-content">
       {% else %}
-      <form class="modal-content" method="post" target="_self" action="{{ action|forceescape }}" data-starter-submit-once>
+      <form class="modal-content" method="post" target="_self" action="{{ action|forceescape }}" data-starter-submit-once
+            {% if rejected %}aria-describedby="{{ id|forceescape }}-error"{% endif %}>
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       {% endif %}
         <div class="modal-header">
           <h2 class="modal-title fs-5" id="{{ id|forceescape }}-title">{{ title|forceescape }}</h2>
         </div>
-        <div class="modal-body">{{ caller() }}</div>
+        <div class="modal-body">
+          {% if rejected %}
+            <div class="alert alert-danger" role="alert" tabindex="-1"
+                 id="{{ id|forceescape }}-error" data-starter-dialog-error>{{ error|forceescape }}</div>
+          {% endif %}
+          {{ caller() }}
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" hidden data-bs-dismiss="modal">
             {{ starter_text('confirm.close' if action is none else 'form.cancel') }}
@@ -30,14 +38,15 @@
   {% call _dialog(id, trigger, title) %}{{ text|forceescape }}{% endcall %}
 {%- endmacro %}
 
-{% macro form_dialog(id, trigger, title, action, submit=none) -%}
-  {{ _dialog(id, trigger, title, action, submit, caller=caller) }}
+{% macro form_dialog(id, trigger, title, action, submit=none, error=none) -%}
+  {{ _dialog(id, trigger, title, action, submit, error, caller=caller) }}
 {%- endmacro %}
 
-{% macro prompt(id, trigger, title, action, field, label, value='', kind='text', choices=(), required=false, submit=none) -%}
-  {% call form_dialog(id, trigger, title, action, submit) %}
+{% macro prompt(id, trigger, title, action, field, label, value='', kind='text', choices=(), required=false, submit=none, error=none) -%}
+  {% call form_dialog(id, trigger, title, action, submit, error) %}
     <label class="form-label" for="{{ id|forceescape }}-field">{{ label|forceescape }}</label>
-    {% set attrs %}id="{{ id|forceescape }}-field" name="{{ field|forceescape }}"{% if required %} required{% endif %}{% endset %}
+    {% set attrs %}id="{{ id|forceescape }}-field" name="{{ field|forceescape }}"{% if required %} required{% endif %}
+      {%- if error and error|trim %} aria-invalid="true" aria-describedby="{{ id|forceescape }}-error"{% endif %}{% endset %}
     {% if kind == 'textarea' %}
       {# The HTML parser discards the first newline after the opening tag. #}
       <textarea class="form-control" {{ attrs }}>

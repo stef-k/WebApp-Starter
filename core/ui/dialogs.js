@@ -8,11 +8,14 @@ function enhance(opener) {
     }
     const modal = new bootstrap.Modal(panel);
     const cancel = panel.querySelector('.modal-footer [data-bs-dismiss]');
+    const error = panel.querySelector('[data-starter-dialog-error]');
     panel.setAttribute('aria-hidden', 'true');
-    opener.addEventListener('click', () => {
+    function open() {
         if (!document.querySelector('.modal.show')) modal.show(opener);
-    });
+    }
+    opener.addEventListener('click', open);
     panel.addEventListener('shown.bs.modal', () => {
+        if (error) return error.focus();
         const fields = panel.querySelectorAll(
             '.modal-body :is(input:not([type=button], [type=reset]), select, textarea):enabled:not([readonly]), .modal-body [contenteditable="true"]'
         );
@@ -24,6 +27,7 @@ function enhance(opener) {
     panel.addEventListener('hidden.bs.modal', () => opener.focus());
     cancel.hidden = false;
     opener.hidden = false;
+    if (error && error === document.querySelector('[data-starter-dialog-error]')) open();
 }
 
 if (window.bootstrap?.Modal) {

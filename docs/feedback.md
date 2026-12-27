@@ -136,7 +136,7 @@ from flask import abort, flash, redirect, request, url_for
 @routes.get("/dialogs")
 @roles_required("admin")
 def dialogs_demo():
-    return render_template("dialogs.html")
+    return render_template("dialogs.html", values={}, errors={})
 
 @routes.post("/dialogs/<operation>")
 @roles_required("admin")
@@ -149,16 +149,23 @@ def submit_dialog(operation):
     }
     if operation not in fields:
         abort(404)
+    values = {}
     for field in fields[operation]:
-        values = request.form.getlist(field)
-        if len(values) != 1:
+        submitted = request.form.getlist(field)
+        if len(submitted) != 1:
             abort(400)
-        value = values[0]
-        if field == "priority":
-            if value not in ("low", "high"):
-                abort(400)
-        elif not value.strip() or len(value) > 40:
-            abort(400)
+        values[field] = submitted[0]
+
+    error = None
+    if operation == "priority":
+        if values["priority"] not in ("low", "high"):
+            error = "Choose Low or High."
+    elif any(not text.strip() or len(text) > 40 for text in values.values()):
+        error = "Fill in each field using up to 40 characters, including spaces."
+    if error:
+        return render_template("dialogs.html", values=values,
+                               errors={operation: error}), 422
+
     flash("Input accepted.", "success")
     return redirect(url_for("application.dialogs_demo"), code=303)
 ```
@@ -178,19 +185,25 @@ calls outside forms, overlays and fixed containers.
   {% set endpoint = "application.submit_dialog" %}
   {{ ui.prompt("rename", "Rename", "Rename department",
                url_for(endpoint, operation="rename"), "name", "Name",
-               value="Sales", required=true, submit="Rename") }}
+               value=values.get("name", "Sales"), required=true,
+               submit="Rename", error=errors.get("rename")) }}
   {{ ui.prompt("note", "Add note", "Add a note",
                url_for(endpoint, operation="note"), "note", "Note",
-               kind="textarea", required=true) }}
+               kind="textarea", required=true,
+               value=values.get("note", ""), error=errors.get("note")) }}
   {{ ui.prompt("priority", "Set priority", "Choose priority",
                url_for(endpoint, operation="priority"), "priority", "Priority",
                kind="select", required=true,
+               value=values.get("priority", ""), error=errors.get("priority"),
                choices=[("low", "Low"), ("high", "High"), ("", "Choose")]) }}
 
   {% call ui.form_dialog("contact", "Edit contact", "Edit contact",
-                         url_for(endpoint, operation="contact")) %}
-    <label>Code <input class="form-control" name="code" required></label>
-    <label>City <input class="form-control" name="city" required></label>
+                         url_for(endpoint, operation="contact"),
+                         error=errors.get("contact")) %}
+    <label>Code <input class="form-control" name="code" required
+                       value="{{ values.get('code', '') }}"></label>
+    <label>City <input class="form-control" name="city" required
+                       value="{{ values.get('city', '') }}"></label>
   {% endcall %}
 {% endblock %}
 ```
@@ -199,9 +212,30 @@ Restart the server, log in as administrator and visit `/dialogs`. Try
 **Help** and press Escape. Enter a note and cancel. Reopen it to see the
 current text, then save. Look for **Input accepted.** once. Try **Set
 priority** with **Choose** selected. The browser requires a real choice.
-The server also checks each submitted field and returns HTTP 400 for bad
-input in this example. Dismissing an open form sends nothing. Dismissal
-cannot undo a POST already sent.
+Dismissing an open form sends nothing. Dismissal cannot undo a POST
+already sent.
+
+### Correct a rejected submission
+
+Enter more than 40 characters in **Add note** and save. The POST returns
+HTTP 422 with the same page. The note form reopens with focus on its error.
+Cancel, then reopen the form. Your text remains available. Shorten it and
+save. A 303 redirect shows the success message once on a fresh GET.
+Try the same steps without JavaScript using the inline form.
+
+Pass a nonblank `error` to the affected dialog and bind the original
+values explicitly. Only the first error dialog opens automatically.
+Prompts link the field and form to the summary. Custom forms link the form
+and leave field-specific annotations to you. Unknown select values show a
+blank choice. Browsers normalize textarea line endings.
+
+The handler uses the operation in the URL to choose the expected fields.
+It ignores unrelated fields and returns HTTP 400 for missing or duplicate
+fields. A blank string or excessive length is correctable. Check length
+before trimming and keep the original input for correction. Keep passwords,
+file contents and secrets out of the response. Never put drafts in flashes,
+session data, URLs or logs. In a real app, handle permission and storage
+errors separately and commit changes before flashing success.
 
 ### Layout and fallback
 
