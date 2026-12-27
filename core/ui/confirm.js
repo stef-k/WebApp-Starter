@@ -9,6 +9,7 @@ const cancel = dialog?.querySelector('.btn-secondary');
 const accept = dialog?.querySelector('[data-confirm-accept]');
 let defaults;
 let selected;
+let focusTrigger;
 let authorized;
 
 // A field named "action" or "method" can hide the native property on its form.
@@ -72,6 +73,8 @@ function openDialog(form, button) {
     if (Element.prototype.matches.call(form, '[data-starter-submit-once][aria-busy="true"]')) return;
     if (!valid(form, button)) return unavailable(button);
     selected = snapshot(form, button);
+    focusTrigger = button;
+    accept.disabled = false;
     const data = button.dataset;
     title.textContent = data.confirmTitle || defaults.title;
     cancel.textContent = data.confirmCancel || defaults.cancel;
@@ -84,7 +87,8 @@ function openDialog(form, button) {
 }
 
 function restoreFocus() {
-    const trigger = selected?.button;
+    const trigger = focusTrigger;
+    focusTrigger = undefined;
     selected = undefined;
     const available = button => button?.isConnected && button.matches(':enabled') && button.getClientRects().length;
     const target = available(trigger) ? trigger : buttons.find(available);
@@ -154,7 +158,12 @@ function initialize() {
     accept.addEventListener('click', confirm);
     window.addEventListener('pageshow', event => {
         // A user can open the dialog before the initial page finishes loading.
-        if (event.persisted && selected) modal.hide();
+        if (!event.persisted || !focusTrigger) return;
+        // A hide listener can veto dismissal. Keep only the focus destination.
+        selected = undefined;
+        accept.disabled = true;
+        modal.hide();
+        if (dialog.classList.contains('show')) cancel.focus();
     });
     const images = imageForms();
     defaults = {title: title.textContent, cancel: cancel.textContent, accept: accept.textContent};
