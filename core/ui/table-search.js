@@ -6,7 +6,8 @@ const searches = [];
 const overlayKeys = new WeakSet();
 window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && document.querySelector(
-        ':is(dialog:modal, .modal.show, .modal[aria-modal="true"], .dropdown-menu.show)'
+        // Responsive drawers use .offcanvas-md etc. without the base .offcanvas class.
+        ':is(dialog:modal, .modal.show, .modal[aria-modal="true"], [class*="offcanvas"][aria-modal="true"], .dropdown-menu.show)'
     )) {
         overlayKeys.add(event);
     }
