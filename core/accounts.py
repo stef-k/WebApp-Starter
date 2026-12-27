@@ -117,6 +117,8 @@ class Accounts:
         if require_standalone and before is None:
             raise ConfigError("Cannot check account storage without changing SQLite sidecars. "
                               "Stop the service, use normal startup for recovery, then stop and recheck. "
+                              "An inactive rollback journal (-journal) may persist until the next "
+                              "routine account update. If it remains, stop and recheck after that update. "
                               "Do not delete the sidecars.")
         if before is not None:
             uri += "&immutable=1"

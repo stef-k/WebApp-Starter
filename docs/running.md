@@ -118,6 +118,11 @@ check. If files remain after an interruption, use normal startup for SQLite
 recovery, stop the app cleanly and check again. Keep the database and its
 sidecars together. Never delete them to force a check.
 
+After an interrupted account update, an inactive rollback journal (`-journal`)
+can survive a clean restart. If it remains, wait until the next routine account
+update, then stop the service and retry `--check-config`. Avoid editing accounts
+just to clear the file. The check still exits with code 2 if any sidecar remains.
+
 ## Optional authentication
 
 The same application can support three access modes: public (authentication disabled), a shared administrator password (anonymous browsing optional), or named accounts with fixed roles. Choose supported modes in the app defaults and administrator settings. A business app may require particular features or modes and reject an incompatible override. A private shared-password site can also require authentication for every page.
