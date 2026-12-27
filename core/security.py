@@ -83,6 +83,10 @@ def _read_password():
             warnings.simplefilter("error", getpass.GetPassWarning)
             first = getpass.getpass("New password (at least 12 characters): ")
             second = getpass.getpass("Repeat password: ")
+    except KeyboardInterrupt:
+        # Treat Ctrl+C as a setup cancellation so callers can release their
+        # setup reservation and report a retryable error without a traceback.
+        raise ConfigError("Password setup cancelled. Run --set-password to retry.") from None
     except (getpass.GetPassWarning, EOFError) as exc:
         raise ConfigError("Cannot read a hidden password in this terminal") from exc
     if first != second:

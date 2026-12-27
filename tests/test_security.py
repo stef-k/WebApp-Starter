@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash
 
 from core.bootstrap import create_app
 from core.config import ConfigError, initialize, load_settings
-from core.security import set_password, prompt_password
+from core.security import first_run_auth, set_password, prompt_password
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "synthetic-Only-Not-A-Real-Password"
@@ -128,6 +128,50 @@ def test_local_password_command_requires_matching_hidden_input(tmp_path):
     with patch("sys.stdin.isatty", return_value=False):
         with pytest.raises(ConfigError, match="interactive"):
             prompt_password(settings)
+    assert (settings.data_dir / "auth.json").read_bytes() == original
+
+
+@pytest.mark.parametrize("entry", [[KeyboardInterrupt()], [PASSWORD, KeyboardInterrupt()]])
+def test_password_prompt_ctrl_c_is_a_clean_cancellation(tmp_path, entry):
+    settings = configured(tmp_path)
+    original = (settings.data_dir / "auth.json").read_bytes()
+    with patch("core.security.interactive_console", return_value=True), patch(
+        "core.security.getpass.getpass", side_effect=entry
+    ):
+        with pytest.raises(ConfigError, match="Password setup cancelled"):
+            prompt_password(settings)
+    assert (settings.data_dir / "auth.json").read_bytes() == original
+
+
+@pytest.mark.parametrize("entry", [[KeyboardInterrupt()], [PASSWORD, KeyboardInterrupt()]])
+def test_account_setup_ctrl_c_is_a_clean_cancellation(tmp_path, entry):
+    data = tmp_path / "accounts data"
+    data.mkdir()
+    (data / "settings.toml").write_text(
+        '[features]\nauthentication=true\n[authentication]\nmode="accounts"\n', encoding="utf-8"
+    )
+    settings = load_settings(root=ROOT, data_dir=data)
+    with patch("core.security.interactive_console", return_value=True), patch(
+        "core.security.getpass.getpass", side_effect=entry
+    ):
+        with pytest.raises(ConfigError, match="Password setup cancelled"):
+            first_run_auth(settings)
+    assert not (settings.data_dir / ".starter-accounts.sqlite").exists()
+    assert not (settings.data_dir / ".accounts-initialized").exists()
+
+
+def test_set_password_ctrl_c_returns_retryable_error(tmp_path, capsys):
+    settings = configured(tmp_path)
+    original = (settings.data_dir / "auth.json").read_bytes()
+    from main import main
+
+    with patch("core.security.interactive_console", return_value=True), patch(
+        "core.security.getpass.getpass", side_effect=KeyboardInterrupt()
+    ):
+        assert main(["--data-dir", str(settings.data_dir), "--set-password"]) == 2
+    captured = capsys.readouterr()
+    assert "Password setup cancelled" in captured.err
+    assert "Traceback" not in captured.err
     assert (settings.data_dir / "auth.json").read_bytes() == original
 
 def test_redirected_stderr_not_interactive_even_if_stdin_is_character_device():
