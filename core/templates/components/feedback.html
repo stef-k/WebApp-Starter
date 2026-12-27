@@ -1,0 +1,13 @@
+{% macro alert(message, category="info", dismissible=false, auto_dismiss=false) -%}
+  {% set tone = {'error':'danger', 'warning':'warning', 'success':'success'}.get(category, 'info') %}
+  {% set timed = auto_dismiss and category in ('info', 'success') %}
+  {% set closable = dismissible or timed %}
+  <div class="alert alert-{{ tone }}{% if closable %} alert-dismissible{% endif %}"
+       role="{{ 'alert' if category == 'error' else 'status' }}"{% if timed %} data-auto-dismiss{% endif %}>
+    {{ message|forceescape }}
+    {% if closable %}
+      <button type="button" class="btn-close" hidden data-starter-close-alert
+              aria-label="{{ starter_text('confirm.close') }}"></button>
+    {% endif %}
+  </div>
+{%- endmacro %}

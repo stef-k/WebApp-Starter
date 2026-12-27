@@ -13,6 +13,7 @@ deployment/webapp.service
 development.md
 diagnostics.md
 examples.md
+feedback.md
 helpers.md
 https.md
 index.md
