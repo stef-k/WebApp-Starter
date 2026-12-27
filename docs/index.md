@@ -6,7 +6,7 @@ or [create your own application](development.md). Use the source revision
 that matches your package for scripts and examples.
 
 [Source and sample files](https://github.com/stef-k/WebApp-Starter) ·
-[Release downloads](https://github.com/stef-k/WebApp-Starter/releases)
+[Release downloads](https://github.com/stef-k/WebApp-Starter/releases) · [Changelog](changelog.md)
 
 WebApp-Starter uses Python, Flask and optional SQLite storage. Native packages
 include the runtime, Bootstrap assets, rich text editor and export libraries.

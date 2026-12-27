@@ -1,6 +1,7 @@
 access.md
 audit-history.md
 backups.md
+changelog.md
 configuration.md
 deployment.md
 deployment/capture.ps1

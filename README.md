@@ -6,7 +6,7 @@ One computer runs the app. Everyone uses a browser.
 Native packages run offline and include Python and all dependencies.
 The host needs no database server, frontend tools or Microsoft Office.
 
-[Try a download](https://github.com/stef-k/WebApp-Starter/releases) · [Create an app](#create-an-application) · [Browse the guides](docs/index.md)
+[Try a download](https://github.com/stef-k/WebApp-Starter/releases) · [Create an app](#create-an-application) · [Browse the guides](docs/index.md) · [Changelog](docs/changelog.md)
 
 ## What you can build
 
