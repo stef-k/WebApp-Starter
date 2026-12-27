@@ -217,6 +217,28 @@ def test_host_validation_and_browser_url(tmp_path, capsys, inline_browser):
         browser.assert_not_called()
 
 
+def test_unresolved_host_stops_before_setup(tmp_path, capsys):
+    import socket
+    from main import main
+    from unittest.mock import patch
+
+    active = tmp_path / "settings.toml"
+    active.write_text('[server]\nhost="former-desktop.invalid"')
+    args = ["--data-dir", str(tmp_path)]
+    with (
+        patch("socket.getaddrinfo", side_effect=socket.gaierror) as lookup,
+        patch("core.server._launch_browser") as launch,
+    ):
+        assert main(args + ["--check-config"]) == 0
+        lookup.assert_not_called()
+        assert main(args + ["--open-browser"]) == 2
+        lookup.assert_called_once()
+        launch.assert_not_called()
+    error = capsys.readouterr().err
+    assert "server.host" in error and "server.port" in error and "Traceback" not in error
+    assert list(tmp_path.iterdir()) == [active]
+
+
 def test_browser_failure_keeps_serving(tmp_path, capsys, inline_browser):
     import webbrowser
     from main import main

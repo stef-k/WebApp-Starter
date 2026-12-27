@@ -5,7 +5,7 @@ from waitress import create_server
 from waitress.wasyncore import close_all
 
 from .bootstrap import create_app
-from .config import Settings, example_text, initialize
+from .config import ConfigError, Settings, example_text, initialize
 from .console import announce
 from .security import first_run_auth
 from .setup import reserve_setup
@@ -63,8 +63,12 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
     diagnostics = None
     primary = None
     try:
-        instance = create_server(dispatch, map=channels, host=server["host"], port=server["port"],
-                                 threads=0, expose_tracebacks=False)
+        try:
+            instance = create_server(dispatch, map=channels, host=server["host"], port=server["port"],
+                                     threads=0, expose_tracebacks=False)
+        except ValueError as error:
+            # Waitress reports address resolution failures as invalid listener settings.
+            raise ConfigError("Check that server.host resolves to a local address and server.port is valid.") from error
         with reserve_setup(settings, allow_prompt=allow_prompt) as create:
             first_run_auth(settings, allow_prompt=allow_prompt)
             app = create_app(settings)

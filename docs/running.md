@@ -363,6 +363,12 @@ port = 5003
 open_browser = false
 ```
 
+`--check-config` validates settings offline. If startup reports a problem with
+`server.host` and `server.port`, check that the hostname still resolves to an
+address on this computer. After a rename, update the hostname or use the
+intended local IP address in `settings.toml`. Verify the port is available
+and restart the app.
+
 Bind only on an intended interface and restrict the host firewall to intended LAN clients. Visitors open `http://<server-name-or-LAN-IP>:5003/` in their browser. The stock server listens on loopback by default. For sensitive authenticated access, use a trusted HTTPS reverse proxy and set `authentication.secure_cookie = true`; do not expose unencrypted credentials/session cookies across an untrusted network. If using a proxy on the same host, prefer keeping the origin listener on loopback. Keep the data and service private.
 
 For a service or scheduled task, follow the [unattended startup guide](deployment.md) in the source tree. It includes a systemd unit, Windows Task Scheduler settings and verification steps.
