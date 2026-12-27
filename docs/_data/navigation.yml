@@ -9,6 +9,8 @@ sections:
         url: /running.html
       - title: Configuration
         url: /configuration.html
+      - title: Changelog
+        url: /changelog.html
   - title: Build an app
     items:
       - title: Developer helper reference
