@@ -4,15 +4,18 @@ These changes apply to the starter and its examples. Projects made with
 `create.py` keep their own copy of the framework. Downloading a newer starter
 does not update an existing project.
 
-## Unreleased
+## 1.2.0 — 2026-12-27
+
+**Before upgrading**, check any flash messages that contain HTML. The shared
+layout now displays tags as plain text even when the message is marked safe.
+Keep formatting in your template.
 
 - [Return to a rejected dialog](feedback.md#correct-a-rejected-submission)
   with a focused error summary and the values supplied by the handler.
 - [Show messages and collect input](feedback.md#show-messages-and-collect-input)
   with Bootstrap dialogs that also work as inline content without scripts.
 - [Show inline alerts and Flask flashes](feedback.md) with optional manual or
-  timed dismissal. The shared layout now displays HTML-marked flash messages
-  as plain text.
+  timed dismissal.
 
 ## 1.1.0 — 2026-12-27
 

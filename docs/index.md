@@ -37,7 +37,7 @@ or build an executable of your own.
 - [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation, themes and [UI languages](presentation.md#change-the-language-of-the-shared-ui).
-- [Feedback for users](feedback.md) covers inline alerts and Flask flash messages after redirect.
+- [Alerts, dialogs and prompts](feedback.md) covers inline alerts, Flask flash messages, modal forms and [recovering input after validation errors](feedback.md#correct-a-rejected-submission).
 - [Interactive forms and tables](helpers.md#browser-helpers) covers confirmation, repeated submissions and instant filtering.
 - [Error handling](presentation.md#recover-when-the-error-page-breaks) shows the fallback page and how to [report a handled failure](helpers.md#report-a-failure).
 - [Private attachments](uploads.md) covers local uploads, record ownership and automatic cleanup.

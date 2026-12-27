@@ -317,6 +317,9 @@ example, so keep that project for both steps.
 | --- | --- |
 | [Bundle a Greek translation](presentation.md#change-the-language-of-the-shared-ui) | Switch languages after building. Open `/about` and a missing page to see the translated navigation and error. |
 | [Search a directory](presentation.md#filter-a-fully-loaded-table) | Type `angelos` to find Άγγελος. Press Escape to restore the full list. |
+| [Show a flash message](feedback.md#show-a-result-after-redirect) | Choose **Simulate save**. Check that **Saved.** appears once and disappears on refresh. |
+| [Collect input in a dialog](feedback.md#show-messages-and-collect-input) | Type a note, cancel and reopen the prompt. Your text should still be there. |
+| [Recover from a validation error](feedback.md#correct-a-rejected-submission) | Save a 41-character note. The dialog reopens with the error and your text. Shorten it and save again. |
 | [Confirm a deletion](presentation.md#try-both-modes-offline) | Cancel one deletion, then confirm a different row with a required reason. |
 | [Prevent a duplicate save](presentation.md#try-a-create-operation-offline) | Submit a new item twice while the first save is pending. Check that the list gains one row. |
 | [Edit in two tabs](development.md#detect-stale-edits-and-deletes) | Save in one tab. The other tab keeps your draft and reports a conflict. |

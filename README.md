@@ -14,7 +14,7 @@ Write your routes, business rules and views in `app/`. Choose the features you n
 
 | Area | Included |
 | --- | --- |
-| Interface | Responsive Bootstrap layouts, themes, [UI languages, instant search and form controls](docs/presentation.md) |
+| Interface | Responsive Bootstrap layouts, themes, [UI languages, instant search and form controls](docs/presentation.md), [alerts, dialogs and prompts](docs/feedback.md) |
 | Access | Public pages, one administrator or named accounts with roles and scope assignments |
 | Data | Local SQLite storage, migrations, backups and private attachments |
 | Support | [Private rotating logs](docs/diagnostics.md) with error references |
