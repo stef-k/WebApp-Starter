@@ -6,6 +6,7 @@ from markupsafe import Markup
 
 from core.bootstrap import create_app
 from core.config import load_settings
+from core.security import set_password
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,3 +43,29 @@ def test_inline_alert_and_redirect_feedback(tmp_path):
     assert result.index("alert-success") < result.index("alert-danger") < result.index("alert-info")
     assert 'role="alert"' in result and 'role="status"' in result
     assert "Saved." not in client.get("/notice").text
+
+
+def test_dialog_forms_render_inline_with_native_controls(tmp_path):
+    settings_file = tmp_path / "settings.toml"
+    settings_file.write_text("[features]\nauthentication=true\n", encoding="utf-8")
+    settings = load_settings(root=ROOT, data_dir=tmp_path)
+    set_password(settings, "synthetic password")
+    app = create_app(settings)
+    with app.test_request_context():
+        page = render_template_string("""
+            {% import 'components/dialogs.html' as ui with context %}
+            {{ ui.message('help', 'Help', 'About', text) }}
+            {{ ui.prompt('note', 'Note', 'Add note', '/note', 'note', 'Note',
+                         value='\\nfirst', kind='textarea') }}
+            {{ ui.prompt('rank', 'Rank', 'Rank', '/rank', 'rank', 'Rank',
+                         kind='select', required=true, value='invalid',
+                         choices=[('low', 'Low'), ('high', 'High'), ('', 'Choose')]) }}
+            {% call ui.form_dialog('contact', 'Contact', 'Edit', '/contact') %}
+              <input name="city">
+            {% endcall %}
+        """, text=Markup("<b>plain text</b>"))
+        assert "&lt;b&gt;plain text&lt;/b&gt;" in page
+        assert page.count('name="_csrf"') == page.count('data-starter-submit-once') == 3
+        assert '<input name="city">' in page and ">\n\nfirst</textarea>" in page
+        assert page.index('value="" selected>Choose') < page.index(">Low") < page.index(">High")
+        assert "invalid" not in page

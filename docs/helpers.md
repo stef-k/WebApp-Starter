@@ -304,6 +304,22 @@ Override `heading`, `introduction` and `fields` as needed. Pass `error`,
 | `from flask import flash` then `flash("Saved.", "success")` | Requires authentication enabled for sessions. Redirect to a dynamic page. Set `starter_flash_dismissible` or `starter_flash_auto_dismiss` to true at the top of its template to opt in. |
 | `{% import "components/feedback.html" as feedback with context %}` then `feedback.alert(message, category="info", dismissible=false, auto_dismiss=false)` | Render plain text immediately, even without sessions. Both APIs support info, success, warning and error. Only info and success qualify for timed dismissal. |
 
+### Dialogs and prompts
+
+Use `{% import "components/dialogs.html" as ui with context %}` in a page
+extending `base.html`. [Try the complete workflow](feedback.md#show-messages-and-collect-input).
+Each call adds its own button and content. Use a unique ID per call.
+
+| Entry point | Use |
+| --- | --- |
+| `ui.message(id, trigger, title, text)` | Show plain text and Close. No login or form required. |
+| `ui.prompt(id, trigger, title, action, field, label, value='', kind='text', choices=(), required=false, submit=none)` | Request text, textarea or select input. For select, give unique string value and label pairs. Unmatched values select a blank option. Required selects place the empty choice first. |
+| `{% call ui.form_dialog(id, trigger, title, action, submit=none) %}…{% endcall %}` | Supply your own labelled controls inside a shared POST form. |
+
+Both form macros require authentication enabled. Use a local action from
+`url_for` and read `request.form` in the protected handler. Pass `submit` to
+replace Save. Cancel and Close use the shared language settings.
+
 ## Browser helpers
 
 These features use local assets. Choose them per page or form. The examples
