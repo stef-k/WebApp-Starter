@@ -118,4 +118,104 @@ copy the flash loop, main landmark and local Bootstrap assets from
 `core/templates/base.html`. Include `/_starter/feedback.js` as a module
 after the bundle for dismissal.
 
+## Show messages and collect input
+
+Use a message for help, a prompt for one field, or a form dialog for
+several. If the user only needs to approve a submitted form, use the
+[shared confirmation](presentation.md#confirm-a-post-with-one-shared-dialog).
+
+In a [generated project](development.md#start-in-a-named-folder), use
+the [authentication setup above](#show-a-result-after-redirect).
+Append this example to `app/routes.py`. The generated file already imports
+`render_template` and `roles_required`. These routes validate input without
+saving anything. Keep permission checks and validation in your own routes.
+
+```python
+from flask import abort, flash, redirect, request, url_for
+
+@routes.get("/dialogs")
+@roles_required("admin")
+def dialogs_demo():
+    return render_template("dialogs.html")
+
+@routes.post("/dialogs/<operation>")
+@roles_required("admin")
+def submit_dialog(operation):
+    fields = {
+        "rename": ("name",),
+        "note": ("note",),
+        "priority": ("priority",),
+        "contact": ("code", "city"),
+    }
+    if operation not in fields:
+        abort(404)
+    for field in fields[operation]:
+        values = request.form.getlist(field)
+        if len(values) != 1:
+            abort(400)
+        value = values[0]
+        if field == "priority":
+            if value not in ("low", "high"):
+                abort(400)
+        elif not value.strip() or len(value) > 40:
+            abort(400)
+    flash("Input accepted.", "success")
+    return redirect(url_for("application.dialogs_demo"), code=303)
+```
+
+Create `app/templates/dialogs.html`. Use a unique ID starting with a
+letter and containing only ASCII letters, digits, underscores and hyphens.
+Reserve that ID and its hyphenated prefix for each instance. Keep the
+calls outside forms, overlays and fixed containers.
+
+```jinja
+{% extends "base.html" %}
+{% import "components/dialogs.html" as ui with context %}
+{% block content %}
+  <h1>Try the dialogs</h1>
+  {{ ui.message("help", "Help", "About this demo", "No changes are saved.") }}
+
+  {% set endpoint = "application.submit_dialog" %}
+  {{ ui.prompt("rename", "Rename", "Rename department",
+               url_for(endpoint, operation="rename"), "name", "Name",
+               value="Sales", required=true, submit="Rename") }}
+  {{ ui.prompt("note", "Add note", "Add a note",
+               url_for(endpoint, operation="note"), "note", "Note",
+               kind="textarea", required=true) }}
+  {{ ui.prompt("priority", "Set priority", "Choose priority",
+               url_for(endpoint, operation="priority"), "priority", "Priority",
+               kind="select", required=true,
+               choices=[("low", "Low"), ("high", "High"), ("", "Choose")]) }}
+
+  {% call ui.form_dialog("contact", "Edit contact", "Edit contact",
+                         url_for(endpoint, operation="contact")) %}
+    <label>Code <input class="form-control" name="code" required></label>
+    <label>City <input class="form-control" name="city" required></label>
+  {% endcall %}
+{% endblock %}
+```
+
+Restart the server, log in as administrator and visit `/dialogs`. Try
+**Help** and press Escape. Enter a note and cancel. Reopen it to see the
+current text, then save. Look for **Input accepted.** once. Try **Set
+priority** with **Choose** selected. The browser requires a real choice.
+The server also checks each submitted field and returns HTTP 400 for bad
+input in this example. Dismissing an open form sends nothing. Dismissal
+cannot undo a POST already sent.
+
+### Layout and fallback
+
+With scripts disabled or Bootstrap unavailable, help and forms remain
+inline. Try reloading without JavaScript and submitting the same form.
+The message macro also works on public pages without authentication.
+Forms require authentication enabled for CSRF. Use same-origin actions
+from `url_for`. Custom form content supplies labelled inputs only. The
+macro provides the form, token, Save and Cancel. Avoid nested forms,
+additional submitters, modal triggers and a second `_csrf`.
+
+Custom layouts should copy the local Bootstrap CSS and bundle, then the
+`/_starter/submit-once.js` and `/_starter/dialogs.js` module tags from
+`core/templates/base.html`. Keep the flash loop for redirected feedback.
+See the [dialog reference](helpers.md#dialogs-and-prompts) for parameters.
+
 <!-- {% endraw %} -->

@@ -6,6 +6,8 @@ does not update an existing project.
 
 ## Unreleased
 
+- [Show messages and collect input](feedback.md#show-messages-and-collect-input)
+  with Bootstrap dialogs that also work as inline content without scripts.
 - [Show inline alerts and Flask flashes](feedback.md) with optional manual or
   timed dismissal. The shared layout now displays HTML-marked flash messages
   as plain text.
