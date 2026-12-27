@@ -56,16 +56,20 @@ def test_dialog_forms_render_inline_with_native_controls(tmp_path):
             {% import 'components/dialogs.html' as ui with context %}
             {{ ui.message('help', 'Help', 'About', text) }}
             {{ ui.prompt('note', 'Note', 'Add note', '/note', 'note', 'Note',
-                         value='\\nfirst', kind='textarea') }}
+                         value='\\nfirst', kind='textarea', error=text) }}
             {{ ui.prompt('rank', 'Rank', 'Rank', '/rank', 'rank', 'Rank',
-                         kind='select', required=true, value='invalid',
+                         kind='select', required=true, value='unmatched', error='  ',
                          choices=[('low', 'Low'), ('high', 'High'), ('', 'Choose')]) }}
-            {% call ui.form_dialog('contact', 'Contact', 'Edit', '/contact') %}
+            {% call ui.form_dialog('contact', 'Contact', 'Edit', '/contact', error='Check city') %}
               <input name="city">
             {% endcall %}
         """, text=Markup("<b>plain text</b>"))
-        assert "&lt;b&gt;plain text&lt;/b&gt;" in page
         assert page.count('name="_csrf"') == page.count('data-starter-submit-once') == 3
         assert '<input name="city">' in page and ">\n\nfirst</textarea>" in page
         assert page.index('value="" selected>Choose') < page.index(">Low") < page.index(">High")
-        assert "invalid" not in page
+        assert "unmatched" not in page
+        assert page.count('&lt;b&gt;plain text&lt;/b&gt;') == 2
+        assert page.count('aria-describedby="note-error"') == 2
+        assert page.count('aria-invalid="true"') == 1
+        assert 'aria-describedby="contact-error"' in page and 'rank-error' not in page
+        assert page.count('role="alert" tabindex="-1"') == 2
