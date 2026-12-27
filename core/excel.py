@@ -102,7 +102,7 @@ def _save_workbook(workbook, stream):
 def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
     """Return a seekable workbook with literal text and bounded data size."""
     from openpyxl import Workbook
-    from openpyxl.styles import Font
+    from openpyxl.styles import Alignment, Font
 
     names = _headers(headers)
     if (not isinstance(sheet_name, str) or not sheet_name or len(sheet_name) > 31
@@ -115,6 +115,7 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
         # Renaming the default Sheet to "sheet" makes openpyxl append a suffix.
         wb.remove(wb.active)
         ws = wb.create_sheet(title=sheet_name)
+        blank_alignment = Alignment(vertical="bottom")
         for n, header in enumerate(names, 1):
             cell = ws.cell(1, n)
             _cell_value(cell, header)
@@ -127,6 +128,9 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
                 raise ExcelExportError("Each row must match the column count")
             for column, value in enumerate(values, 1):
                 _cell_value(ws.cell(index + 1, column), value)
+            if all(value is None or value == "" for value in values):
+                # Readers can drop trailing blank rows unless one cell has a style.
+                ws.cell(index + 1, 1).alignment = blank_alignment
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         stream = BytesIO()

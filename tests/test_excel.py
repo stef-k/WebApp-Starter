@@ -130,6 +130,19 @@ def test_excel_download_boundaries(count):
                 assert _read_part(BytesIO(archive.read("items-002.xlsx"))) == tags[10000:]
 
 
+def test_blank_final_part_keeps_every_record(monkeypatch):
+    monkeypatch.setattr("core.excel.MAX_DATA_ROWS", 2)
+    rows = [("Athens", 0), (" ", False), ("", None), (None, None)]
+    stream, _, _ = to_xlsx_download(["Branch", "Fees"], rows, basename="fees")
+    with stream, ZipFile(stream) as archive:
+        # Read-only mode trusts sheet dimensions even when no cells were saved.
+        wb = load_workbook(BytesIO(archive.read("fees-002.xlsx")))
+        try:
+            assert list(wb.active.values) == [("Branch", "Fees"), (None, None), (None, None)]
+        finally:
+            wb.close()
+
+
 def test_streaming_large_worksheet(monkeypatch):
     monkeypatch.setattr("zipfile.ZIP64_LIMIT", 50_000)
     tags = [str(i) * 15_000 for i in range(10)]
