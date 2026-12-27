@@ -150,13 +150,18 @@ This separate **office register** gives Editors full CRUD within assigned
 offices. Viewers can read assigned offices. Admins can manage both. The
 inventory example above has a different delete policy.
 
-Start a fresh project with `python create.py ../OfficeRegister`. Enter it and
-[install the dependencies](development.md#develop-and-build-from-source).
-Append these tables to `app/defaults.toml`. The identifiers belong to this
-example. Choose stable keys that suit your application.
+From the original starter folder, run `python3 create.py ../OfficeRegister`
+on Linux or `python create.py ../OfficeRegister` on Windows. Enter the project
+with `cd ../OfficeRegister` and follow the first two
+[setup commands](development.md#develop-and-build-from-source) for your platform.
+
+In `app/defaults.toml`, paste the following block immediately after
+`logging = true` in the existing `[features]` table. Keep that line and
+the table heading. The first two keys enable the required services.
+The remaining tables set up named accounts and define two office scopes.
+Choose stable scope keys for your own application.
 
 ```toml
-[features]
 # Both services must be true for this register.
 database = true
 # true enables sign-in. This app rejects false.

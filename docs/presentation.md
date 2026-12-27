@@ -17,21 +17,28 @@ takes precedence. Keep the existing `title` and `content` blocks. The
 ## Change the language of the shared UI
 
 Each installation has one active language. English works with no setup.
-If you already have a generated project, copy `examples/locales/el.toml`
-to `app/locales/el.toml` in that project and rebuild. For the inventory
-example, copy it to `examples/inventory/app/locales/el.toml` before
-[building inventory](development.md#an-independent-example-equipment-inventory).
-Create the destination folder first.
+To try Greek, open a generated project or [create one](development.md#start-in-a-named-folder).
+If you have not installed dependencies yet, run the first two
+[setup commands](development.md#develop-and-build-from-source) for your platform.
+The build scripts use the project's `.venv` automatically.
 
-To try the complete Greek example, run these commands from the original
-source directory, choosing a new destination outside it.
+From the project folder, copy the example translation and build the app.
+If you already maintain `app/locales/el.toml`, skip the copy to keep your edits.
+
+**Linux**
 
 ```sh
-python create.py ../orders
-cd ../orders
-python -m pip install -r requirements-build.txt
-python -c "from pathlib import Path; import shutil; Path('app/locales').mkdir(exist_ok=True); shutil.copyfile('examples/locales/el.toml', 'app/locales/el.toml')"
-python scripts/build.py
+mkdir -p app/locales
+cp examples/locales/el.toml app/locales/el.toml
+sh build.sh
+```
+
+**Windows PowerShell**
+
+```powershell
+New-Item -ItemType Directory -Force -Path app/locales
+Copy-Item examples/locales/el.toml app/locales/el.toml
+.\build.ps1
 ```
 
 The build above still defaults to English. Extract the archive from
@@ -53,6 +60,10 @@ Greek the default for new installations, set the same key in
 `app/defaults.toml` before building. The usual [settings order](configuration.md)
 applies. Installation settings take precedence. Switching between bundled
 languages needs only a restart. Changing the translations requires rebuilding.
+
+For the separate inventory example, create `examples/inventory/app/locales/`
+and copy `examples/locales/el.toml` there before
+[building inventory](development.md#an-independent-example-equipment-inventory).
 
 ### Add a language
 
@@ -270,9 +281,10 @@ Start the app, set the administrator password, sign in and open `/samples`.
 Choose **Delete Desk** and press Escape. Focus returns to the button.
 Try **Delete Printer** without a reason, then enter a reason and press
 Enter. The dialog focuses **Cancel**. Tab to **Confirm** and press Enter.
-Only Desk should remain after a reload. To test a package, build with
-`python scripts/build.py` and run the extracted executable with a fresh
-`--data-dir`. The dialog works offline.
+Only Desk should remain after a reload. To test a package, stop the server
+and run `sh build.sh` on Linux or `.\build.ps1` in Windows PowerShell from
+the project folder. Extract the archive from `release/` and run the
+executable with a fresh `--data-dir`. The dialog works offline.
 
 ### Failure and recovery
 
