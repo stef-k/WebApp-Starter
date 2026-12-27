@@ -39,9 +39,9 @@ def exercise_server(args, cwd, port, expected, *, homepage=b"static homepage"):
         else:
             raise AssertionError("Server did not start")
         for name in ("bootstrap.min.css", "bootstrap.bundle.min.js", "starter.css", "theme.js",
-                     "feedback.js", "confirm.js", "submit-once.js", "table-search.js"):
+                     "feedback.js", "dialogs.js", "confirm.js", "submit-once.js", "table-search.js"):
             path = f"/_starter/{name}"
-            if name not in ("feedback.js", "confirm.js", "submit-once.js", "table-search.js"):
+            if name not in ("feedback.js", "dialogs.js", "confirm.js", "submit-once.js", "table-search.js"):
                 assert path.encode() in home
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
                 assert response.read() == (ROOT / "core/ui" / name).read_bytes()
@@ -136,6 +136,7 @@ def main():
         other.mkdir()
         binary = package / ("webapp.exe" if sys.platform == "win32" else "webapp")
         check_word_support(binary)
+        assert (package / "_internal/core/templates/components/dialogs.html").is_file()
         check_launcher(ROOT, other, data)
         check_launcher(package, other, data)
         # A completely fresh compiled app creates its editable settings itself.

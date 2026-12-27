@@ -41,7 +41,8 @@ def test_offline_copy_has_its_own_identity(tmp_path):
         result = create(script, tmp_path, folder, "--name", name)
         assert result.returncode == 0, result.stderr
     project = tmp_path / "Office Orders"
-    for resource in ("core/ui/table-search.js", "core/ui/feedback.js", "core/templates/components/feedback.html"):
+    for resource in ("core/ui/table-search.js", "core/ui/feedback.js", "core/templates/components/feedback.html",
+                     "core/ui/dialogs.js", "core/templates/components/dialogs.html"):
         assert (project / resource).is_file()
     assert list((project / "app/locales").iterdir()) == [project / "app/locales/el.toml"]
     assert (project / "app/locales/el.toml").read_bytes() == (project / "examples/locales/el.toml").read_bytes()
