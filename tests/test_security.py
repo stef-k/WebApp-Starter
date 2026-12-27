@@ -130,6 +130,19 @@ def test_local_password_command_requires_matching_hidden_input(tmp_path):
             prompt_password(settings)
     assert (settings.data_dir / "auth.json").read_bytes() == original
 
+def test_cancel_password_reset_preserves_credentials(tmp_path, capsys):
+    from main import main
+
+    data = configured(tmp_path).data_dir
+    original = (data / "auth.json").read_bytes()
+    with (
+        patch("core.security.interactive_console", return_value=True),
+        patch("core.security.getpass.getpass", side_effect=["replacement-password", KeyboardInterrupt]),
+    ):
+        assert main(["--data-dir", str(data), "--set-password"]) == 2
+    assert "cancelled" in capsys.readouterr().err
+    assert (data / "auth.json").read_bytes() == original
+
 def test_redirected_stderr_not_interactive_even_if_stdin_is_character_device():
     from core.security import interactive_console
     with patch("sys.stdin.isatty", return_value=True), patch("sys.stderr.isatty", return_value=False):
