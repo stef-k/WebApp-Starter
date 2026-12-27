@@ -52,9 +52,10 @@ def test_reject_ambiguous_fields():
         to_xlsx(["ID"], [too_wide()])
 
 
-def test_invalid_worksheet_xml():
-    with pytest.raises(ExcelExportError):
-        to_xlsx(["ID"], [["00123"]], sheet_name="Q1\x01North")
+def test_invalid_worksheet_titles():
+    for title in ("Q1\x01North", "\ud800", "'26 sales", "Sales '26'", "A" * 30 + "😀"):
+        with pytest.raises(ExcelExportError):
+            to_xlsx_download(["ID"], [["00123"]], basename="items", sheet_name=title)
 
 
 def test_worksheet_title_respects_case():
@@ -96,10 +97,13 @@ def test_literal_office_escapes_remain_distinct():
             assert "_x0041_" not in run.text and "_x0020_" not in run.text
 
 
+SHEET_TITLE = "Αθήνα '26 - Monthly turnover 😀"  # Exactly 31 UTF-16 code units.
+
+
 def _read_part(stream):
     wb = load_workbook(stream, read_only=True)
     try:
-        assert wb.sheetnames == ["Items"]
+        assert wb.sheetnames == [SHEET_TITLE]
         rows = wb.active.values
         assert next(rows) == ("Tag",)
         return [tag for tag, in rows]
@@ -111,7 +115,7 @@ def _read_part(stream):
 def test_excel_download_boundaries(count):
     tags = ["=literal" if i in (9999, 10000) else f"{i:06d}" for i in range(count)]
     rows = ((tag,) for tag in tags)
-    stream, name, mime = to_xlsx_download(iter(["Tag"]), rows, basename="items", sheet_name="Items", row_count=count)
+    stream, name, mime = to_xlsx_download(iter(["Tag"]), rows, basename="items", sheet_name=SHEET_TITLE, row_count=count)
     with stream:
         assert stream.tell() == 0
         if count <= MAX_DATA_ROWS:
@@ -129,7 +133,7 @@ def test_excel_download_boundaries(count):
 def test_streaming_large_worksheet(monkeypatch):
     monkeypatch.setattr("zipfile.ZIP64_LIMIT", 50_000)
     tags = [str(i) * 15_000 for i in range(10)]
-    with to_xlsx(["Tag"], ((tag,) for tag in tags), sheet_name="Items") as stream:
+    with to_xlsx(["Tag"], ((tag,) for tag in tags), sheet_name=SHEET_TITLE) as stream:
         assert _read_part(stream) == tags
 
 

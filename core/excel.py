@@ -106,7 +106,9 @@ def to_xlsx(headers, rows, *, sheet_name="Records") -> BytesIO:
 
     names = _headers(headers)
     if (not isinstance(sheet_name, str) or not sheet_name or len(sheet_name) > 31
-            or INVALID_XML.search(sheet_name) or re.search(r'[\\/:?*\[\]]', sheet_name)):
+            or sheet_name.startswith("'") or sheet_name.endswith("'")
+            or INVALID_XML.search(sheet_name) or re.search(r'[\\/:?*\[\]]', sheet_name)
+            or len(sheet_name.encode("utf-16-le")) // 2 > 31):
         raise ExcelExportError("Invalid worksheet title")
     wb = Workbook()
     try:

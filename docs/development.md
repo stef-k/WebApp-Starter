@@ -415,8 +415,15 @@ Pass labels and rows as ordered sequences or iterators, up to 64 columns
 and 10,000 rows. Select mapping values in column order, for example
 `(item["tag"], item["name"])`. A single text field needs a one-element tuple
 such as `("Desk",)`. Bare strings, bytes, mappings and sets raise
-`ExcelExportError` when used as rows. Use a valid worksheet title of at most
-31 characters without XML control characters. Pass large identifiers as strings. Numbers that overflow when written to the workbook
+`ExcelExportError` when used as rows.
+
+Both Excel helpers require a nonempty worksheet title of at most 31 UTF-16
+code units. For example, `Α` counts as one unit and `😀` counts as two.
+Avoid XML control characters and `\ / : ? * [ ]`. An apostrophe is allowed
+inside the title but cannot start or end it. Avoid Office escape sequences
+in titles because some readers display `Sales_x0020_2026` as `Sales 2026`.
+
+Pass large identifiers as strings. Numbers that overflow when written to the workbook
 raise `ExcelExportError`. Pass them as text to preserve their digits. Strings
 retain leading zeros and literal prefixes such as `=`, `+`, `-` and `@`.
 Identifiers like `_x0041_` stay distinct from `A` even in spreadsheet readers
