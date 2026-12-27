@@ -83,7 +83,7 @@ def run(settings: Settings, *, allow_prompt: bool = True, open_browser: bool | N
         instance.task_dispatcher.set_thread_count(server["threads"])
         diagnostics.event("INFO", "server", "startup", "ready")
         host = server["host"]
-        display_host = "127.0.0.1" if host == "0.0.0.0" else "::1" if host == "::" else host
+        display_host = {"*": "127.0.0.1", "0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
         if ":" in display_host:
             display_host = f"[{display_host}]"
         url = f"http://{display_host}:{server['port']}/"

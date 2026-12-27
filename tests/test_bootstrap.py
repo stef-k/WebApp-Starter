@@ -197,9 +197,10 @@ def test_host_validation_and_browser_url(tmp_path, capsys, inline_browser):
         assert main(args) == 0
         browser.assert_not_called()
         for host, display in (("::", "[::1]"), ("::1", "[::1]"), ("2001:db8::1", "[2001:db8::1]"),
-                              ("0.0.0.0", "127.0.0.1")):
+                              ("0.0.0.0", "127.0.0.1"), ("*", "127.0.0.1")):
             active.write_text(f'[server]\nhost="{host}"\nport=5021\nopen_browser=true')
             assert main(args) == 0
+            assert listen.call_args.kwargs["host"] == host
             url = f"http://{display}:5021/"
             browser.assert_called_once_with(url)
             assert url in capsys.readouterr().out
