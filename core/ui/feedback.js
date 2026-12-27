@@ -32,6 +32,8 @@ function schedule(alert) {
 if (window.bootstrap?.Alert) {
     for (const button of document.querySelectorAll('[data-starter-close-alert]')) {
         const alert = button.parentElement;
+        // Bootstrap supplies the close icon. Keep the text alone if its stylesheet is missing.
+        if (!getComputedStyle(alert).getPropertyValue('--bs-alert-bg')) continue;
         button.addEventListener('click', () => dismiss(alert, button));
         button.hidden = false;
         if (alert.hasAttribute('data-auto-dismiss')) schedule(alert);

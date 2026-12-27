@@ -4,6 +4,12 @@ These changes apply to the starter and its examples. Projects made with
 `create.py` keep their own copy of the framework. Downloading a newer starter
 does not update an existing project.
 
+## Unreleased
+
+- [Show inline alerts and Flask flashes](feedback.md) with optional manual or
+  timed dismissal. The shared layout now displays HTML-marked flash messages
+  as plain text.
+
 ## 1.1.0 — 2026-12-27
 
 ### Before upgrading

@@ -8,7 +8,7 @@ below work without either. You can import only what you use.
 
 [Utilities](#everyday-utilities) · [Record snapshots](#compare-a-stored-record) · [Settings](#settings-and-storage) ·
 [Messages](#starter-messages) · [Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
-[Templates](#jinja-and-forms) · [Browser helpers](#browser-helpers) · [Uploads](#private-attachments) ·
+[Templates](#jinja-and-forms) · [Alerts and flashes](#alerts-and-flash-messages) · [Browser helpers](#browser-helpers) · [Uploads](#private-attachments) ·
 [Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) · [Large Excel reports](#complete-excel-downloads) ·
 [Word](#word-documents)
 
@@ -294,6 +294,15 @@ Override `heading`, `introduction` and `fields` as needed. Pass `error`,
   <input class="form-control" id="name" name="name" required>
 {% endblock %}
 ```
+
+### Alerts and flash messages
+
+[Try both workflows](feedback.md) in a generated project using `base.html`.
+
+| Entry point | Use |
+| --- | --- |
+| `from flask import flash` then `flash("Saved.", "success")` | Requires authentication enabled for sessions. Redirect to a dynamic page. Set `starter_flash_dismissible` or `starter_flash_auto_dismiss` to true at the top of its template to opt in. |
+| `{% import "components/feedback.html" as feedback with context %}` then `feedback.alert(message, category="info", dismissible=false, auto_dismiss=false)` | Render plain text immediately, even without sessions. Both APIs support info, success, warning and error. Only info and success qualify for timed dismissal. |
 
 ## Browser helpers
 
