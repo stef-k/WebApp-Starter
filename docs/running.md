@@ -368,6 +368,11 @@ port = 5003
 open_browser = false
 ```
 
+The wildcard `host = "*"` lets Waitress listen on all available interfaces.
+For both `"*"` and `"0.0.0.0"`, the URL printed and opened on the server uses
+`127.0.0.1`. For `"::"` it uses `[::1]`. These local browser addresses leave
+the configured listener unchanged.
+
 `--check-config` validates settings offline. If startup reports a problem with
 `server.host` and `server.port`, check that the hostname still resolves to an
 address on this computer. After a rename, update the hostname or use the
