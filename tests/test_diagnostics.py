@@ -132,6 +132,33 @@ def test_error_boundary(tmp_path, serving, caplog):
     assert "RuntimeError" in caplog.text and not (tmp_path / "disabled/logs").exists()
 
 
+def test_secondary_failure_preserves_the_original_report(tmp_path, serving, caplog, capsys):
+    def request_failure(app):
+        @app.get("/broken")
+        def broken():
+            raise ValueError("primary marker")
+
+        @app.after_request
+        def finalize(response):
+            app.logger.warning("application callback")
+            raise RuntimeError("secondary marker")
+
+        return app.test_client().get("/broken")
+
+    response = request_failure(serving(configured(tmp_path)))
+    record, = events(tmp_path)
+    assert response.status_code == 500 and record["reference"] in response.text
+    assert record["exception_type"] == "ValueError"
+    assert caplog.messages == ["application callback"]
+    assert "marker" not in capsys.readouterr().err
+
+    caplog.clear()
+    request_failure(serving(configured(tmp_path / "filtered", 'level="CRITICAL"')))
+    assert caplog.messages == ["application callback"]
+    request_failure(serving(load_settings(data_dir=tmp_path / "disabled")))
+    assert "primary marker" in caplog.text and "secondary marker" in caplog.text
+
+
 def test_method_belongs_to_the_emitting_application(tmp_path, serving):
     first = serving(configured(tmp_path / "first"))
     second = serving(configured(tmp_path / "second"))

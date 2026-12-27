@@ -1,8 +1,9 @@
 """Presentation resources and default HTML errors for the starter."""
+from contextlib import suppress
 from html import escape
 from pathlib import Path
 
-from flask import Flask, Request, current_app, g, render_template, request, send_file
+from flask import Flask, Request, current_app, g, render_template, request, request_finished, send_file
 from jinja2 import TemplateError
 from werkzeug.exceptions import HTTPException, default_exceptions
 
@@ -106,6 +107,18 @@ class StarterApp(Flask):
         # A reported error can have no reference when delivery was filtered.
         request._starter_error_reference = _error_reference(diagnostics, exc_info[1], 500)
         request._starter_error_app = self
+
+    def finalize_request(self, rv, from_error_handler=False):
+        """Keep Flask's error response without logging a second, raw traceback."""
+        if not from_error_handler or not hasattr(g, "starter_error_reference"):
+            return super().finalize_request(rv, from_error_handler)
+        # Mirror Flask 3.1.3's error path only for requests handled by log_exception.
+        # Flask otherwise calls logger.exception directly if either callback fails.
+        response = self.make_response(rv)
+        with suppress(Exception):
+            response = self.process_response(response)
+            request_finished.send(self, _async_wrapper=self.ensure_sync, response=response)
+        return response
 
     def make_response(self, rv):
         """Style Flask's remaining default errors after application handlers run."""
