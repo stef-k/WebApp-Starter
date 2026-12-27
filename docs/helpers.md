@@ -8,7 +8,8 @@ below work without either. You can import only what you use.
 
 [Utilities](#everyday-utilities) · [Record snapshots](#compare-a-stored-record) · [Settings](#settings-and-storage) ·
 [Messages](#starter-messages) · [Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
-[Templates](#jinja-and-forms) · [Alerts and flashes](#alerts-and-flash-messages) · [Browser helpers](#browser-helpers) · [Uploads](#private-attachments) ·
+[Templates](#jinja-and-forms) · [Alerts and flashes](#alerts-and-flash-messages) · [Dialogs and prompts](#dialogs-and-prompts) ·
+[Browser helpers](#browser-helpers) · [Uploads](#private-attachments) ·
 [Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) · [Large Excel reports](#complete-excel-downloads) ·
 [Word](#word-documents)
 

@@ -10,6 +10,8 @@ takes precedence. Keep the existing `title` and `content` blocks. The
 [Page layout](#a-page-with-app-links-and-styling) ·
 [Forms](#a-form-with-a-shared-heading-and-actions) ·
 [Inline alerts and flash messages](feedback.md) ·
+[Dialogs and prompts](feedback.md#show-messages-and-collect-input) ·
+[Form validation and recovery](feedback.md#correct-a-rejected-submission) ·
 [Confirmation](#confirm-a-post-with-one-shared-dialog) ·
 [Repeated submissions](#prevent-repeated-submissions) ·
 [Instant search](#filter-a-fully-loaded-table) ·
