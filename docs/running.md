@@ -24,6 +24,9 @@ put your overrides in `settings.toml` there before starting the server.
 Keep an existing deployment's files in place.
 
 On first use with authentication, set a password in the local terminal.
+Press Ctrl+C at either password prompt to cancel. Run the same command
+again to retry. If [database approval](#confirm-database-creation) was
+required, check the displayed path again before accepting.
 The server then prints the URL, normally `http://127.0.0.1:5003/`.
 Visitors use a browser. For other computers, configure
 [LAN access](#deployment-upgrading-and-releases) first. Press Ctrl+C to stop.
