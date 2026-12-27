@@ -15,9 +15,22 @@ Open the printed URL after restarting. To revert, remove just the override
 and restart. Keep the file even when empty. Deleting it from an established
 installation stops startup to prevent an unintended reset.
 
-To [change the language of the shared UI](presentation.md#change-the-language-of-the-shared-ui),
-set `locale` under `[app]` to `"en"` or a language included in the package.
-Translations are application resources. Keep them out of the data folder.
+## Common installation choices
+
+Edit the key under its existing table in `settings.toml`. Add the table only
+if it is missing. To change one launch without editing the file, use a
+[browser flag](running.md#choose-whether-to-open-a-browser).
+
+| Goal | Table | Key and values |
+| --- | --- | --- |
+| Open the browser on the host | `[server]` | `open_browser = true` or `false` (default). Unattended runs always skip it. |
+| [Choose the shared UI language](presentation.md#change-the-language-of-the-shared-ui) | `[app]` | `locale = "en"` or an exact language code included in your build. |
+| [Require local approval](#require-approval-for-a-new-database) | `[database]` | `confirm_creation = true` or `false` (default). Applies only with the business database enabled. |
+| [Record application errors](#application-diagnostics) | `[features]` | `logging = true` or `false`. Generated projects enable it by default. |
+
+Keep translations in the application source. The developer also chooses
+which pages use [interactive forms and search](helpers.md#browser-helpers).
+These controls need no installation settings.
 
 ## Find the active folder
 

@@ -6,10 +6,10 @@ Use these helpers in your application code. A Flask route already has both
 an application context and a request context. Standalone Python functions
 below work without either. You can import only what you use.
 
-[Utilities](#everyday-utilities) · [Settings](#settings-and-storage) ·
+[Utilities](#everyday-utilities) · [Record snapshots](#compare-a-stored-record) · [Settings](#settings-and-storage) ·
 [Messages](#starter-messages) · [Diagnostics](#report-a-failure) · [Pagination](#paginate-a-filtered-list) · [Access](#accounts-and-permissions) ·
-[Templates](#jinja-and-forms) · [Uploads](#private-attachments) ·
-[Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) ·
+[Templates](#jinja-and-forms) · [Browser helpers](#browser-helpers) · [Uploads](#private-attachments) ·
+[Editor](#rich-text) · [Downloads](#downloads-and-spreadsheets) · [Large Excel reports](#complete-excel-downloads) ·
 [Word](#word-documents)
 
 ## Everyday utilities
@@ -35,7 +35,10 @@ display = format_date(created, "%d/%m/%Y")
 | `utc_now()` | Timezone-aware UTC datetime. Use `.isoformat()` for a timestamp with an explicit offset. |
 | `format_date(value, pattern="%Y-%m-%d")` | Calls `strftime` on a date or datetime. Supply an explicit pattern for other formats. Convert timezones before formatting. |
 
-For `record_snapshot`, pass a nonempty plain tuple or list with the record key
+### Compare a stored record
+
+Use `record_snapshot` when the table has no revision column. Pass a
+nonempty plain tuple or list with the record key
 first, then each field to compare in a fixed order. Only built-in signed
 64-bit integers, Unicode strings without surrogate code points and `None`
 are accepted. Booleans, SQLite rows and other shapes or values raise
@@ -48,13 +51,19 @@ from core.helpers import record_snapshot
 token = record_snapshot((row["id"], row["name"], row["note"]))
 ```
 
+Send the token in a hidden field on the edit or delete form. Keep it through
+validation errors. Inside the write transaction, read the current record
+again and compare its token before changing anything. Follow the
+[two-tab example](development.md#detect-stale-edits-and-deletes) to handle
+a missing record or preserve a conflicting edit.
+
 Lists and tuples give the same digest. The helper hashes the UTF-8 bytes of
 `json.dumps(values, ensure_ascii=True, separators=(",", ":"))`. A token
 carries no authority. Always check permissions and CSRF separately.
 
 ## Starter messages
 
-Use an active Flask application context in Python or call the same helper
+Use `starter_text(key, /, **values)` in a Flask application context or call it
 directly in a Jinja template.
 
 ```python
@@ -83,6 +92,7 @@ automatically sanitized. Keep paths, inputs, exception text, SQL, tokens
 and personal data out of messages and event labels.
 
 When the application handles a failure, report it once and return a response.
+Use `get_logger().event(level, operation, phase, result, *, error=None, status=None, write_outcome="none")`.
 This example assumes the route's exception handler confirmed a rollback.
 
 ```python
@@ -111,11 +121,13 @@ return message, 503
 - An uncaught request exception automatically produces one ERROR event
   while diagnostics are active. A custom 500 handler can reuse
   `getattr(g, "starter_error_reference", None)` with `g` imported from Flask.
-  An overridden `starter_error.html` receives `error_reference`.
+  An overridden `starter_error.html` receives `error_reference`. Show it only
+  when present. The [standalone error page](presentation.md#recover-when-the-error-page-breaks)
+  reuses that reference if the shared template fails.
   Deliberate HTTP errors and exceptions handled earlier do not produce
   automatic events. Avoid reporting and then raising the same failure.
 
-See [diagnostics](diagnostics.md) for configuration and lookup.
+Try [finding a rejected export](diagnostics.md#trace-a-rejected-export) in inventory.
 
 ## Settings and storage
 
@@ -155,9 +167,8 @@ See [transactions](development.md#database-transactions) and
 
 ## Paginate a filtered list
 
-If the page already contains all authorized rows, use
-[`bindTableSearch(input, container, notice, options)`](presentation.md#filter-a-fully-loaded-table)
-for instant browser filtering. Call the returned object's `refresh()` after row changes.
+Filter on the server when the browser receives one page at a time. If the
+page already contains all authorized rows, use [instant filtering](#browser-helpers).
 
 Append this route to `examples/inventory/app/routes.py` in a fresh source project.
 Build the [inventory application](development.md#an-independent-example-equipment-inventory)
@@ -284,14 +295,40 @@ Override `heading`, `introduction` and `fields` as needed. Pass `error`,
 {% endblock %}
 ```
 
-Set `{% set submit_once = true %}` when extending the shared form, or add
-`data-starter-submit-once` to a same-window POST form. See
-[prevent repeated submissions](presentation.md#prevent-repeated-submissions)
-for the pending label, recovery and a working example.
+## Browser helpers
 
-For a dedicated POST action, include `components/confirm.html` once outside
-all forms. See [the shared confirmation dialog](presentation.md#confirm-a-post-with-one-shared-dialog)
-for both button modes, labels, required disabled state and a runnable example.
+These features use local assets. Choose them per page or form. The examples
+use `base.html`. If you [replace the layout](presentation.md#replace-the-layout),
+include the corresponding assets yourself.
+
+| Task | How to enable it | What to expect |
+| --- | --- | --- |
+| [Confirm an action](presentation.md#confirm-a-post-with-one-shared-dialog) | Include `components/confirm.html` once outside the forms. Give each action its own POST form and a disabled button with `data-starter-confirm="Delete this item?"`. | Cancel returns focus. Confirm submits the original form with native validation. |
+| [Block a second click or Enter](presentation.md#prevent-repeated-submissions) | Add `data-starter-submit-once` to a same-window POST form or use `{% set submit_once = true %}` in a child of `starter_form.html`. | The form shows a pending message. Set `data-pending-label` on a custom form to change it. Omit the guard for downloads. |
+| [Filter a full table or grid](presentation.md#filter-a-fully-loaded-table) | Mark records with `data-search-row` and individual text fields with `data-search-cell`. Bind the input once using the module below. | Only matching rows remain visible. The server query and export selection stay unchanged. |
+
+The [sample deletion forms](presentation.md#try-both-modes-offline) combine
+the first two controls. The form becomes busy only after confirmation.
+Keep authorization, CSRF, validation and stale-record checks on the server.
+
+In a `<script type="module">` after the table, pass a labelled, initially
+disabled text input, the results container and a visible fallback notice.
+
+```javascript
+import {bindTableSearch} from '/_starter/table-search.js';
+
+const directory = bindTableSearch(
+  document.querySelector('#directory-query'),
+  document.querySelector('#directory'),
+  document.querySelector('#unavailable')
+);
+```
+
+By default the trimmed query matches part of any marked cell, ignoring
+case. Pass `{normalize: text => text.toLowerCase()}` as a fourth argument
+to supply your own matching rule. Call `directory.refresh()` after changing
+rows or cell text. The [directory example](presentation.md#filter-a-fully-loaded-table)
+includes the markup and a Greek name search.
 
 ## Private attachments
 
@@ -374,16 +411,29 @@ the export. This example uses a finite snapshot in tag order. In your app,
 select the authorized rows in a consistent snapshot with a stable sort and
 tie-breaker. Keep identifiers as text to preserve leading zeros.
 
+In a [fresh project](development.md#start-in-a-named-folder), add
+`authentication = true` under the existing `[features]` in `app/defaults.toml`.
+Append this route to `app/routes.py`. Keep the generated imports and
+blueprint. The sample generates its own records and needs no database.
+
 ```python
 from core.excel import to_xlsx_download
 from core.helpers import download_file
 
+@routes.get("/reports/inventory")
+@roles_required("admin")
 def complete_inventory_download():
     snapshot = [(f"{i:06d}", f"Item {i}") for i in range(1, 10002)]
     result = to_xlsx_download(["Tag", "Item"], snapshot,
                               basename="inventory", sheet_name="Inventory")
     return download_file(*result)
 ```
+
+Start the app, set the administrator password, sign in at `/login` and visit
+`/reports/inventory`.
+Open both files in the ZIP. The first ends at tag `010000` and the second
+starts at `010001`. Change `10002` to `10001` and restart to try a single
+workbook.
 
 The result contains an open, rewound `BytesIO`, filename and media type.
 Close the stream yourself if you skip delivery. With up to 10,000 rows,
@@ -398,7 +448,8 @@ Windows device names CON, PRN, AUX, NUL, COM1–COM9 and LPT1–LPT9 are reserve
 in any letter case. By default the helper uses `len(rows)`. For a one-pass
 iterator supply `row_count=len(snapshot)` alongside `rows=iter(snapshot)`.
 An explicit count must be a nonnegative integer and takes precedence.
-The writer checks the actual count and preserves duplicates and input order.
+The writer checks the actual count and preserves duplicates, input order
+and trailing records whose fields are all blank.
 
 Budget memory per request for your data, one active workbook and the complete
 archive with its member directory. Use only finite sources. Invalid names,

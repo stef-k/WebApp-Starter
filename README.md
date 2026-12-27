@@ -14,11 +14,11 @@ Write your routes, business rules and views in `app/`. Choose the features you n
 
 | Area | Included |
 | --- | --- |
-| Interface | Responsive Bootstrap layouts, navigation and light or dark themes |
+| Interface | Responsive Bootstrap layouts, themes, [UI languages, instant search and form controls](docs/presentation.md) |
 | Access | Public pages, one administrator or named accounts with roles and scope assignments |
 | Data | Local SQLite storage, migrations, backups and private attachments |
 | Support | [Private rotating logs](docs/diagnostics.md) with error references |
-| Reports | Rich text with local images, editable Word templates, Excel and CSV exports |
+| Reports | Rich text with local images, editable Word templates, [Excel downloads](docs/helpers.md#complete-excel-downloads) and CSV exports |
 
 | Inventory example | Optional report editor |
 | --- | --- |
@@ -46,7 +46,7 @@ cd ../OfficeOrders
 ```
 
 Next, [install dependencies and build your executable](docs/development.md#develop-and-build-from-source).
-See the [developer helper reference](docs/helpers.md) for Python and Jinja examples.
+See the [helper reference](docs/helpers.md) for Python, Jinja and JavaScript examples.
 
 ## Which configuration file should I edit?
 

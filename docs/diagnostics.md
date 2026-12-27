@@ -49,6 +49,29 @@ See the [application helper](helpers.md#report-a-failure) for handled failures.
 Only explicitly selected events are recorded. The file does not collect
 console output, third-party logging or a history of page visits.
 
+## Trace a rejected export
+
+Use the [inventory walkthrough](examples.md#one-administrator-and-read-only-visitors)
+with test records. This exercise shows how a handled error reaches the
+operator without logging the submitted data.
+
+1. Stop inventory. In its data folder, enable [application diagnostics](configuration.md#application-diagnostics)
+   in `settings.toml`. Keep the default `INFO` level so warnings are recorded.
+2. Restart with the same data folder. Sign in as administrator and add
+   an item with tag `=1+1` and name `Test meter`.
+3. Filter by `Test meter` and choose **Export CSV**. The app declines the
+   download and suggests XLSX. Copy the reference on the error page.
+4. Run the [lookup command](#find-an-error-by-reference) for your platform.
+   Look for level `WARNING`, operation `export`, phase `csv` and result
+   `rejected`. The record omits the tag and item name.
+5. Return to the list and choose **Export XLSX**. The spreadsheet keeps
+   the original tag as text. The stored item stays unchanged.
+
+If the guidance appears without a reference, check the active settings,
+minimum severity and log destination. If a custom layout fails while showing
+an error, the [standalone page](presentation.md#recover-when-the-error-page-breaks)
+can still show a reference for the rendering failure.
+
 ## Keep two bounded startup transcripts
 
 For intermittent startup problems, temporarily replace the **server action**

@@ -22,6 +22,8 @@ or build an executable of your own.
 | --- | --- |
 | Choose anonymous, shared-password or named access | [Authentication](running.md#optional-authentication) |
 | Try a working equipment catalog | [Inventory walkthrough](examples.md#one-administrator-and-read-only-visitors) |
+| Open a browser on desktop runs only | [Launch options](running.md#choose-whether-to-open-a-browser) |
+| Ask before creating an empty database | [First startup and recovery](running.md#confirm-database-creation) |
 | Start automatically with Windows Task Scheduler or systemd | [Deployment](deployment.md) |
 | Serve a private LAN over HTTPS | [Optional host proxy](https.md) |
 | Schedule snapshots and test recovery | [Backups](backups.md) |
@@ -30,13 +32,17 @@ or build an executable of your own.
 
 ## Develop an application
 
-- [Developer helper reference](helpers.md) lists Python imports, Jinja components and working examples.
+- [Developer helper reference](helpers.md) lists Python imports, Jinja components and browser helpers.
 - [Build, test and package](development.md) covers project identity, configuration and source layout.
 - [Release a generated project](development.md#optional-releases-for-generated-projects) covers optional manual releases on GitHub.
 - [Account fields and permissions](access.md) covers roles, scope assignments and record checks.
 - [Presentation](presentation.md) covers local Bootstrap assets, templates, navigation, themes and [UI languages](presentation.md#change-the-language-of-the-shared-ui).
+- [Interactive forms and tables](helpers.md#browser-helpers) covers confirmation, repeated submissions and instant filtering.
+- [Error handling](presentation.md#recover-when-the-error-page-breaks) shows the fallback page and how to [report a handled failure](helpers.md#report-a-failure).
 - [Private attachments](uploads.md) covers local uploads, record ownership and automatic cleanup.
 - [Rich text](richtext.md) covers the offline editor, storage, [equipment reports with photos](richtext.md#add-images-to-an-equipment-report) and HTML display.
 - [Database transactions](development.md#database-transactions) and [audit history](audit-history.md) show how to keep related writes together.
+- [Detect stale changes](development.md#detect-stale-edits-and-deletes) shows how two editors can share a table without adding a revision column.
 - [Word](development.md#word-documents), [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) cover download handlers and data limits.
+- [Complete Excel downloads](helpers.md#complete-excel-downloads) shows how to split a large report into numbered workbooks.
 - [Editable Word templates](word-templates.md) include an inventory form and placement guide.

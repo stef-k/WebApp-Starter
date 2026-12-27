@@ -17,7 +17,7 @@ sections:
         url: /development.html
       - title: Accounts and permissions
         url: /access.html
-      - title: Layout and themes
+      - title: Layout, forms and search
         url: /presentation.html
       - title: Audit history
         url: /audit-history.html

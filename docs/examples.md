@@ -6,6 +6,12 @@ Each exercise starts with a fresh project or a fresh copy of inventory.
 Use test records and a separate data folder for each app. Stop one server
 before starting another on the same port. Everything runs on loopback.
 
+Start with the [static website](#from-source-to-a-static-website),
+[one administrator](#one-administrator-and-read-only-visitors),
+[named roles](#named-roles) or [assigned offices](#limit-editors-to-assigned-offices).
+If you already have an app, jump to [forms and lists](#forms-and-lists)
+or [reports and operations](#add-features-to-a-business-app).
+
 ## From source to a static website
 
 Create a project with Python 3.12 from the original starter source.
@@ -144,13 +150,18 @@ This separate **office register** gives Editors full CRUD within assigned
 offices. Viewers can read assigned offices. Admins can manage both. The
 inventory example above has a different delete policy.
 
-Start a fresh project with `python create.py ../OfficeRegister`. Enter it and
-[install the dependencies](development.md#develop-and-build-from-source).
-Append these tables to `app/defaults.toml`. The identifiers belong to this
-example. Choose stable keys that suit your application.
+From the original starter folder, run `python3 create.py ../OfficeRegister`
+on Linux or `python create.py ../OfficeRegister` on Windows. Enter the project
+with `cd ../OfficeRegister` and follow the first two
+[setup commands](development.md#develop-and-build-from-source) for your platform.
+
+In `app/defaults.toml`, paste the following block immediately after
+`logging = true` in the existing `[features]` table. Keep that line and
+the table heading. The first two keys enable the required services.
+The remaining tables set up named accounts and define two office scopes.
+Choose stable scope keys for your own application.
 
 ```toml
-[features]
 # Both services must be true for this register.
 database = true
 # true enables sign-in. This app rejects false.
@@ -296,6 +307,21 @@ get a 403 at `/office/south`. Remove the Editor's assignment and sign in
 again. No office should appear. For moving records between offices see
 [checking both offices in a transaction](access.md#optional-access-scopes).
 
+## Forms and lists
+
+Try these exercises in a generated project. Each link gives the files to
+edit and the settings to use. The create form builds on the deletion
+example, so keep that project for both steps.
+
+| Try it | Check the result |
+| --- | --- |
+| [Bundle a Greek translation](presentation.md#change-the-language-of-the-shared-ui) | Switch languages after building. Open `/about` and a missing page to see the translated navigation and error. |
+| [Search a directory](presentation.md#filter-a-fully-loaded-table) | Type `angelos` to find Άγγελος. Press Escape to restore the full list. |
+| [Confirm a deletion](presentation.md#try-both-modes-offline) | Cancel one deletion, then confirm a different row with a required reason. |
+| [Prevent a duplicate save](presentation.md#try-a-create-operation-offline) | Submit a new item twice while the first save is pending. Check that the list gains one row. |
+| [Edit in two tabs](development.md#detect-stale-edits-and-deletes) | Save in one tab. The other tab keeps your draft and reports a conflict. |
+| [Download 10,001 records](helpers.md#complete-excel-downloads) | Open two numbered workbooks in one ZIP. Reduce the count to 10,000 for a single XLSX. |
+
 ## Add features to a business app
 
 Use a fresh inventory copy for each extension unless combining them
@@ -310,7 +336,9 @@ number to the second migration. Keep the existing sequence intact.
 | Write formatted notes | [Preview rich text](richtext.md#opt-in-to-offline-editing) and [save local pictures](richtext.md#add-images-to-an-equipment-report) |
 | Create reports | [Word from code](development.md#word-documents), [repeating table template](word-templates.md) and [formatted report with pictures](word-templates.md#formatted-reports-and-photographs) |
 | Export search results | [Excel](development.md#excel-utility) and [CSV](development.md#csv-utility) with limits and error handling |
-| Run unattended | [Windows Task Scheduler or systemd](deployment.md), [HTTPS](https.md), [startup logs](diagnostics.md) |
+| Investigate an error | [Trace a rejected export](diagnostics.md#trace-a-rejected-export) from the displayed reference to its private log entry |
+| Set up the first database | [Check the path and approve creation](running.md#confirm-database-creation) before the first unattended start |
+| Run unattended | [Desktop and unattended flags](running.md#choose-whether-to-open-a-browser), [Task Scheduler or systemd](deployment.md), [HTTPS](https.md), [startup logs](diagnostics.md#keep-two-bounded-startup-transcripts) |
 | Recover a deployment | [Schedule backups and restore a test copy](backups.md), then [upgrade](running.md#upgrade-without-moving-data) |
 
 <!-- {% endraw %} -->

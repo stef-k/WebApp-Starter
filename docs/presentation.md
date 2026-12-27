@@ -6,18 +6,39 @@ Dynamic pages inherit `core/templates/base.html`. The app template folder
 takes precedence. Keep the existing `title` and `content` blocks. The
 `navigation` block contains app links. Account controls stay separate.
 
+[UI language](#change-the-language-of-the-shared-ui) ·
+[Page layout](#a-page-with-app-links-and-styling) ·
+[Forms](#a-form-with-a-shared-heading-and-actions) ·
+[Confirmation](#confirm-a-post-with-one-shared-dialog) ·
+[Repeated submissions](#prevent-repeated-submissions) ·
+[Instant search](#filter-a-fully-loaded-table) ·
+[Error pages](#recover-when-the-error-page-breaks)
+
 ## Change the language of the shared UI
 
 Each installation has one active language. English works with no setup.
-To try the complete Greek example, run these commands from the original
-source directory, choosing a new destination outside it.
+To try Greek, open a generated project or [create one](development.md#start-in-a-named-folder).
+If you have not installed dependencies yet, run the first two
+[setup commands](development.md#develop-and-build-from-source) for your platform.
+The build scripts use the project's `.venv` automatically.
+
+From the project folder, copy the example translation and build the app.
+If you already maintain `app/locales/el.toml`, skip the copy to keep your edits.
+
+**Linux**
 
 ```sh
-python create.py ../orders
-cd ../orders
-python -m pip install -r requirements-build.txt
-python -c "from pathlib import Path; import shutil; Path('app/locales').mkdir(exist_ok=True); shutil.copyfile('examples/locales/el.toml', 'app/locales/el.toml')"
-python scripts/build.py
+mkdir -p app/locales
+cp examples/locales/el.toml app/locales/el.toml
+sh build.sh
+```
+
+**Windows PowerShell**
+
+```powershell
+New-Item -ItemType Directory -Force -Path app/locales
+Copy-Item examples/locales/el.toml app/locales/el.toml
+.\build.ps1
 ```
 
 The build above still defaults to English. Extract the archive from
@@ -39,6 +60,10 @@ Greek the default for new installations, set the same key in
 `app/defaults.toml` before building. The usual [settings order](configuration.md)
 applies. Installation settings take precedence. Switching between bundled
 languages needs only a restart. Changing the translations requires rebuilding.
+
+For the separate inventory example, create `examples/inventory/app/locales/`
+and copy `examples/locales/el.toml` there before
+[building inventory](development.md#an-independent-example-equipment-inventory).
 
 ### Add a language
 
@@ -256,9 +281,10 @@ Start the app, set the administrator password, sign in and open `/samples`.
 Choose **Delete Desk** and press Escape. Focus returns to the button.
 Try **Delete Printer** without a reason, then enter a reason and press
 Enter. The dialog focuses **Cancel**. Tab to **Confirm** and press Enter.
-Only Desk should remain after a reload. To test a package, build with
-`python scripts/build.py` and run the extracted executable with a fresh
-`--data-dir`. The dialog works offline.
+Only Desk should remain after a reload. To test a package, stop the server
+and run `sh build.sh` on Linux or `.\build.ps1` in Windows PowerShell from
+the project folder. Extract the archive from `release/` and run the
+executable with a fresh `--data-dir`. The dialog works offline.
 
 ### Failure and recovery
 
@@ -272,6 +298,10 @@ independently.
 A changed target or payload during confirmation stops the
 action. Reload and verify the current record before proceeding. Keep server
 authorization, CSRF, input checks and conflict handling in the route.
+Returning with **Back** discards the previous selection. If your application
+keeps the dialog open by cancelling dismissal, choose **Cancel** and select
+the action again. The old selection can no longer be confirmed.
+
 Use the inventory example's separate server confirmation page if the
 action must also work without JavaScript.
 
@@ -425,8 +455,11 @@ the notice. Fix the cause and call `refresh()` to resume filtering.
 
 Escape clears and focuses the search for the focused list. With one list
 it also works elsewhere on the page. Other editable controls, native modal
-dialogs, Bootstrap dialogs and dropdowns keep their keys. Filtering cannot enforce access
-rules. Only send records that this visitor may read. For data spread
+dialogs, Bootstrap dialogs, offcanvas drawers and dropdowns keep their keys.
+For example, close a filter drawer with Escape and the visible rows stay
+the same. Press Escape in the search box to clear the filter.
+
+Only send records that this visitor may read. For data spread
 across server pages, [filter on the server before pagination](helpers.md#paginate-a-filtered-list).
 
 ## Replace the layout
@@ -467,6 +500,23 @@ database. When [diagnostics](diagnostics.md) are active, the page shows a
 reference if the report was delivered. Look up the original unexpected
 failure first. For an ordinary HTTP error such as a missing page, look for
 an `error_page` event during `render`.
+
+### Try the fallback page
+
+In a disposable generated project, create `app/templates/starter_error.html`
+with just the line below. It asks Jinja for a file that does not exist.
+
+```jinja
+{% include "missing-example-layout.html" %}
+```
+
+Start the app and visit `/missing-example-page`. Expect HTTP 404, a plain
+page and a link home. With the generated logging defaults, use the displayed
+[reference to find the event](diagnostics.md#find-an-error-by-reference).
+Stop the app, remove the test override and restart. The same address now
+shows the usual styled 404 page.
+
+### Supply your own response
 
 For translated or operation-specific recovery, register a handler in
 your app's `register(app)` function. For example, a Greek order entry app
