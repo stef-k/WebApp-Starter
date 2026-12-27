@@ -246,7 +246,7 @@ See [private attachments](uploads.md) for staging files and linking them inside 
 ### Detect stale edits and deletes
 
 Keep a revision column if you have one, as in the inventory app. For a fixed
-schema, compare [record_snapshot](helpers.md#everyday-utilities) values.
+schema, compare [record_snapshot](helpers.md#compare-a-stored-record) values.
 No extra column is needed. A replacement with the same key and values, or
 a change followed by a revert, is indistinguishable from an untouched row.
 The digest proves neither identity nor permission.
@@ -396,7 +396,14 @@ See [formatted reports](word-templates.md#formatted-reports-and-photographs) for
 
 ## Excel utility
 
-Use this within an authorized Flask download handler.
+Choose the response type before writing the handler.
+
+| What the user needs | Helper | Result |
+| --- | --- | --- |
+| A single workbook | `to_xlsx` | Up to 10,000 data rows. A larger selection raises `ExcelExportError`. |
+| Every matching record, even above that limit | [`to_xlsx_download`](helpers.md#complete-excel-downloads) | One XLSX up to 10,000 rows, then a ZIP containing numbered workbooks with repeated headers. |
+
+Use this single-workbook example within an authorized Flask download handler.
 
 ```python
 from flask import abort
@@ -435,9 +442,11 @@ Pass `value.isoformat()` as text for earlier dates, timezone offsets or exact
 microseconds. Earlier dates and timezone-aware values raise `ExcelExportError`
 when passed directly.
 
-For a report over 10,000 rows, use the separate
-[complete Excel download helper](helpers.md#complete-excel-downloads).
-In inventory, the export includes all matching pages, in the chosen order.
+Inventory exports all matching pages in the chosen order and asks the user
+to narrow selections over 10,000 records. For a complete report in your own
+app, start from the [download route](helpers.md#complete-excel-downloads).
+Apply the same permissions and filters as the list query and use a stable
+sort across the whole selection. Browser-only filters never reach this route.
 
 The starter writes each plain worksheet directly into its workbook ZIP
 entry so failed exports leave no temporary worksheet XML on disk. This uses
@@ -494,23 +503,25 @@ core/
   setting_help.py         Core settings descriptions
   english.toml            Built-in UI text and placeholders
   locales.py              Discovery and validation of UI translations
-  server.py               Waitress serving
+  server.py               Listener, browser launch and shutdown
+  setup.py                First-run approval and setup reservation
+  diagnostics.py          Rotating logs, error references and console fallback
   security.py             Authentication, role and scope decorators, CSRF
   accounts.py             Independent named-account storage
   account_views.py        Account management UI
   database.py             App-owned SQLite migrations, queries and backups
-  helpers.py              IDs, settings, storage paths, downloads and formatting
+  helpers.py              IDs, record snapshots, messages, settings and downloads
   pagination.py           Page boundaries for ordered queries
   uploads.py              Optional private record attachments
   richtext.py             Rich field validation and Jinja body filter
   word.py                 Editable Word documents and DOCX downloads
   word_content.py         Shared rich text conversion for Word
   export_data.py          Shared field ordering, table limits and XML validation
-  excel.py                Safe XLSX export
+  excel.py                Single workbooks and split Excel downloads
   csv_export.py           UTF-8 CSV interchange
   templates/              Default layout and account views
   presentation.py         Exact UI asset routes and default HTML errors
-  ui/                     Local Bootstrap distribution, theme script and styles
+  ui/                     Bootstrap, themes, form controls, search and editor
 app/
   __init__.py             register(app) integration entry
   defaults.toml           App identity, defaults and settings

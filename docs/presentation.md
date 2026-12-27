@@ -6,9 +6,23 @@ Dynamic pages inherit `core/templates/base.html`. The app template folder
 takes precedence. Keep the existing `title` and `content` blocks. The
 `navigation` block contains app links. Account controls stay separate.
 
+[UI language](#change-the-language-of-the-shared-ui) ·
+[Page layout](#a-page-with-app-links-and-styling) ·
+[Forms](#a-form-with-a-shared-heading-and-actions) ·
+[Confirmation](#confirm-a-post-with-one-shared-dialog) ·
+[Repeated submissions](#prevent-repeated-submissions) ·
+[Instant search](#filter-a-fully-loaded-table) ·
+[Error pages](#recover-when-the-error-page-breaks)
+
 ## Change the language of the shared UI
 
 Each installation has one active language. English works with no setup.
+If you already have a generated project, copy `examples/locales/el.toml`
+to `app/locales/el.toml` in that project and rebuild. For the inventory
+example, copy it to `examples/inventory/app/locales/el.toml` before
+[building inventory](development.md#an-independent-example-equipment-inventory).
+Create the destination folder first.
+
 To try the complete Greek example, run these commands from the original
 source directory, choosing a new destination outside it.
 
@@ -272,6 +286,10 @@ independently.
 A changed target or payload during confirmation stops the
 action. Reload and verify the current record before proceeding. Keep server
 authorization, CSRF, input checks and conflict handling in the route.
+Returning with **Back** discards the previous selection. If your application
+keeps the dialog open by cancelling dismissal, choose **Cancel** and select
+the action again. The old selection can no longer be confirmed.
+
 Use the inventory example's separate server confirmation page if the
 action must also work without JavaScript.
 
@@ -425,8 +443,11 @@ the notice. Fix the cause and call `refresh()` to resume filtering.
 
 Escape clears and focuses the search for the focused list. With one list
 it also works elsewhere on the page. Other editable controls, native modal
-dialogs, Bootstrap dialogs and dropdowns keep their keys. Filtering cannot enforce access
-rules. Only send records that this visitor may read. For data spread
+dialogs, Bootstrap dialogs, offcanvas drawers and dropdowns keep their keys.
+For example, close a filter drawer with Escape and the visible rows stay
+the same. Press Escape in the search box to clear the filter.
+
+Only send records that this visitor may read. For data spread
 across server pages, [filter on the server before pagination](helpers.md#paginate-a-filtered-list).
 
 ## Replace the layout
@@ -467,6 +488,23 @@ database. When [diagnostics](diagnostics.md) are active, the page shows a
 reference if the report was delivered. Look up the original unexpected
 failure first. For an ordinary HTTP error such as a missing page, look for
 an `error_page` event during `render`.
+
+### Try the fallback page
+
+In a disposable generated project, create `app/templates/starter_error.html`
+with just the line below. It asks Jinja for a file that does not exist.
+
+```jinja
+{% include "missing-example-layout.html" %}
+```
+
+Start the app and visit `/missing-example-page`. Expect HTTP 404, a plain
+page and a link home. With the generated logging defaults, use the displayed
+[reference to find the event](diagnostics.md#find-an-error-by-reference).
+Stop the app, remove the test override and restart. The same address now
+shows the usual styled 404 page.
+
+### Supply your own response
 
 For translated or operation-specific recovery, register a handler in
 your app's `register(app)` function. For example, a Greek order entry app
